@@ -475,10 +475,28 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
             child: Column(
               children: [
-                const Icon(
-                  FluentIcons.music_note_2_24_regular,
-                  color: NeonBellColors.neutral,
-                  size: 36,
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.16),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                  child: const Icon(
+                    FluentIcons.music_note_2_24_regular,
+                    color: Colors.white,
+                    size: 36,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 const Text(
@@ -492,10 +510,11 @@ class _HomePageState extends State<HomePage> {
                   builder: (context, accent) => FilledButton(
                     onPressed: _retry,
                     style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: accent.computeLuminance() > 0.35
-                          ? Colors.black
-                          : Colors.white,
+                      backgroundColor: accent.withValues(alpha: 0.16),
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
                     ),
                     child: const Text('Retry'),
                   ),
@@ -856,7 +875,20 @@ class _TrackRow extends StatelessWidget {
                         ? Container(
                             width: 54,
                             height: 54,
-                            color: NeonBellColors.sheet,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.18),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.16),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
                             child: Icon(
                               FluentIcons.music_note_2_24_filled,
                               color: accent,
@@ -878,7 +910,20 @@ class _TrackRow extends StatelessWidget {
                             errorWidget: (_, _, _) => Container(
                               width: 54,
                               height: 54,
-                              color: NeonBellColors.sheet,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.08),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                ),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0.16),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
                               child: Icon(
                                 FluentIcons.music_note_2_24_filled,
                                 color: accent,

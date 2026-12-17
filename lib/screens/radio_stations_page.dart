@@ -38,7 +38,12 @@ class RadioStationsPage extends StatelessWidget {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(context.l10n!.radioStations)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.radioStations),
+        ),
         body: ValueListenableBuilder(
           valueListenable: userLikedRadioStations,
           builder: (context, likedStations, _) {

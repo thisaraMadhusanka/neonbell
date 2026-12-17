@@ -1,4 +1,4 @@
-// NEONBELL dynamic artwork colour (v6).
+// NEONBELL dynamic artwork colour (v7).
 //
 // Extracts the top 2-3 hue-separated colours from the currently
 // playing track's artwork, neon-boosts them, and exposes them
@@ -18,7 +18,15 @@
 //
 // No new dependency: artwork bytes are downscaled to 64px with
 // dart:ui, pixels are quantised into 4-bit-per-channel buckets and
-// scored by population x saturation x lightness fit.
+// scored so the dominant VIBRANT hue wins: population is sublinear
+// (count^0.7) and saturation is weighted hard (sat^2.5), so a
+// vivid subject beats a vast pale background, while a truly
+// dominant saturated colour still wins. Grey/monochrome covers
+// (vibrant-pixel coverage under ~2.5%, or a best candidate under
+// 0.20 saturation) yield the idle blue palette instead of a
+// boosted arbitrary hue. The pixel->palette step is the pure
+// top-level [paletteFromRgbaPixels], unit-tested with synthetic
+// covers in test/neonbell_dynamic_color_test.dart.
 
 import 'dart:async';
 import 'dart:io';
@@ -141,11 +149,15 @@ class DynamicAccent {
 
   /// Start following the player's current track. Call once after the
   /// audio handler exists.
+  bool _watchingSetting = false;
+
   void attach(Stream<MediaItem?> mediaItemStream) {
     _subscription ??= mediaItemStream.listen(
       _onMediaItem,
       onError: (Object _) {},
     );
+    if (_watchingSetting) return;
+    _watchingSetting = true;
     // React to the Artwork colour toggle: OFF pins idle blue,
     // ON re-extracts from the current track.
     Hive.box('settings').watch(key: 'artworkColorEnabled').listen((_) {
@@ -233,106 +245,134 @@ class DynamicAccent {
     }
   }
 
-  /// Bucket pixels (4 bits/channel), score buckets by population
-  /// weighted toward saturated mid-lightness colours, then greedily
-  /// pick up to 3 winners separated by >30 degrees of hue.
-  /// Grey/monochrome artwork yields the idle palette (a boosted
-  /// arbitrary hue would look wrong); that result is cached.
-  DynamicPalette _paletteFromPixels(ByteData data) {
-    final buckets = <int, List<int>>{}; // key -> [count, rSum, gSum, bSum]
-    for (var i = 0; i + 3 < data.lengthInBytes; i += 4) {
-      if (data.getUint8(i + 3) < 200) continue;
-      final r = data.getUint8(i);
-      final g = data.getUint8(i + 1);
-      final b = data.getUint8(i + 2);
-      final key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-      final bucket = buckets.putIfAbsent(key, () => [0, 0, 0, 0]);
-      bucket[0]++;
-      bucket[1] += r;
-      bucket[2] += g;
-      bucket[3] += b;
-    }
-    if (buckets.isEmpty) return DynamicPalette.idle;
+  DynamicPalette _paletteFromPixels(ByteData data) => paletteFromRgbaPixels(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+  );
+}
 
-    final candidates = <({double score, HSLColor hsl})>[];
-    for (final bucket in buckets.values) {
-      final count = bucket[0];
-      final hsl = HSLColor.fromColor(
-        Color.fromARGB(
-          255,
-          bucket[1] ~/ count,
-          bucket[2] ~/ count,
-          bucket[3] ~/ count,
-        ),
-      );
-      // Near-grey buckets have no meaningful hue; near-black/white
-      // areas must not wash the app out.
-      if (hsl.saturation < 0.15) continue;
-      final lightnessFit = (1 - (hsl.lightness - 0.5).abs() * 1.5).clamp(
-        0.08,
-        1.0,
-      );
-      final score =
-          count * (0.12 + 1.7 * hsl.saturation * hsl.saturation) * lightnessFit;
-      candidates.add((score: score, hsl: hsl));
-    }
-    if (candidates.isEmpty) return DynamicPalette.idle;
-    candidates.sort((a, b) => b.score.compareTo(a.score));
+/// Pure pixel -> palette extraction over raw RGBA8888 bytes
+/// (alpha < 200 pixels ignored). Bucket pixels (4 bits/channel),
+/// score buckets so the dominant vibrant hue wins, then greedily
+/// pick up to 3 winners separated by >30 degrees of hue.
+///
+/// Scoring: count^0.7 * (0.05 + 2.2 * saturation^2.5) *
+/// lightnessFit. Sublinear population + hard saturation weight
+/// means a vivid subject beats a vast pale background, while a
+/// truly dominant saturated colour still wins. Grey/monochrome
+/// artwork yields [DynamicPalette.idle]: vibrant pixels
+/// (saturation >= 0.25, lightness 0.12..0.88) must cover at least
+/// ~2.5% of opaque pixels — a tiny coloured sticker on a grey
+/// cover must not recolour the app — and the winning candidate
+/// must itself reach 0.20 saturation.
+DynamicPalette paletteFromRgbaPixels(Uint8List rgba) {
+  final buckets = <int, List<int>>{}; // key -> [count, rSum, gSum, bSum]
+  var opaque = 0;
+  var vibrant = 0;
+  for (var i = 0; i + 3 < rgba.length; i += 4) {
+    if (rgba[i + 3] < 200) continue;
+    opaque++;
+    final r = rgba[i];
+    final g = rgba[i + 1];
+    final b = rgba[i + 2];
+    final key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    final bucket = buckets.putIfAbsent(key, () => [0, 0, 0, 0]);
+    bucket[0]++;
+    bucket[1] += r;
+    bucket[2] += g;
+    bucket[3] += b;
+  }
+  if (buckets.isEmpty || opaque == 0) return DynamicPalette.idle;
 
-    final picked = <HSLColor>[];
-    for (final candidate in candidates) {
-      if (picked.length >= 3) break;
-      final separated = picked.every(
-        (p) => _hueDistance(p.hue, candidate.hsl.hue) > 30,
-      );
-      if (separated) picked.add(candidate.hsl);
+  final candidates = <({double score, HSLColor hsl})>[];
+  for (final bucket in buckets.values) {
+    final count = bucket[0];
+    final hsl = HSLColor.fromColor(
+      Color.fromARGB(
+        255,
+        bucket[1] ~/ count,
+        bucket[2] ~/ count,
+        bucket[3] ~/ count,
+      ),
+    );
+    if (hsl.saturation >= 0.25 &&
+        hsl.lightness >= 0.12 &&
+        hsl.lightness <= 0.88) {
+      vibrant += count;
     }
+    // Near-grey buckets have no meaningful hue; near-black/white
+    // areas must not wash the app out.
+    if (hsl.saturation < 0.15) continue;
+    final lightnessFit = (1 - (hsl.lightness - 0.5).abs() * 1.5).clamp(
+      0.08,
+      1.0,
+    );
+    final score =
+        math.pow(count, 0.7).toDouble() *
+        (0.05 + 2.2 * math.pow(hsl.saturation, 2.5).toDouble()) *
+        lightnessFit;
+    candidates.add((score: score, hsl: hsl));
+  }
+  if (candidates.isEmpty || vibrant / opaque < 0.025) {
+    return DynamicPalette.idle;
+  }
+  candidates.sort((a, b) => b.score.compareTo(a.score));
+  if (candidates.first.hsl.saturation < 0.20) return DynamicPalette.idle;
 
-    // Neon-boost: saturation normalised into a vivid band, lightness
-    // normalised so white/black text and dark surfaces both work.
-    // Secondary/tertiary sit slightly darker/brighter for depth.
-    const lightnessOffsets = <double>[0, -0.05, 0.04];
-    final colors = <Color>[
-      for (var i = 0; i < picked.length; i++)
-        _neonBoost(picked[i], lightnessOffsets[i]),
-    ];
-    // Fill missing hues with derivatives of the accent so the
-    // background always has 3 beam colours from the cover's family.
-    for (final shift in const <double>[42, -42, 84, -84]) {
-      if (colors.length >= 3) break;
-      final hue = (picked.first.hue + shift) % 360;
-      final separated = colors.every(
-        (c) => _hueDistance(HSLColor.fromColor(c).hue, hue) > 30,
-      );
-      if (!separated) continue;
-      colors.add(
-        _neonBoost(
-          picked.first.withHue(hue < 0 ? hue + 360 : hue),
-          lightnessOffsets[colors.length],
-        ),
-      );
-    }
-    while (colors.length < 3) {
-      colors.add(colors.last);
-    }
-    return DynamicPalette(
-      accent: colors.first,
-      gradientColors: List<Color>.unmodifiable(colors),
+  final picked = <HSLColor>[];
+  for (final candidate in candidates) {
+    if (picked.length >= 3) break;
+    final separated = picked.every(
+      (p) => _hueDistance(p.hue, candidate.hsl.hue) > 30,
+    );
+    if (separated) picked.add(candidate.hsl);
+  }
+
+  // Neon-boost: saturation normalised into a vivid band, lightness
+  // normalised so white/black text and dark surfaces both work.
+  // Secondary/tertiary sit slightly darker/brighter for depth.
+  const lightnessOffsets = <double>[0, -0.05, 0.04];
+  final colors = <Color>[
+    for (var i = 0; i < picked.length; i++)
+      _neonBoost(picked[i], lightnessOffsets[i]),
+  ];
+  // Fill missing hues with close derivatives of the accent so the
+  // background always has 3 beam colours from the cover's family
+  // (kept near the accent hue: the reference composition is a
+  // single-hue aurora, so wide hue jumps would break it).
+  for (final shift in const <double>[36, -36, 72, -72]) {
+    if (colors.length >= 3) break;
+    final hue = (picked.first.hue + shift) % 360;
+    final separated = colors.every(
+      (c) => _hueDistance(HSLColor.fromColor(c).hue, hue) > 30,
+    );
+    if (!separated) continue;
+    colors.add(
+      _neonBoost(
+        picked.first.withHue(hue < 0 ? hue + 360 : hue),
+        lightnessOffsets[colors.length],
+      ),
     );
   }
-
-  static double _hueDistance(double a, double b) {
-    final diff = (a - b).abs() % 360;
-    return math.min(diff, 360 - diff);
+  while (colors.length < 3) {
+    colors.add(colors.last);
   }
+  return DynamicPalette(
+    accent: colors.first,
+    gradientColors: List<Color>.unmodifiable(colors),
+  );
+}
 
-  static Color _neonBoost(HSLColor hsl, double lightnessOffset) {
-    final saturation = (0.45 + hsl.saturation * 0.55).clamp(0.62, 0.95);
-    // Map cover lightness 0.25..0.75 onto 0.52..0.60.
-    final mapped = 0.52 + (hsl.lightness.clamp(0.25, 0.75) - 0.25) / 0.5 * 0.08;
-    final lightness = (mapped + lightnessOffset).clamp(0.47, 0.64);
-    return hsl.withSaturation(saturation).withLightness(lightness).toColor();
-  }
+double _hueDistance(double a, double b) {
+  final diff = (a - b).abs() % 360;
+  return math.min(diff, 360 - diff);
+}
+
+Color _neonBoost(HSLColor hsl, double lightnessOffset) {
+  final saturation = (0.45 + hsl.saturation * 0.55).clamp(0.62, 0.95);
+  // Map cover lightness 0.25..0.75 onto 0.52..0.60.
+  final mapped = 0.52 + (hsl.lightness.clamp(0.25, 0.75) - 0.25) / 0.5 * 0.08;
+  final lightness = (mapped + lightnessOffset).clamp(0.47, 0.64);
+  return hsl.withSaturation(saturation).withLightness(lightness).toColor();
 }
 
 /// Tweened accent for widgets: rebuilds with an ~800ms colour tween

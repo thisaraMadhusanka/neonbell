@@ -20,6 +20,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/widgets/shapes/glass_shape_painter.dart';
 
 class SevenSidedCookieShape extends StatelessWidget {
   const SevenSidedCookieShape({
@@ -55,7 +56,7 @@ class _CustomShape7Painter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centeredPath = _buildShape7Path(size)
         .shift(Offset(-size.width * 0.075, -size.height * 0.07));
-    canvas.drawPath(centeredPath, Paint()..color = color);
+    paintGlassShape(canvas, size, centeredPath, color);
   }
 
   @override

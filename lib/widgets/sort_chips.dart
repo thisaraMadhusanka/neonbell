@@ -59,13 +59,13 @@ class SortChips<T extends Enum> extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
                   color: isSelected
-                      ? colorScheme.onSecondaryContainer
+                      ? colorScheme.onPrimary
                       : colorScheme.onSurfaceVariant,
                 ),
               ),
-              backgroundColor: colorScheme.surfaceContainerHigh,
-              selectedColor: colorScheme.secondaryContainer,
-              side: BorderSide.none,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              selectedColor: colorScheme.primary,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),

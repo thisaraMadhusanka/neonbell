@@ -22,6 +22,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/mini_player.dart';
 
 class RenameSongDialog extends StatefulWidget {
@@ -67,11 +68,17 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
       final bottomMargin =
           12.0 + (isMiniPlayerVisible ? MiniPlayer.playerHeight : 0.0);
 
+      final colorScheme = Theme.of(context).colorScheme;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
           margin: EdgeInsets.fromLTRB(16, 12, 16, bottomMargin),
-          content: Text(context.l10n!.fieldsNotEmpty),
+          backgroundColor: NeonBellGlass.floatingFill(colorScheme, alpha: 0.76),
+          shape: NeonBellGlass.shape(colorScheme, NeonBellGlass.radiusMenu),
+          content: Text(
+            context.l10n!.fieldsNotEmpty,
+            style: TextStyle(color: colorScheme.onSurface),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -86,7 +93,7 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return AlertDialog(
+    return GlassDialog(
       title: Text(
         context.l10n!.renameSong,
         style: TextStyle(
@@ -100,34 +107,18 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
           children: [
             TextField(
               controller: _titleController,
-              decoration: InputDecoration(
+              decoration: NeonBellGlass.inputDecoration(
+                colorScheme,
                 labelText: context.l10n!.name,
-                labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.primary),
-                ),
               ),
               style: TextStyle(color: colorScheme.onSurface),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _artistController,
-              decoration: InputDecoration(
+              decoration: NeonBellGlass.inputDecoration(
+                colorScheme,
                 labelText: context.l10n!.artist,
-                labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: colorScheme.primary),
-                ),
               ),
               style: TextStyle(color: colorScheme.onSurface),
             ),
@@ -138,22 +129,12 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
       actions: <Widget>[
         OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(color: colorScheme.outline),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+          style: NeonBellGlass.outlinedStyle(colorScheme),
           child: Text(context.l10n!.cancel),
         ),
         FilledButton(
           onPressed: _handleRename,
-          style: FilledButton.styleFrom(
-            backgroundColor: colorScheme.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+          style: NeonBellGlass.filledStyle(colorScheme),
           child: Text(context.l10n!.confirm),
         ),
       ],

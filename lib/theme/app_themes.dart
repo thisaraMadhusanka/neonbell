@@ -33,14 +33,17 @@ const _pureBlackElevated = Color(0xFF0A0A0A);
 const _pureBlackContainer = Color(0xFF121212);
 const _pureBlackContainerHigh = Color(0xFF1A1A1A);
 
+/// Pure-black mode keeps an opaque black scaffold, but container
+/// tokens go translucent so dialogs/sheets/cards still read as glass
+/// over the background instead of solid slabs.
 ColorScheme _withPureBlackSurfaces(ColorScheme scheme) => scheme.copyWith(
   surface: _pureBlack,
   surfaceDim: _pureBlack,
   surfaceContainerLowest: _pureBlack,
-  surfaceContainerLow: _pureBlackElevated,
-  surfaceContainer: _pureBlackContainer,
-  surfaceContainerHigh: _pureBlackContainerHigh,
-  surfaceContainerHighest: _pureBlackContainerHigh,
+  surfaceContainerLow: _pureBlackElevated.withValues(alpha: 0.55),
+  surfaceContainer: _pureBlackContainer.withValues(alpha: 0.62),
+  surfaceContainerHigh: _pureBlackContainerHigh.withValues(alpha: 0.68),
+  surfaceContainerHighest: _pureBlackContainerHigh.withValues(alpha: 0.75),
 );
 
 Brightness getBrightnessFromThemeMode(ThemeMode mode) => switch (mode) {
@@ -96,20 +99,28 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       onSecondary: _onColor(secondary),
       tertiary: tertiary,
       onTertiary: _onColor(tertiary),
-      tertiaryContainer: _withLightness(tertiary, 0.18),
+      tertiaryContainer: _withLightness(tertiary, 0.18).withValues(alpha: 0.45),
       onTertiaryContainer: Colors.white,
       surfaceTint: Colors.transparent,
       surface: NeonBellColors.surface,
       onSurface: NeonBellColors.onSurface,
       onSurfaceVariant: NeonBellColors.neutral,
       surfaceContainerLowest: NeonBellColors.surface,
-      surfaceContainerLow: NeonBellColors.card,
-      surfaceContainer: NeonBellColors.card,
-      surfaceContainerHigh: NeonBellColors.sheet,
-      surfaceContainerHighest: NeonBellColors.sheet,
-      primaryContainer: _withLightness(accent, 0.22),
+      // Liquid glass (v7.1): container tokens are translucent so any
+      // surface painted from them (dialogs, sheets, rows, chips,
+      // sleep-timer selectors) lets the neon background through.
+      // Alpha rises with elevation; floating fills stay ~0.68-0.75
+      // so white text remains readable.
+      surfaceContainerLow: NeonBellColors.card.withValues(alpha: 0.55),
+      surfaceContainer: NeonBellColors.card.withValues(alpha: 0.62),
+      surfaceContainerHigh: NeonBellColors.sheet.withValues(alpha: 0.68),
+      surfaceContainerHighest: NeonBellColors.sheet.withValues(alpha: 0.75),
+      primaryContainer: _withLightness(accent, 0.22).withValues(alpha: 0.45),
       onPrimaryContainer: Colors.white,
-      secondaryContainer: NeonBellColors.card,
+      secondaryContainer: _withLightness(
+        secondary,
+        0.22,
+      ).withValues(alpha: 0.45),
       onSecondaryContainer: NeonBellColors.onSurface,
       error: NeonBellColors.error,
     );
@@ -129,13 +140,61 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       ? colorScheme.surface
       : (isPureBlack ? _pureBlack : NeonBellColors.surface);
 
-  final cardBgColor = isLight
-      ? colorScheme.surfaceContainerLow
-      : (isPureBlack ? _pureBlackElevated : null);
+  // Liquid-glass fills for floating surfaces, tinted with the dynamic
+  // accent. Dark glass alpha ~0.68 keeps text readable; light mode
+  // uses white glass. Real blur is added by GlassDialog / the
+  // bottom-sheet utility — theme surfaces get fill + rim only.
+  final glassFill = isLight
+      ? Color.alphaBlend(
+          accent.withValues(alpha: 0.08),
+          Colors.white.withValues(alpha: 0.74),
+        )
+      : Color.alphaBlend(
+          accent.withValues(alpha: 0.10),
+          (isPureBlack ? _pureBlackContainerHigh : NeonBellColors.sheet)
+              .withValues(alpha: 0.68),
+        );
+  final glassFillStrong = isLight
+      ? Color.alphaBlend(
+          accent.withValues(alpha: 0.08),
+          Colors.white.withValues(alpha: 0.82),
+        )
+      : Color.alphaBlend(
+          accent.withValues(alpha: 0.10),
+          (isPureBlack ? _pureBlackContainerHigh : NeonBellColors.sheet)
+              .withValues(alpha: 0.76),
+        );
+  final rimColor = isLight
+      ? Colors.black.withValues(alpha: 0.12)
+      : Colors.white.withValues(alpha: 0.22);
+  final insetFill = isLight
+      ? Colors.white.withValues(alpha: 0.45)
+      : Colors.white.withValues(alpha: 0.07);
+  RoundedRectangleBorder glassShape(double radius) => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(radius),
+    side: BorderSide(color: rimColor),
+  );
 
-  // modified color scheme for pure black theme
+  final cardBgColor = insetFill;
+
+  // modified color scheme for pure black theme; light mode gets
+  // translucent white-glass container tokens to match dark glass.
   final effectiveColorScheme = isPureBlack
       ? _withPureBlackSurfaces(colorScheme)
+      : isLight
+      ? colorScheme.copyWith(
+          surfaceContainerLow: colorScheme.surfaceContainerLow.withValues(
+            alpha: 0.55,
+          ),
+          surfaceContainer: colorScheme.surfaceContainer.withValues(
+            alpha: 0.62,
+          ),
+          surfaceContainerHigh: colorScheme.surfaceContainerHigh.withValues(
+            alpha: 0.68,
+          ),
+          surfaceContainerHighest: colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.75),
+        )
       : colorScheme;
 
   return ThemeData(
@@ -145,7 +204,9 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
     cardTheme: base.cardTheme.copyWith(
       elevation: 0,
       color: cardBgColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      shape: glassShape(NeonBellGlass.radiusCard),
     ),
     appBarTheme: base.appBarTheme.copyWith(
       backgroundColor: Colors.transparent,
@@ -200,31 +261,82 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       linearTrackColor: Colors.white.withValues(alpha: 0.12),
       circularTrackColor: Colors.white.withValues(alpha: 0.12),
     ),
+    // Glass-accent primary buttons: translucent dynamic accent with
+    // an accent/white rim — never a solid accent block (the solid
+    // blue "Set timer" / "Add playlist" buttons in screenshots).
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: accent,
-        foregroundColor: onAccent,
+        backgroundColor: accent.withValues(alpha: isLight ? 0.90 : 0.42),
+        foregroundColor: isLight ? onAccent : Colors.white,
+        disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
+        disabledForegroundColor: effectiveColorScheme.onSurfaceVariant,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        side: BorderSide(
+          color: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.28),
+            accent.withValues(alpha: 0.70),
+          ),
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: accentForeground),
+      style: TextButton.styleFrom(
+        foregroundColor: accentForeground,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: accentForeground,
-        side: BorderSide(color: accent.withValues(alpha: 0.55)),
+        backgroundColor: insetFill,
+        foregroundColor: effectiveColorScheme.onSurface,
+        side: BorderSide(
+          color: isLight
+              ? Colors.black.withValues(alpha: 0.18)
+              : Colors.white.withValues(alpha: 0.30),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: accent,
-        foregroundColor: onAccent,
+        backgroundColor: accent.withValues(alpha: isLight ? 0.90 : 0.42),
+        foregroundColor: isLight ? onAccent : Colors.white,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        side: BorderSide(
+          color: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.28),
+            accent.withValues(alpha: 0.70),
+          ),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: accent,
-      foregroundColor: onAccent,
+      backgroundColor: accent.withValues(alpha: isLight ? 0.90 : 0.50),
+      foregroundColor: isLight ? onAccent : Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.28),
+            accent.withValues(alpha: 0.70),
+          ),
+        ),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        backgroundColor: insetFill,
+        foregroundColor: effectiveColorScheme.onSurface,
+        side: BorderSide(color: rimColor),
+        shape: const CircleBorder(),
+      ),
     ),
     tabBarTheme: TabBarThemeData(
       indicatorColor: accent,
@@ -232,12 +344,25 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       unselectedLabelColor: effectiveColorScheme.onSurfaceVariant,
     ),
     chipTheme: base.chipTheme.copyWith(
-      selectedColor: accent,
-      checkmarkColor: onAccent,
-      backgroundColor: Colors.white.withValues(alpha: 0.08),
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-      labelStyle: const TextStyle(color: Colors.white),
-      secondaryLabelStyle: TextStyle(color: onAccent),
+      selectedColor: accent.withValues(alpha: isLight ? 0.90 : 0.42),
+      checkmarkColor: isLight ? onAccent : Colors.white,
+      backgroundColor: insetFill,
+      side: BorderSide(color: rimColor),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      labelStyle: TextStyle(color: effectiveColorScheme.onSurface),
+      secondaryLabelStyle: TextStyle(color: isLight ? onAccent : Colors.white),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: insetFill,
+        foregroundColor: effectiveColorScheme.onSurface,
+        selectedBackgroundColor: accent.withValues(
+          alpha: isLight ? 0.90 : 0.42,
+        ),
+        selectedForegroundColor: isLight ? onAccent : Colors.white,
+        side: BorderSide(color: rimColor),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
@@ -263,30 +388,53 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       overlayColor: accent.withValues(alpha: 0.18),
       thumbSize: WidgetStateProperty.all(const Size(20, 20)),
     ),
+    // Floating surfaces: translucent glass fill + white rim. This
+    // covers every generic AlertDialog / modal sheet / picker that
+    // does not go through GlassDialog or showCustomBottomSheet
+    // (settings pickers, backup/restore confirmations, sleep timer).
     bottomSheetTheme: base.bottomSheetTheme.copyWith(
-      backgroundColor: isLight
-          ? colorScheme.surfaceContainerLow
-          : (isPureBlack ? _pureBlackElevated : null),
+      backgroundColor: glassFill,
+      modalBackgroundColor: glassFill,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      modalElevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(NeonBellGlass.radiusSheet),
+        ),
+        side: BorderSide(color: rimColor),
+      ),
     ),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(
       filled: true,
       isDense: true,
-      fillColor: isLight
-          ? colorScheme.surfaceContainerHighest
-          : (isPureBlack
-                ? _pureBlackContainerHigh
-                : colorScheme.surfaceContainerHigh),
+      fillColor: insetFill,
+      labelStyle: TextStyle(color: effectiveColorScheme.onSurfaceVariant),
+      hintStyle: TextStyle(color: effectiveColorScheme.onSurfaceVariant),
+      prefixIconColor: effectiveColorScheme.onSurfaceVariant,
+      suffixIconColor: effectiveColorScheme.onSurfaceVariant,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
+        borderRadius: BorderRadius.circular(NeonBellGlass.radiusInput),
+        borderSide: BorderSide(color: rimColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(NeonBellGlass.radiusInput),
+        borderSide: BorderSide(color: rimColor),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(NeonBellGlass.radiusInput),
+        borderSide: BorderSide(
+          color: accent.withValues(alpha: 0.85),
+          width: 1.4,
+        ),
       ),
       contentPadding: const EdgeInsets.fromLTRB(18, 14, 20, 14),
     ),
     dialogTheme: base.dialogTheme.copyWith(
-      backgroundColor: isLight
-          ? colorScheme.surfaceContainerLow
-          : (isPureBlack ? _pureBlackContainer : null),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      backgroundColor: glassFill,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: glassShape(NeonBellGlass.radiusDialog),
     ),
     navigationBarTheme: base.navigationBarTheme.copyWith(
       backgroundColor: bgColor,
@@ -344,32 +492,61 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       ),
     ),
     popupMenuTheme: base.popupMenuTheme.copyWith(
-      color: isLight
-          ? colorScheme.surfaceContainerLow
-          : (isPureBlack ? _pureBlackContainer : null),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: glassFillStrong,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shadowColor: Colors.black.withValues(alpha: 0.35),
+      shape: glassShape(NeonBellGlass.radiusMenu),
     ),
-    dividerTheme: base.dividerTheme.copyWith(
-      color: effectiveColorScheme.outlineVariant,
-      thickness: 1,
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(glassFillStrong),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(8),
+        shadowColor: WidgetStatePropertyAll(
+          Colors.black.withValues(alpha: 0.35),
+        ),
+        shape: WidgetStatePropertyAll(glassShape(NeonBellGlass.radiusMenu)),
+      ),
     ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(glassFillStrong),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(8),
+        shape: WidgetStatePropertyAll(glassShape(NeonBellGlass.radiusMenu)),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: glassFillStrong,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: rimColor),
+      ),
+      textStyle: TextStyle(color: effectiveColorScheme.onSurface),
+    ),
+    expansionTileTheme: ExpansionTileThemeData(
+      backgroundColor: insetFill,
+      collapsedBackgroundColor: insetFill,
+      shape: glassShape(NeonBellGlass.radiusRow),
+      collapsedShape: glassShape(NeonBellGlass.radiusRow),
+      iconColor: effectiveColorScheme.onSurfaceVariant,
+      collapsedIconColor: effectiveColorScheme.onSurfaceVariant,
+      textColor: effectiveColorScheme.onSurface,
+      collapsedTextColor: effectiveColorScheme.onSurface,
+    ),
+    dividerTheme: base.dividerTheme.copyWith(color: rimColor, thickness: 1),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: effectiveColorScheme.secondaryContainer,
-      closeIconColor: effectiveColorScheme.onSecondaryContainer,
+      backgroundColor: glassFillStrong,
+      closeIconColor: effectiveColorScheme.onSurfaceVariant,
       contentTextStyle: TextStyle(
-        color: effectiveColorScheme.onSecondaryContainer,
+        color: effectiveColorScheme.onSurface,
         fontWeight: FontWeight.w500,
       ),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: effectiveColorScheme.outlineVariant,
-          width: 0.2,
-        ),
-      ),
+      shape: glassShape(NeonBellGlass.radiusMenu),
       elevation: 0,
-      actionTextColor: Colors.white,
+      actionTextColor: accentForeground,
     ),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     useMaterial3: true,

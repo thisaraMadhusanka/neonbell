@@ -168,21 +168,26 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
                     edgePadding,
                   ),
                   physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < lines.length; i++)
-                        _buildLine(i, lines[i], textColor),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: Text(
-                          '© ${widget.lyrics.source}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: textColor.withValues(alpha: 0.5),
+                  // One accent listener for the whole list; previously
+                  // every line carried its own ValueListenableBuilder.
+                  child: ValueListenableBuilder<Color>(
+                    valueListenable: DynamicAccent.instance.accent,
+                    builder: (context, accent, _) => Column(
+                      children: [
+                        for (var i = 0; i < lines.length; i++)
+                          _buildLine(i, lines[i], textColor, accent),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: Text(
+                            '© ${widget.lyrics.source}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: textColor.withValues(alpha: 0.5),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
@@ -194,7 +199,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
     );
   }
 
-  Widget _buildLine(int index, LyricLine line, Color baseColor) {
+  Widget _buildLine(int index, LyricLine line, Color baseColor, Color accent) {
     final isActive = index == _activeIndex;
     final distance = (index - _activeIndex).abs();
     // Apple Music style: active line full white + bold + slight scale
@@ -214,23 +219,29 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
           scale: isActive ? 1.04 : 1,
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
-          child: ValueListenableBuilder<Color>(
-            valueListenable: DynamicAccent.instance.accent,
-            builder: (context, accent, child) => AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: isActive
+                  ? accent.withValues(alpha: 0.16)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
                 color: isActive
-                    ? accent.withValues(alpha: 0.28)
+                    ? Colors.white.withValues(alpha: 0.18)
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isActive
-                      ? accent.withValues(alpha: 0.45)
-                      : Colors.transparent,
-                ),
               ),
-              child: child,
+              gradient: isActive
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.14),
+                        Colors.transparent,
+                      ],
+                    )
+                  : null,
             ),
             child: AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 220),
@@ -260,6 +271,10 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
             iconSize: 18,
             visualDensity: VisualDensity.compact,
             color: dimmed,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            ),
             icon: const Icon(FluentIcons.subtract_24_regular),
             onPressed: () => _changeOffset(-_offsetStep),
           ),
@@ -274,6 +289,10 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
             iconSize: 18,
             visualDensity: VisualDensity.compact,
             color: dimmed,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            ),
             icon: const Icon(FluentIcons.add_24_regular),
             onPressed: () => _changeOffset(_offsetStep),
           ),

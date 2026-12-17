@@ -28,7 +28,9 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
 
 class QueueWidget extends StatefulWidget {
@@ -105,12 +107,21 @@ class _QueueWidgetState extends State<QueueWidget> {
     final currentIndex = audioHandler.currentQueueIndex;
 
     if (widget.isBottomSheet) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeader(context, colorScheme, textTheme, compact: true),
-          _buildBottomSheetContent(context, colorScheme, currentIndex),
-        ],
+      // Real liquid glass for the floating queue sheet: blurred,
+      // accent-tinted panel (rows inside stay fake glass).
+      return DynamicAccentBuilder(
+        builder: (context, accent) => GlassContainer(
+          radius: 24,
+          tint: accent,
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHeader(context, colorScheme, textTheme, compact: true),
+              _buildBottomSheetContent(context, colorScheme, currentIndex),
+            ],
+          ),
+        ),
       );
     }
 
@@ -120,7 +131,7 @@ class _QueueWidgetState extends State<QueueWidget> {
         Divider(
           height: 1,
           thickness: 1,
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          color: Colors.white.withValues(alpha: 0.12),
           indent: 8,
           endIndent: 8,
         ),
@@ -178,12 +189,23 @@ class _QueueWidgetState extends State<QueueWidget> {
           Container(
             padding: EdgeInsets.all(compact ? 8 : 10),
             decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
+              color: DynamicAccent.instance.accent.value.withValues(
+                alpha: 0.16,
+              ),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.16),
+                  Colors.transparent,
+                ],
+              ),
             ),
             child: Icon(
               FluentIcons.apps_list_24_regular,
-              color: colorScheme.onPrimaryContainer,
+              color: Colors.white,
               size: compact ? 20.0 : 22.0,
             ),
           ),
@@ -222,6 +244,11 @@ class _QueueWidgetState extends State<QueueWidget> {
           ),
           if (_queue.length > 1)
             IconButton.filledTonal(
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               onPressed: _shuffleQueue,
               icon: const Icon(FluentIcons.arrow_shuffle_24_filled, size: 18),
               tooltip: context.l10n!.shuffle,
@@ -234,6 +261,11 @@ class _QueueWidgetState extends State<QueueWidget> {
               icon: const Icon(FluentIcons.dismiss_24_regular, size: 18),
               label: Text(context.l10n!.clear),
               style: FilledButton.styleFrom(
+                backgroundColor: DynamicAccent.instance.accent.value.withValues(
+                  alpha: 0.16,
+                ),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
@@ -255,9 +287,39 @@ class _QueueWidgetState extends State<QueueWidget> {
     if (_queue.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text(
-          context.l10n!.noSongsInQueue,
-          style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: Icon(
+                FluentIcons.music_note_1_24_regular,
+                color: colorScheme.onSurfaceVariant,
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n!.noSongsInQueue,
+              style: TextStyle(
+                color: colorScheme.onSurfaceVariant,
+                fontSize: 14,
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -281,8 +343,17 @@ class _QueueWidgetState extends State<QueueWidget> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
+                color: Colors.white.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                ),
               ),
               child: Icon(
                 FluentIcons.music_note_1_24_regular,
@@ -340,8 +411,11 @@ class _QueueWidgetState extends State<QueueWidget> {
       },
       proxyDecorator: (child, index, animation) => Material(
         elevation: 8,
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white.withValues(alpha: 0.12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
         shadowColor: colorScheme.shadow.withValues(alpha: 0.35),
         child: child,
       ),
@@ -421,82 +495,92 @@ class QueueTile extends StatelessWidget {
         alignment: Alignment.centerRight,
         colorScheme: colorScheme,
       ),
-      child: Material(
-        color: isCurrentSong
-            ? colorScheme.primaryContainer.withValues(alpha: 0.45)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          splashColor: Colors.transparent,
-          highlightColor: colorScheme.onSurface.withValues(alpha: 0.06),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                _ArtworkThumbnail(
-                  song: song,
-                  size: _artSize,
-                  radius: _artRadius,
-                  colorScheme: colorScheme,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        song['title']?.toString() ?? '',
-                        style: TextStyle(
-                          color: isCurrentSong
-                              ? colorScheme.primary
-                              : colorScheme.onSurface,
-                          fontSize: 14,
-                          fontWeight: isCurrentSong
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        song['artist']?.toString() ?? '',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Material(
+          color: isCurrentSong
+              ? DynamicAccent.instance.accent.value.withValues(alpha: 0.16)
+              : Colors.white.withValues(alpha: 0.07),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: isCurrentSong
+                  ? DynamicAccent.instance.accent.value.withValues(alpha: 0.45)
+                  : Colors.white.withValues(alpha: 0.18),
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            splashColor: Colors.transparent,
+            highlightColor: colorScheme.onSurface.withValues(alpha: 0.06),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  _ArtworkThumbnail(
+                    song: song,
+                    size: _artSize,
+                    radius: _artRadius,
+                    colorScheme: colorScheme,
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (isCurrentSong) ...[
-                  Icon(
-                    FluentIcons.music_note_2_24_regular,
-                    color: colorScheme.primary,
-                    size: 16,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          song['title']?.toString() ?? '',
+                          style: TextStyle(
+                            color: isCurrentSong
+                                ? colorScheme.primary
+                                : colorScheme.onSurface,
+                            fontSize: 14,
+                            fontWeight: isCurrentSong
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          song['artist']?.toString() ?? '',
+                          style: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
+                  if (isCurrentSong) ...[
+                    Icon(
+                      FluentIcons.music_note_2_24_regular,
+                      color: colorScheme.primary,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 14,
+                      ),
+                      child: Icon(
+                        FluentIcons.re_order_24_regular,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                 ],
-                ReorderableDragStartListener(
-                  index: index,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 14,
-                    ),
-                    child: Icon(
-                      FluentIcons.re_order_24_regular,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -528,6 +612,9 @@ class _ArtworkThumbnail extends StatelessWidget {
           File(artworkPath),
           width: size,
           height: size,
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+              .round()
+              .clamp(64, 512),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _fallback(),
         ),
@@ -544,6 +631,12 @@ class _ArtworkThumbnail extends StatelessWidget {
       width: size,
       height: size,
       imageUrl: imageUrl,
+      memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(64, 512),
+      memCacheHeight: (size * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(64, 512),
       imageBuilder: (_, imageProvider) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Image(
@@ -569,8 +662,14 @@ class _ArtworkThumbnail extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: colorScheme.surfaceContainerHighest,
+      color: Colors.white.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white.withValues(alpha: 0.16), Colors.transparent],
+      ),
     ),
   );
 }
@@ -590,12 +689,18 @@ class _DismissBackground extends StatelessWidget {
       alignment: alignment,
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
-        color: colorScheme.errorContainer,
+        color: colorScheme.error.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.16), Colors.transparent],
+        ),
       ),
-      child: Icon(
+      child: const Icon(
         FluentIcons.delete_24_regular,
-        color: colorScheme.onErrorContainer,
+        color: Colors.white,
         size: 22,
       ),
     );

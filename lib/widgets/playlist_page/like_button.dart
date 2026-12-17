@@ -99,12 +99,23 @@ class _PlaylistLikeButtonState extends State<PlaylistLikeButton> {
 
         return isLiked
             ? IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.16),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 icon: icon,
                 iconSize: 24,
                 onPressed: _toggleLikeStatus,
                 tooltip: context.l10n!.removeFromLikedPlaylists,
               )
             : IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.10),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 icon: icon,
                 iconSize: 24,
                 onPressed: _toggleLikeStatus,

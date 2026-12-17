@@ -32,66 +32,57 @@ import 'package:musify/main.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/url_launcher.dart';
 import 'package:musify/widgets/auto_format_text.dart';
 
-const String checkUrl =
-    'https://raw.githubusercontent.com/gokadzev/Musify/update/check.json';
+/// NEONBELL's own repo — updates come from our releases only,
+/// never from upstream Musify.
+const String neonbellRepo = 'thisaraMadhusanka/neonbell';
 const String releasesUrl =
-    'https://api.github.com/repos/gokadzev/Musify/releases/latest';
+    'https://api.github.com/repos/$neonbellRepo/releases/latest';
+const String releasesPageUrl =
+    'https://github.com/$neonbellRepo/releases/latest';
 
 Future<void> checkAppUpdates() async {
   try {
-    final response = await http.get(Uri.parse(checkUrl));
-
-    if (response.statusCode != 200) {
-      logger.log(
-        'Fetch update API (checkUrl) call returned status code ${response.statusCode}',
-      );
-      return;
-    }
-
-    final map = json.decode(response.body) as Map<String, dynamic>;
-    announcementURL.value = map['announcementurl'];
-    final latestVersion = map['version'].toString();
-
-    if (!isLatestVersionHigher(appVersion, latestVersion)) {
-      return;
-    }
-
-    final releasesRequest = await http.get(Uri.parse(releasesUrl));
+    final releasesRequest = await http.get(
+      Uri.parse(releasesUrl),
+      headers: const {'Accept': 'application/vnd.github+json'},
+    );
 
     if (releasesRequest.statusCode != 200) {
       logger.log(
-        'Fetch update API (releasesUrl) call returned status code ${response.statusCode}',
+        'Fetch NEONBELL releases returned status code '
+        '${releasesRequest.statusCode}',
       );
       return;
     }
 
     final releasesResponse =
         json.decode(releasesRequest.body) as Map<String, dynamic>;
+    final tag = (releasesResponse['tag_name'] ?? '').toString();
+    final latestBuild = int.tryParse(tag.replaceFirst('build-', ''));
+    if (latestBuild == null || latestBuild <= neonbellBuild) {
+      return;
+    }
+    final latestVersion = 'build $latestBuild';
+    final downloadUrl = neonbellDownloadUrl(releasesResponse);
 
     await showDialog(
       context: NavigationManager().context,
       builder: (BuildContext context) {
         final colorScheme = Theme.of(context).colorScheme;
 
-        return AlertDialog(
+        return GlassDialog(
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  FluentIcons.arrow_download_24_regular,
-                  color: colorScheme.onPrimaryContainer,
-                  size: 32,
-                ),
+              const GlassDialogIcon(
+                icon: FluentIcons.arrow_download_24_regular,
+                size: 64,
+                iconSize: 32,
               ),
               const SizedBox(height: 16),
               Text(
@@ -110,16 +101,19 @@ Future<void> checkAppUpdates() async {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
+                  color: NeonBellGlass.accentFill(colorScheme, alpha: 0.35),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: NeonBellGlass.rimColor(colorScheme, alpha: 0.28),
+                  ),
                 ),
                 child: Text(
-                  'V$latestVersion',
+                  'NEONBELL $latestVersion',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: colorScheme.onPrimaryContainer,
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -130,8 +124,11 @@ Future<void> checkAppUpdates() async {
                 ),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
+                  color: NeonBellGlass.insetFill(colorScheme),
+                  borderRadius: BorderRadius.circular(NeonBellGlass.radiusRow),
+                  border: Border.all(
+                    color: NeonBellGlass.rimColor(colorScheme, alpha: 0.16),
+                  ),
                 ),
                 child: SingleChildScrollView(
                   child: AutoFormatText(text: releasesResponse['body']),
@@ -143,19 +140,14 @@ Future<void> checkAppUpdates() async {
           actions: <Widget>[
             OutlinedButton(
               onPressed: () => Navigator.pop(context),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: colorScheme.outline),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+              style: NeonBellGlass.outlinedStyle(colorScheme),
               child: Text(context.l10n!.cancel),
             ),
             FilledButton.icon(
+              style: NeonBellGlass.filledStyle(colorScheme),
               onPressed: () {
-                getDownloadUrl(map).then(
-                  (url) => {launchURL(Uri.parse(url)), Navigator.pop(context)},
-                );
+                launchURL(Uri.parse(downloadUrl));
+                Navigator.pop(context);
               },
               icon: const Icon(FluentIcons.arrow_download_20_regular),
               label: Text(context.l10n!.download),
@@ -175,8 +167,11 @@ void showUpdateCheckDialog(BuildContext context) {
   showDialog(
     context: context,
     builder: (context) {
-      return AlertDialog(
-        icon: const Icon(FluentIcons.arrow_sync_circle_24_regular, size: 40),
+      return GlassDialog(
+        icon: const GlassDialogIcon(
+          icon: FluentIcons.arrow_sync_circle_24_regular,
+          iconSize: 30,
+        ),
         title: Text(
           context.l10n!.checkForUpdates,
           style: TextStyle(
@@ -198,15 +193,11 @@ void showUpdateCheckDialog(BuildContext context) {
               addOrUpdateData<bool>('settings', 'shouldWeCheckUpdates', false);
               Navigator.of(context).pop();
             },
-            style: OutlinedButton.styleFrom(
-              side: BorderSide(color: colorScheme.outline),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+            style: NeonBellGlass.outlinedStyle(colorScheme),
             child: Text(context.l10n!.no),
           ),
           FilledButton(
+            style: NeonBellGlass.filledStyle(colorScheme),
             onPressed: () {
               shouldWeCheckUpdates.value = true;
               addOrUpdateData<bool>('settings', 'shouldWeCheckUpdates', true);
@@ -254,45 +245,28 @@ Future<String> getCPUArchitecture() async {
   return cpu;
 }
 
-Future<String> getDownloadUrl(Map<String, dynamic> map) async {
-  final version = map['version'];
-
-  final filename = isLinuxPlatform
-      ? 'Musify-linux-x64.tar.gz'
+/// Pick the right NEONBELL asset for this platform from a
+/// GitHub release payload; fall back to the releases page.
+String neonbellDownloadUrl(Map<String, dynamic> release) {
+  final wanted = isLinuxPlatform
+      ? 'NEONBELL-linux-x64.tar.gz'
       : isWindowsPlatform
-      ? 'Musify-windows-x64.zip'
-      : isAndroidPlatform && await getCPUArchitecture() == 'aarch64'
-      ? 'Musify-arm64-v8a.apk'
-      : 'Musify.apk';
-
-  return 'https://github.com/gokadzev/Musify/releases/download/$version/$filename';
+      ? 'NEONBELL-windows-x64.zip'
+      : 'NEONBELL-android.apk';
+  final assets = release['assets'];
+  if (assets is List) {
+    for (final asset in assets) {
+      if (asset is Map && asset['name'] == wanted) {
+        final url = asset['browser_download_url'];
+        if (url is String && url.isNotEmpty) return url;
+      }
+    }
+  }
+  return releasesPageUrl;
 }
 
-/// Fetch only the announcement URL from the `check.json` file and set the
-/// global `announcementURL` ValueNotifier. This does not trigger releases
-/// fetching or any update dialogs/downloads and is safe to call for F‑Droid
-/// builds where update prompts are not allowed.
+/// Announcements no longer come from upstream Musify; kept as a
+/// no-op so existing call sites stay valid.
 Future<void> fetchAnnouncementOnly() async {
-  try {
-    final response = await http.get(Uri.parse(checkUrl));
-
-    if (response.statusCode != 200) {
-      logger.log(
-        'Fetch announcement (checkUrl) call returned status code ${response.statusCode}',
-      );
-      return;
-    }
-
-    final map = json.decode(response.body) as Map<String, dynamic>;
-    final ann = map['announcementurl'];
-    if (ann != null) {
-      announcementURL.value = ann.toString();
-    }
-  } catch (e, stackTrace) {
-    logger.log(
-      'Error in fetchAnnouncementOnly',
-      error: e,
-      stackTrace: stackTrace,
-    );
-  }
+  announcementURL.value = null;
 }

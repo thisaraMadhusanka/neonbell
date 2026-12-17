@@ -1,32 +1,57 @@
-// NEONBELL animated background (v6, AKUTO-style aurora beams).
+// NEONBELL animated background (v7, reference aurora composition).
 //
-// Deep near-black base with diagonal sweeping neon light beams and
-// aurora gradient washes in the playing song's extracted cover
-// colours (DynamicAccent palette; idle/loading = neon blue). Beam
-// intensity/width pulse with the simulated bass level (honest
-// simulation — see bass_spectrum.dart). A scrim + vignette keep
-// white text readable over the brightest beam (contrast budgeted
-// at the brightest frame, not the average).
+// Fixed composition, modelled on the user's reference image: deep
+// black top-left and bottom-right corners, dark saturated washes
+// top-right and along the bottom, ONE bright wide diagonal beam
+// rising from lower-left to mid-right (~-28 degrees) with a pale
+// hot core, a darker saturated ridge above it and a faint
+// secondary beam lower-right. Very soft edges, no hard lines,
+// overall dark and moody.
 //
-// Performance contract (ambient-background mechanism, adapted to
-// Flutter CustomPainter — no web shader code):
-// - One painter, gradient fills only (no blur mask filters).
-// - Repaints at ~30fps while playing; the child subtree is never
-//   rebuilt per frame (repaint listenable + RepaintBoundary).
-// - Pauses when playback pauses (after the colour transition and
-//   bass decay settle), when the route is covered, and in inactive
-//   navigation branches (TickerMode). Reduced motion gets one
-//   composed static frame.
-// - Palette changes lerp over ~800ms inside the painter.
+// The SHAPE never changes — only the colour does. The palette
+// comes from the playing song's cover (DynamicAccent); idle /
+// loading / monochrome covers get the same composition in neon
+// blue. Palette changes lerp over ~800ms.
+//
+// Spectrum shake light, multi-band and multi-colour: band levels
+// come from the real Android Visualizer sensor when available,
+// else the simulated multi-band beat (see bass_spectrum.dart /
+// beat_sensor.dart). Band -> colour mapping, all hues from the
+// cover palette so the composition stays single-family:
+//   bass/kick -> accent (gradient[0]): main beam + pale core +
+//     bottom wash; drives brightness, width swell and shake.
+//   mid -> secondary (gradient[1]): ridge above the main beam +
+//     top-right wash, hue shifting +-~17 degrees with mid energy.
+//   high -> tertiary (gradient[2]): faint lower-right beam +
+//     bottom-right pool, hue shifting +-~21 degrees with energy.
+// Pulse amplitude (main beam):
+// brightness factor = 0.55 + 0.60 * pulse, where pulse is the
+// shaped level (SimulatedBass.pulseOf). At a kick peak (pulse ~
+// 0.94) beams render at ~1.11x their base alpha (clamped to 1);
+// between kicks (pulse ~ 0.06) they fall to ~0.58x — roughly a 2x
+// brightness swing per beat, plus up to +20% width (+32% core)
+// and ~10px of travel along the beam normal. Pause decays the
+// level to 0 and the frame settles still at the 0.55 floor.
+//
+// Performance contract:
+// - One painter, blurred stroked paths + gradient fills only.
+// - Paint objects are reused; beam paths are cached per size.
+// - Repaints capped at ~30fps while playing; the child subtree is
+//   never rebuilt per frame (repaint listenable + RepaintBoundary).
+// - Ticker stops when paused and settled (bass decayed, colour
+//   transition done), when the route is covered, and in inactive
+//   navigation branches (TickerMode mutes createTicker tickers).
+// - Reduced motion gets one composed static frame, no pulse.
 
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+import 'dart:ui' show BlurStyle, MaskFilter, PointMode;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/bass_spectrum.dart';
+import 'package:musify/widgets/neonbell_background_image.dart';
 
 class NeonBellBackground extends StatefulWidget {
   const NeonBellBackground({super.key, required this.child});
@@ -45,9 +70,6 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
   DynamicPalette _from = DynamicPalette.idle;
   DynamicPalette _to = DynamicPalette.idle;
   double _transition = 1;
-  // Start at a composed phase so the paused/reduced-motion frame
-  // already has beams swept across the screen, not parked at zero.
-  double _phaseSeconds = 7.3;
   Duration _lastElapsed = Duration.zero;
   double _sinceRepaint = 0;
   bool _routeCurrent = true;
@@ -56,6 +78,11 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
   DynamicPalette get _currentPalette => _transition >= 1
       ? _to
       : _from.lerpTo(_to, Curves.easeInOut.transform(_transition));
+
+  bool get _settled =>
+      !SimulatedBass.playing.value &&
+      _transition >= 1 &&
+      SimulatedBass.level.value <= 0.01;
 
   @override
   void initState() {
@@ -103,10 +130,10 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
   void _onPlayingChanged() => _syncTicker();
 
   void _syncTicker() {
-    final shouldRun =
-        !_reduceMotion &&
-        _routeCurrent &&
-        (SimulatedBass.playing.value || _transition < 1);
+    // Keep ticking after pause until the bass level has decayed
+    // and any colour transition finished, so the frame settles
+    // still instead of freezing mid-pulse.
+    final shouldRun = !_reduceMotion && _routeCurrent && !_settled;
     if (shouldRun && !_ticker.isActive) {
       _lastElapsed = Duration.zero;
       _ticker.start();
@@ -123,7 +150,6 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
     _lastElapsed = elapsed;
     if (dt <= 0 || dt > 0.25) return;
 
-    if (SimulatedBass.playing.value) _phaseSeconds += dt;
     if (_transition < 1) {
       _transition = math.min(1, _transition + dt / 0.8);
       if (_transition >= 1) _from = _to;
@@ -132,12 +158,11 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
     // Ambient backdrop: ~30fps repaint is plenty and halves the
     // fill cost versus the display rate.
     _sinceRepaint += dt;
-    final settled = !SimulatedBass.playing.value && _transition >= 1;
-    if (_sinceRepaint >= 1 / 30 || settled) {
+    if (_sinceRepaint >= 1 / 30 || _settled) {
       _sinceRepaint = 0;
       _pingRepaint();
     }
-    if (settled) _ticker.stop();
+    if (_settled) _ticker.stop();
   }
 
   void _pingRepaint() => _repaint.value++;
@@ -150,15 +175,9 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
         Positioned.fill(
           child: ExcludeSemantics(
             child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _AuroraBeamPainter(
-                  palette: () => _currentPalette,
-                  phase: () => _phaseSeconds,
-                  // Reduced motion: fixed composed intensity, no pulse.
-                  bass: () => _reduceMotion ? 0.35 : SimulatedBass.level.value,
-                  repaint: _repaint,
-                ),
-                size: Size.infinite,
+              child: AnimatedBuilder(
+                animation: _repaint,
+                builder: (context, _) => _buildImageLayer(),
               ),
             ),
           ),
@@ -167,304 +186,552 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
       ],
     );
   }
+
+  /// Exact user reference image, hue-rotated from its red base
+  /// to the cover accent hue (idle = blue), brightness/scale
+  /// shaking with the bass. Cover-fit crops correctly on wide
+  /// desktop windows. Falls back to the aurora painter if the
+  /// embedded image ever fails to decode.
+  Widget _buildImageLayer() {
+    final palette = _currentPalette;
+    final accentHue = HSLColor.fromColor(palette.accent).hue;
+    final bands = _reduceMotion
+        ? const BeatBands(bass: 0.35, mid: 0.3, high: 0.25, kick: 0.2)
+        : SimulatedBass.bands.value;
+    final pulse = SimulatedBass.pulseOf(math.max(bands.bass, bands.kick));
+    final brightness = 0.78 + 0.42 * pulse;
+    final shake = _normal * (pulse * pulse * 10 - 2);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Transform.translate(
+          offset: shake,
+          child: Transform.scale(
+            scale: 1.05 + 0.035 * pulse,
+            child: ColorFiltered(
+              colorFilter: ColorFilter.matrix(
+                _hueBrightnessMatrix(
+                  accentHue - neonBellBackgroundBaseHue,
+                  brightness,
+                ),
+              ),
+              child: Image.memory(
+                neonBellBackgroundBytes(),
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stack) => CustomPaint(
+                  painter: _AuroraBeamPainter(
+                    palette: () => _currentPalette,
+                    bands: () => bands,
+                    repaint: _repaint,
+                  ),
+                  size: Size.infinite,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Scrim for text contrast over the bright beam.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x33000000),
+                Color(0x17000000),
+                Color(0x1F000000),
+                Color(0x66000000),
+              ],
+              stops: [0, 0.30, 0.65, 1],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-/// One diagonal beam: centre offset/width as fractions of screen
-/// width, palette colour index, base alpha, drift speed/offset.
-typedef _Beam = ({
-  double x,
-  double width,
-  int color,
-  double alpha,
-  double speed,
-  double offset,
-  bool core,
-});
+/// 4x5 colour matrix: hue rotation by [degrees] then RGB
+/// brightness multiply. Standard SVG feColorMatrix hueRotate.
+List<double> _hueBrightnessMatrix(double degrees, double brightness) {
+  final rad = degrees * math.pi / 180;
+  final cosA = math.cos(rad);
+  final sinA = math.sin(rad);
+  final b = brightness;
+  return <double>[
+    b * (0.213 + cosA * 0.787 - sinA * 0.213),
+    b * (0.715 - cosA * 0.715 - sinA * 0.715),
+    b * (0.072 - cosA * 0.072 + sinA * 0.928),
+    0,
+    0,
+    b * (0.213 - cosA * 0.213 + sinA * 0.143),
+    b * (0.715 + cosA * 0.285 + sinA * 0.140),
+    b * (0.072 - cosA * 0.072 - sinA * 0.283),
+    0,
+    0,
+    b * (0.213 - cosA * 0.213 - sinA * 0.787),
+    b * (0.715 - cosA * 0.715 + sinA * 0.715),
+    b * (0.072 + cosA * 0.928 + sinA * 0.072),
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+  ];
+}
 
-const List<_Beam> _beams = <_Beam>[
-  (
-    x: -0.52,
-    width: 0.40,
-    color: 0,
-    alpha: 0.30,
-    speed: 0.8,
-    offset: 0.0,
-    core: false,
-  ),
-  (
-    x: -0.30,
-    width: 0.15,
-    color: 1,
-    alpha: 0.44,
-    speed: 1.1,
-    offset: 1.7,
-    core: true,
-  ),
-  (
-    x: -0.10,
-    width: 0.50,
-    color: 0,
-    alpha: 0.24,
-    speed: 0.6,
-    offset: 3.1,
-    core: false,
-  ),
-  (
-    x: 0.10,
-    width: 0.10,
-    color: 2,
-    alpha: 0.50,
-    speed: 1.3,
-    offset: 0.6,
-    core: true,
-  ),
-  (
-    x: 0.32,
-    width: 0.30,
-    color: 1,
-    alpha: 0.34,
-    speed: 0.9,
-    offset: 2.4,
-    core: false,
-  ),
-  (
-    x: 0.55,
-    width: 0.18,
-    color: 2,
-    alpha: 0.40,
-    speed: 1.0,
-    offset: 4.2,
-    core: false,
-  ),
-];
+/// Beam axis: rises left-to-right at ~-28 degrees, as in the
+/// reference. [_normal] points down-right, perpendicular to it.
+const double _beamAngle = -28 * math.pi / 180;
+final Offset _dir = Offset(math.cos(_beamAngle), math.sin(_beamAngle));
+final Offset _normal = Offset(-math.sin(_beamAngle), math.cos(_beamAngle));
 
 class _AuroraBeamPainter extends CustomPainter {
   _AuroraBeamPainter({
     required this.palette,
-    required this.phase,
-    required this.bass,
+    required this.bands,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
   final DynamicPalette Function() palette;
-  final double Function() phase;
-  final double Function() bass;
+  final BeatBands Function() bands;
 
+  // Reused paint objects (mutated per layer, never reallocated
+  // per frame beyond shader/mask-filter value objects).
+  final Paint _fill = Paint();
+  final Paint _stroke = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
+  // Geometry cache, rebuilt only when the size changes.
+  Size? _geoSize;
+  late Path _mainPath;
+  late Path _corePath;
+  late Path _ridgePath;
+  late Path _secondaryPath;
+  late Offset _mainStart;
+  late Offset _mainEnd;
   List<Offset>? _grainPoints;
-  Size? _grainSize;
+
+  void _ensureGeometry(Size size) {
+    if (_geoSize == size) return;
+    _geoSize = size;
+    final w = size.width;
+    final h = size.height;
+    final u = math.min(w, h);
+    final diag = math.sqrt(w * w + h * h);
+
+    // Main beam through (0.52w, 0.56h): enters the left edge at
+    // ~0.69h and exits the right at ~0.43h in portrait, matching
+    // the reference. Gentle lift toward the right end (the
+    // reference beam bends up into a knot at mid-right).
+    final centre = Offset(w * 0.52, h * 0.56);
+    final half = diag * 0.72;
+    _mainStart = centre - _dir * half;
+    _mainEnd = centre + _dir * half;
+    _mainPath = _beamPath(centre, half, <double>[
+      0.010,
+      0.020,
+      0,
+      -0.030,
+      -0.065,
+    ], u);
+    // Pale core sits slightly below the beam centre line and
+    // tapers out before the right edge (axis-gradient fade).
+    _corePath = _beamPath(centre + _normal * (u * 0.035), half, <double>[
+      0.010,
+      0.020,
+      0,
+      -0.030,
+      -0.065,
+    ], u);
+    // Darker saturated ridge above the main beam.
+    _ridgePath = _beamPath(centre - _normal * (u * 0.54), half, <double>[
+      0.03,
+      0.01,
+      -0.02,
+      -0.05,
+      -0.09,
+    ], u);
+    // Faint secondary beam, lower right.
+    _secondaryPath = _beamPath(
+      Offset(w * 0.80, h * 0.86),
+      diag * 0.42,
+      <double>[0.02, 0, -0.02, -0.04, -0.06],
+      u,
+    );
+
+    // Deterministic fine grain to break gradient banding on OLED.
+    // Grain density scales with area so wide/desktop windows
+    // don't look sparse (700 on a phone, capped for perf).
+    final grainCount = (700 * (w * h) / (400 * 800)).clamp(700, 2600).round();
+    _grainPoints = List<Offset>.generate(grainCount, (i) {
+      final hx = math.sin(i * 127.1) * 43758.5453;
+      final hy = math.sin(i * 311.7) * 12543.1234;
+      return Offset(
+        (hx - hx.floorToDouble()) * w,
+        (hy - hy.floorToDouble()) * h,
+      );
+    });
+  }
+
+  /// Smooth path along the beam axis through [centre], with
+  /// perpendicular offsets (fractions of [u]) at s = -1..1.
+  Path _beamPath(Offset centre, double half, List<double> offsets, double u) {
+    final points = <Offset>[
+      for (var i = 0; i < offsets.length; i++)
+        centre +
+            _dir * (half * (i / (offsets.length - 1) * 2 - 1)) +
+            _normal * (offsets[i] * u),
+    ];
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length - 1; i++) {
+      final mid = (points[i] + points[i + 1]) / 2;
+      path.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
+    }
+    path.lineTo(points.last.dx, points.last.dy);
+    return path;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
+    _ensureGeometry(size);
     final colors = palette().gradientColors;
-    final t = phase();
-    final b = bass().clamp(0.0, 1.0);
+    final accent = colors.first;
+    final secondary = colors.length > 1 ? colors[1] : accent;
+    final tertiary = colors.length > 2 ? colors[2] : secondary;
+    final bandLevels = bands();
+    final pulse = SimulatedBass.pulseOf(
+      math.max(bandLevels.bass, bandLevels.kick),
+    );
+    final midPulse = SimulatedBass.pulseOf(bandLevels.mid);
+    final highPulse = SimulatedBass.pulseOf(bandLevels.high);
+    // Brightness factors: main beam 0.55 at rest -> ~1.11 on a
+    // kick peak; mid/high layers swing a little wider around a
+    // lower floor so colour energy reads between kicks.
+    final pf = 0.55 + 0.60 * pulse;
+    final pfMid = 0.42 + 0.78 * midPulse;
+    final pfHigh = 0.38 + 0.85 * highPulse;
     final rect = Offset.zero & size;
-    final maxDim = math.max(size.width, size.height);
+    final u = math.min(size.width, size.height);
 
-    _paintBase(canvas, rect, colors.first);
-    _paintWashes(canvas, size, colors, t, b, maxDim);
-    _paintBeams(canvas, size, colors, t, b);
-    _paintScrimAndVignette(canvas, rect, maxDim);
-    _paintGrain(canvas, size);
+    _paintBase(canvas, rect, accent);
+    _paintWashes(
+      canvas,
+      size,
+      accent,
+      secondary,
+      tertiary,
+      pf,
+      pfMid,
+      pfHigh,
+      pulse,
+      midPulse,
+      highPulse,
+      u,
+    );
+
+    // Beam layers shake together: smooth travel along the beam
+    // normal, driven by the already-smoothed bass level (fast
+    // attack, slow release — no jitter). ~10px peak-to-rest.
+    final shake = _normal * (pulse * pulse * 10 - 2);
+    canvas
+      ..save()
+      ..translate(shake.dx, shake.dy);
+    _paintBeams(
+      canvas,
+      accent,
+      secondary,
+      tertiary,
+      pf,
+      pfMid,
+      pfHigh,
+      pulse,
+      midPulse,
+      highPulse,
+      u,
+    );
+    canvas.restore();
+
+    _paintCorners(canvas, size, u);
+    _paintScrim(canvas, rect);
+    _paintGrain(canvas);
+  }
+
+  Color _tone(
+    Color color,
+    double lightness, [
+    double? saturation,
+    double hueShift = 0,
+  ]) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl
+        .withHue((hsl.hue + hueShift) % 360)
+        .withLightness(lightness.clamp(0.0, 1.0))
+        .withSaturation((saturation ?? hsl.saturation).clamp(0.0, 1.0))
+        .toColor();
   }
 
   void _paintBase(Canvas canvas, Rect rect, Color accent) {
-    final hsl = HSLColor.fromColor(accent);
-    final deep = hsl
-        .withLightness(0.055)
-        .withSaturation(hsl.saturation.clamp(0.3, 0.7))
-        .toColor();
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [deep, NeonBellColors.surface, const Color(0xFF040308)],
-          stops: const [0, 0.55, 1],
-        ).createShader(rect),
-    );
+    // Near-black base with a whisper of the cover hue at the top;
+    // corners are pushed to true black later.
+    _fill.shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        _tone(accent, 0.045, 0.55),
+        NeonBellColors.surface,
+        const Color(0xFF030207),
+      ],
+      stops: const [0, 0.5, 1],
+    ).createShader(rect);
+    canvas.drawRect(rect, _fill);
+    _fill.shader = null;
+  }
+
+  void _wash(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    Color color,
+    double alpha,
+  ) {
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    _fill.shader = RadialGradient(
+      colors: [
+        color.withValues(alpha: alpha.clamp(0.0, 1.0)),
+        color.withValues(alpha: (alpha * 0.45).clamp(0.0, 1.0)),
+        color.withValues(alpha: 0),
+      ],
+      stops: const [0, 0.55, 1],
+    ).createShader(bounds);
+    canvas.drawCircle(center, radius, _fill);
+    _fill.shader = null;
   }
 
   void _paintWashes(
     Canvas canvas,
     Size size,
-    List<Color> colors,
-    double t,
-    double b,
-    double maxDim,
+    Color accent,
+    Color secondary,
+    Color tertiary,
+    double pf,
+    double pfMid,
+    double pfHigh,
+    double pulse,
+    double midPulse,
+    double highPulse,
+    double u,
   ) {
-    final washes =
-        <({Offset center, double radius, Color color, double alpha})>[
-          (
-            center: Offset(
-              size.width * (0.20 + 0.07 * math.sin(t * 0.13)),
-              size.height * (0.14 + 0.05 * math.cos(t * 0.11)),
-            ),
-            radius: maxDim * (0.58 + 0.10 * b),
-            color: colors[0],
-            alpha: 0.34 + 0.18 * b,
-          ),
-          (
-            center: Offset(
-              size.width * (0.86 + 0.06 * math.cos(t * 0.10)),
-              size.height * (0.30 + 0.06 * math.sin(t * 0.12 + 2)),
-            ),
-            radius: maxDim * (0.52 + 0.09 * b),
-            color: colors[1 % colors.length],
-            alpha: 0.28 + 0.15 * b,
-          ),
-          (
-            center: Offset(
-              size.width * (0.55 + 0.08 * math.sin(t * 0.08 + 4)),
-              size.height * 1.02,
-            ),
-            radius: maxDim * (0.55 + 0.08 * b),
-            color: colors[2 % colors.length],
-            alpha: 0.16 + 0.10 * b,
-          ),
-        ];
-    for (final wash in washes) {
-      final bounds = Rect.fromCircle(center: wash.center, radius: wash.radius);
-      canvas.drawCircle(
-        wash.center,
-        wash.radius,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              wash.color.withValues(alpha: wash.alpha),
-              wash.color.withValues(alpha: wash.alpha * 0.45),
-              wash.color.withValues(alpha: 0),
-            ],
-            stops: const [0, 0.55, 1],
-          ).createShader(bounds),
-      );
+    final w = size.width;
+    final h = size.height;
+    final swell = 1 + 0.06 * pulse;
+    // Dark saturated wash, top-right (reference: maroon mass).
+    _wash(
+      canvas,
+      Offset(w * 0.96, -h * 0.04),
+      u * 1.25 * swell,
+      _tone(secondary, 0.24, null, (midPulse - 0.3) * 24),
+      0.62 * pfMid,
+    );
+    _wash(
+      canvas,
+      Offset(w * 0.74, h * 0.16),
+      u * 0.85 * swell,
+      _tone(accent, 0.28),
+      0.42 * pf,
+    );
+    // Bottom glow, centre-left, plus a dimmer pool bottom-right.
+    _wash(
+      canvas,
+      Offset(w * 0.36, h * 1.05),
+      u * 0.90 * swell,
+      _tone(accent, 0.38),
+      0.60 * pf,
+    );
+    _wash(
+      canvas,
+      Offset(w * 0.88, h * 0.94),
+      u * 0.72 * swell,
+      _tone(tertiary, 0.26, null, (highPulse - 0.3) * 30),
+      0.36 * pfHigh,
+    );
+  }
+
+  void _beamStroke(
+    Canvas canvas,
+    Path path, {
+    required double width,
+    required double blur,
+    required Color color,
+    required double alpha,
+    List<double>? axisStops,
+    List<double>? axisAlphas,
+  }) {
+    _stroke
+      ..strokeWidth = width
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+    if (axisStops != null && axisAlphas != null) {
+      _stroke.shader = LinearGradient(
+        colors: [
+          for (final a in axisAlphas)
+            color.withValues(alpha: (alpha * a).clamp(0.0, 1.0)),
+        ],
+        stops: axisStops,
+      ).createShader(Rect.fromPoints(_mainStart, _mainEnd));
+    } else {
+      _stroke
+        ..shader = null
+        ..color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
     }
+    canvas.drawPath(path, _stroke);
+    _stroke
+      ..shader = null
+      ..maskFilter = null;
   }
 
   void _paintBeams(
     Canvas canvas,
-    Size size,
-    List<Color> colors,
-    double t,
-    double b,
+    Color accent,
+    Color secondary,
+    Color tertiary,
+    double pf,
+    double pfMid,
+    double pfHigh,
+    double pulse,
+    double midPulse,
+    double highPulse,
+    double u,
   ) {
-    final diag = math.sqrt(size.width * size.width + size.height * size.height);
-    canvas
-      ..save()
-      ..translate(size.width / 2, size.height / 2)
-      ..rotate(-0.42); // diagonal sweep, ~24 degrees
-    for (final beam in _beams) {
-      final color = colors[beam.color % colors.length];
-      final drift = math.sin(t * 0.16 * beam.speed + beam.offset) * 26;
-      final centreX = beam.x * size.width + drift;
-      final width = beam.width * size.width * (1 + 0.16 * b);
-      final alpha = (beam.alpha * (0.58 + 0.50 * b)).clamp(0.0, 0.56);
-      final beamRect = Rect.fromLTWH(
-        centreX - width / 2,
-        -diag * 0.62,
-        width,
-        diag * 1.24,
-      );
-      canvas.drawRect(
-        beamRect,
-        Paint()
-          ..shader = LinearGradient(
-            colors: [
-              color.withValues(alpha: 0),
-              color.withValues(alpha: alpha * 0.55),
-              color.withValues(alpha: alpha),
-              color.withValues(alpha: alpha * 0.55),
-              color.withValues(alpha: 0),
-            ],
-            stops: const [0, 0.32, 0.5, 0.68, 1],
-          ).createShader(beamRect),
-      );
-      if (beam.core) {
-        // Thin bright neon-tube core inside the soft beam.
-        final hsl = HSLColor.fromColor(color);
-        final coreColor = hsl.withLightness(0.72).toColor();
-        final coreWidth = math.max<double>(4, width * 0.10);
-        final coreRect = Rect.fromLTWH(
-          centreX - coreWidth / 2,
-          -diag * 0.62,
-          coreWidth,
-          diag * 1.24,
-        );
-        final coreAlpha = (alpha * 1.45).clamp(0.0, 0.80);
-        canvas.drawRect(
-          coreRect,
-          Paint()
-            ..shader = LinearGradient(
-              colors: [
-                coreColor.withValues(alpha: 0),
-                coreColor.withValues(alpha: coreAlpha),
-                coreColor.withValues(alpha: 0),
-              ],
-              stops: const [0, 0.5, 1],
-            ).createShader(coreRect),
-        );
-      }
-    }
-    canvas.restore();
-  }
-
-  void _paintScrimAndVignette(Canvas canvas, Rect rect, double maxDim) {
-    // Scrim budgeted for the brightest beam overlap so white body
-    // text stays AA-readable; vignette darkens the edges.
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.22),
-            Colors.black.withValues(alpha: 0.48),
-            Colors.black.withValues(alpha: 0.70),
-          ],
-          stops: const [0, 0.5, 1],
-        ).createShader(rect),
+    final swell = 1 + 0.20 * pulse;
+    // Darker saturated ridge above the main beam, fading in from
+    // the left so the top-left corner stays black.
+    _beamStroke(
+      canvas,
+      _ridgePath,
+      width: u * 0.36 * (1 + 0.16 * midPulse),
+      blur: u * 0.13,
+      color: _tone(secondary, 0.32, null, (midPulse - 0.3) * 24),
+      alpha: 0.55 * pfMid,
+      axisStops: const [0, 0.30, 0.75, 1],
+      axisAlphas: const [0, 0.75, 1, 0.85],
     );
-    // ignore: cascade_invocations
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader =
-            RadialGradient(
-              colors: [
-                Colors.transparent,
-                Colors.black.withValues(alpha: 0.52),
-              ],
-              stops: const [0.55, 1],
-            ).createShader(
-              Rect.fromCircle(center: rect.center, radius: maxDim * 0.72),
-            ),
+    // Faint secondary beam, lower right.
+    _beamStroke(
+      canvas,
+      _secondaryPath,
+      width: u * 0.17 * (1 + 0.24 * highPulse),
+      blur: u * 0.065,
+      color: _tone(tertiary, 0.38, null, (highPulse - 0.3) * 30),
+      alpha: 0.44 * pfHigh,
+      axisStops: const [0, 0.35, 1],
+      axisAlphas: const [0, 1, 0.7],
+    );
+    // Main beam: wide saturated halo -> body -> bright band ->
+    // pale hot core. Widths/blur are large fractions of the short
+    // screen edge, giving the reference's soft aurora falloff.
+    _beamStroke(
+      canvas,
+      _mainPath,
+      width: u * 0.64 * swell,
+      blur: u * 0.17,
+      color: _tone(accent, 0.40),
+      alpha: 0.50 * pf,
+    );
+    _beamStroke(
+      canvas,
+      _mainPath,
+      width: u * 0.42 * swell,
+      blur: u * 0.105,
+      color: _tone(accent, 0.50),
+      alpha: 0.72 * pf,
+    );
+    _beamStroke(
+      canvas,
+      _mainPath,
+      width: u * 0.25 * swell,
+      blur: u * 0.058,
+      color: _tone(accent, 0.60),
+      alpha: 0.85 * pf,
+    );
+    // Pale core (light coral in the reference): lightness lifted
+    // and saturation eased, brightest left-of-centre, tapering
+    // out toward the right edge. Swells hardest on the kick and
+    // brightens with it.
+    final coreHsl = HSLColor.fromColor(accent);
+    _beamStroke(
+      canvas,
+      _corePath,
+      width: u * 0.115 * (1 + 0.32 * pulse),
+      blur: u * 0.030,
+      color: _tone(
+        accent,
+        0.72 + 0.09 * pulse,
+        coreHsl.saturation * 0.72,
+        pulse * 6,
+      ),
+      alpha: 0.92 * pf,
+      axisStops: const [0, 0.22, 0.58, 0.82, 1],
+      axisAlphas: const [0.55, 1, 1, 0.35, 0],
     );
   }
 
-  void _paintGrain(Canvas canvas, Size size) {
-    // Deterministic fine grain to break gradient banding on OLED.
-    if (_grainSize != size || _grainPoints == null) {
-      _grainSize = size;
-      _grainPoints = List<Offset>.generate(700, (i) {
-        final hx = math.sin(i * 127.1) * 43758.5453;
-        final hy = math.sin(i * 311.7) * 12543.1234;
-        return Offset(
-          (hx - hx.floorToDouble()) * size.width,
-          (hy - hy.floorToDouble()) * size.height,
-        );
-      });
+  void _paintCorners(Canvas canvas, Size size, double u) {
+    // Deep black corners over the washes/beams, as in the
+    // reference: top-left and bottom-right strongest, a smaller
+    // pocket bottom-left.
+    void corner(Offset center, double radius, double alpha) {
+      final bounds = Rect.fromCircle(center: center, radius: radius);
+      _fill.shader = RadialGradient(
+        colors: [
+          Colors.black.withValues(alpha: alpha),
+          Colors.black.withValues(alpha: alpha * 0.55),
+          Colors.black.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.55, 1],
+      ).createShader(bounds);
+      canvas.drawCircle(center, radius, _fill);
+      _fill.shader = null;
     }
-    canvas.drawPoints(
-      ui.PointMode.points,
-      _grainPoints!,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.03)
-        ..strokeWidth = 1.1
-        ..strokeCap = StrokeCap.round,
-    );
+
+    corner(Offset(-size.width * 0.06, -size.height * 0.05), u * 0.92, 0.94);
+    corner(Offset(size.width * 1.06, size.height * 1.06), u * 1.0, 0.96);
+    corner(Offset(-size.width * 0.08, size.height * 1.07), u * 0.58, 0.82);
+  }
+
+  void _paintScrim(Canvas canvas, Rect rect) {
+    // Subtle scrim for text contrast, budgeted so it does not
+    // wash the beams out: light through the middle where the
+    // beam lives, deeper at the very top (app bar) and bottom
+    // (navigation / player controls).
+    _fill.shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Colors.black.withValues(alpha: 0.20),
+        Colors.black.withValues(alpha: 0.09),
+        Colors.black.withValues(alpha: 0.12),
+        Colors.black.withValues(alpha: 0.40),
+      ],
+      stops: const [0, 0.30, 0.65, 1],
+    ).createShader(rect);
+    canvas.drawRect(rect, _fill);
+    _fill.shader = null;
+  }
+
+  void _paintGrain(Canvas canvas) {
+    final points = _grainPoints;
+    if (points == null) return;
+    _fill
+      ..shader = null
+      ..color = Colors.white.withValues(alpha: 0.025)
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPoints(PointMode.points, points, _fill);
   }
 
   @override

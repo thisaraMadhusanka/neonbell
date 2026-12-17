@@ -34,6 +34,9 @@ class PlaylistSliverAppBar extends StatelessWidget {
     final screenSize = MediaQuery.sizeOf(context);
 
     return SliverAppBar(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
       leading: leading,
       pinned: true,
       expandedHeight: screenSize.width > screenSize.height ? 380 : 340,

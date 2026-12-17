@@ -19,9 +19,47 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 
 PersistentBottomSheetController? _currentBottomSheetController;
+
+/// Liquid-glass sheet shell: real [BackdropFilter] blur behind a
+/// translucent dark fill (alpha ~0.68, dynamic-accent tinted) with a
+/// white rim on the top/side edges and a top sheen. Used by the
+/// settings pickers (accent / theme / language / audio quality),
+/// local sync and now-playing sheets via [showCustomBottomSheet].
+Widget _glassSheet(BuildContext context, Widget child) {
+  final colorScheme = Theme.of(context).colorScheme;
+  const radius = BorderRadius.vertical(
+    top: Radius.circular(NeonBellGlass.radiusSheet),
+  );
+  final rim = NeonBellGlass.rimColor(colorScheme);
+  return ClipRRect(
+    borderRadius: radius,
+    child: BackdropFilter(
+      filter: ui.ImageFilter.blur(
+        sigmaX: NeonBellGlass.blurSigma,
+        sigmaY: NeonBellGlass.blurSigma,
+      ),
+      child: Container(
+        decoration: NeonBellGlass.decoration(
+          colorScheme,
+          borderRadius: radius,
+          border: Border(
+            top: BorderSide(color: rim),
+            left: BorderSide(color: rim),
+            right: BorderSide(color: rim),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: child,
+      ),
+    ),
+  );
+}
 
 PersistentBottomSheetController? showCustomBottomSheet(
   BuildContext context,
@@ -33,16 +71,16 @@ PersistentBottomSheetController? showCustomBottomSheet(
   final controller = showBottomSheet(
     enableDrag: true,
     context: context,
-    builder: (context) => Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(NeonBellGlass.radiusSheet),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(
+    ),
+    builder: (context) => _glassSheet(
+      context,
+      Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Padding(
@@ -50,11 +88,11 @@ PersistentBottomSheetController? showCustomBottomSheet(
             child: GestureDetector(
               onTap: () => Navigator.pop(context),
               child: Container(
-                width: 40,
-                height: 4,
+                width: 44,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
+                  color: colorScheme.onSurface.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
             ),
@@ -82,6 +120,32 @@ PersistentBottomSheetController? showCustomBottomSheet(
   });
 
   return controller;
+}
+
+/// Modal variant of the glass sheet (real blur + rim) for callers
+/// that need a barrier; [showCustomBottomSheet] stays the default.
+Future<T?> showGlassModalBottomSheet<T>(BuildContext context, Widget content) {
+  return showModalBottomSheet<T>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(NeonBellGlass.radiusSheet),
+      ),
+    ),
+    builder: (context) => _glassSheet(
+      context,
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 16),
+          child: content,
+        ),
+      ),
+    ),
+  );
 }
 
 void closeCurrentBottomSheet() {

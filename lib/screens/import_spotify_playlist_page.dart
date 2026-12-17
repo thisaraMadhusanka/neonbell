@@ -318,11 +318,15 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(context.l10n!.importSpotifyPlaylistTitle)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.importSpotifyPlaylistTitle),
+        ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           child: Column(
@@ -331,6 +335,11 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
               Text(context.l10n!.importSpotifyPlaylistInstructions),
               const SizedBox(height: 16),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.06),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 onPressed: () => launchURL(
                   Uri.parse(
                     'https://www.chosic.com/spotify-playlist-exporter/',
@@ -341,6 +350,11 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.06),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 onPressed: _isImporting ? null : _chooseFile,
                 icon: const Icon(FluentIcons.document_add_24_regular),
                 label: Text(_fileName ?? context.l10n!.chooseCsvFile),
@@ -353,10 +367,12 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
                   labelText: '${context.l10n!.playlistName} *',
                   hintText: context.l10n!.spotifyPlaylistNameHint,
                   filled: true,
-                  fillColor: colorScheme.surfaceContainerHigh,
+                  fillColor: Colors.white.withValues(alpha: 0.08),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
                   ),
                 ),
               ),
@@ -371,15 +387,23 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
                   hintText: context.l10n!.spotifyCsvHint,
                   alignLabelWithHint: true,
                   filled: true,
-                  fillColor: colorScheme.surfaceContainerHigh,
+                  fillColor: Colors.white.withValues(alpha: 0.08),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.16),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 onPressed: _isImporting ? null : _importPlaylist,
                 icon: _isImporting
                     ? const SizedBox(
@@ -399,6 +423,7 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
+                    backgroundColor: Colors.white.withValues(alpha: 0.12),
                     value: _processedCount / _totalCount,
                   ),
                 ),

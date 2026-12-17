@@ -1,31 +1,56 @@
-// NEONBELL simulated bass level (v6: spectrum bars removed).
+// NEONBELL beat levels (v7: real Android sensor + multi-band
+// simulated fallback).
 //
-// HONESTY: this is a SIMULATED / procedural beat level. It does not
-// read the audio signal — just_audio exposes no PCM/FFT tap, real
-// FFT on Android would need the RECORD_AUDIO (microphone)
-// permission, and desktop (libmpv) exposes no spectrum at all. The
-// level is a deterministic pseudo-beat (~140 BPM phonk pulse +
-// seeded per-beat variation), fast attack / slow release, moving
-// only while music is playing. It drives the background beam pulse
-// and the artwork glow. It is decoration, not audio analysis.
+// Two sources, one output ([SimulatedBass.bands] / [level]):
 //
-// The v5 bar visualizer widget was removed in v6; only the level
-// source remains, as a lightweight engine with a single ticker that
-// runs while playing (plus a short decay after pause).
+// 1. REAL (Android, permission granted): BeatSensor streams
+//    measured bass/mid/high/kick from the Android Visualizer FFT
+//    of the playing audio. See beat_sensor.dart for the
+//    permission flow and fallbacks.
+// 2. SIMULATED (iOS/desktop/web, permission denied, or sensor
+//    unavailable): a deterministic procedural multi-band beat —
+//    kick on the beat (bass), cowbell offbeat + groove (mid),
+//    hat pattern (high) at ~140 BPM with seeded per-beat
+//    variation. This does NOT read the audio signal; it is
+//    decoration and is never presented as a real visualizer.
+//
+// Both sources pass through the same fast-attack / slow-release
+// smoothing, so the background shake light and artwork glow feel
+// identical whichever source is live. Levels move only while
+// playing and decay to still after pause.
 
 import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/neonbell/beat_sensor.dart';
+
+export 'package:musify/services/neonbell/beat_sensor.dart' show BeatBands;
 
 abstract final class SimulatedBass {
-  /// Simulated bass level, 0..1. Updated while playing; decays to
-  /// 0 after pause, then the engine ticker stops.
+  /// Smoothed multi-band levels driving the spectrum glow.
+  /// [BeatBands.isReal] tells whether the audio is being measured
+  /// (Android Visualizer) or simulated.
+  static final ValueNotifier<BeatBands> bands = ValueNotifier<BeatBands>(
+    BeatBands.silent,
+  );
+
+  /// Single bass/kick level, 0..1, kept for existing consumers
+  /// (artwork glow, background settle check). Decays to 0 after
+  /// pause, then the engine ticker stops.
   static final ValueNotifier<double> level = ValueNotifier<double>(0);
 
   /// Whether playback is currently playing (mirrors the handler).
   static final ValueNotifier<bool> playing = ValueNotifier<bool>(false);
+
+  /// Shared pulse shaping for visual consumers (background beams,
+  /// artwork glow) so every surface shakes in sync: expands the
+  /// top of the range so kick peaks read clearly while the trough
+  /// between beats stays low. pulseOf(0.1) ~ 0.06, pulseOf(0.95)
+  /// ~ 0.94.
+  static double pulseOf(double level) =>
+      math.pow(level.clamp(0.0, 1.0), 1.25).toDouble();
 
   static const double _bpm = 140; // phonk pulse
 
@@ -33,33 +58,48 @@ abstract final class SimulatedBass {
   static Ticker? _ticker;
   static Duration _lastElapsed = Duration.zero;
   static double _time = 0;
-  static double _smoothed = 0;
+  static BeatBands _smoothed = BeatBands.silent;
   static int _seed = 0;
 
   /// Start following playback. Idempotent; call from any widget
-  /// that consumes [level] (the background does). Must be called
-  /// after the audio handler exists (i.e. after app start).
+  /// that consumes [bands]/[level] (the background does). Must be
+  /// called after the audio handler exists (i.e. after app start).
   static void ensureStarted() {
     if (_started) return;
+    // Background may mount before the audio handler exists
+    // (tests/previews); stay silent and retry on next mount.
+    late final dynamic handler;
+    try {
+      handler = audioHandler;
+    } on Object {
+      return;
+    }
     _started = true;
     _ticker = Ticker(_onTick);
-    playing.value = audioHandler.playbackState.valueOrNull?.playing ?? false;
-    audioHandler.playbackStateStream
-        .map((state) => state.playing)
-        .distinct()
-        .listen(_onPlayingChanged);
-    audioHandler.mediaItem.map((item) => item?.id).distinct().listen((id) {
-      // Restart the pulse with the track; seed per track so the
-      // variation pattern is consistent for a song.
+    playing.value = handler.playbackState.valueOrNull?.playing ?? false;
+    final playingStream =
+        handler.playbackStateStream.map((state) => state.playing).distinct()
+          ..listen(_onPlayingChanged);
+    // Restart the simulated pulse with the track; seed per track
+    // so the variation pattern is consistent for a song.
+    // ignore: cascade_invocations
+    handler.mediaItem.map((item) => item?.id).distinct().listen((id) {
       _time = 0;
       _seed = id?.hashCode ?? 0;
     });
+    // Real beat sensor (Android Visualizer). It asks for
+    // RECORD_AUDIO only on first play and silently stays inactive
+    // everywhere else; the simulated beat below covers the gap.
+    BeatSensor.attach(
+      playing: playingStream,
+      sessionIds: handler.audioPlayer.androidAudioSessionIdStream,
+    );
     if (playing.value) _startTicker();
   }
 
   static void _onPlayingChanged(bool isPlaying) {
     playing.value = isPlaying;
-    // On pause keep ticking briefly so the level decays to rest.
+    // On pause keep ticking briefly so the levels decay to rest.
     _startTicker();
   }
 
@@ -71,6 +111,40 @@ abstract final class SimulatedBass {
     }
   }
 
+  /// Procedural multi-band target for the current beat phase.
+  static BeatBands _simulatedTarget(double dt) {
+    _time += dt;
+    final beat = _time * _bpm / 60;
+    final beatIndex = beat.floor();
+    final beatPhase = beat - beatIndex;
+    double variation(int salt) {
+      final hash = math.sin((_seed + salt) * 12.9898 + beatIndex * 37.719);
+      return (hash - hash.floorToDouble()).abs();
+    }
+
+    // Bass: kick on every beat, sharp hit, fast decay, low floor
+    // so the shake light pumps with wide dynamic range.
+    final kickEnv = math.exp(-beatPhase * 6.5);
+    final bass = 0.06 + kickEnv * 0.80 * (0.84 + 0.16 * variation(1));
+    // Mid: cowbell offbeat spike + a slower groove swell.
+    final cowbell = math.exp(-((beat + 0.5) % 1) * 10);
+    final groove = 0.5 + 0.5 * math.sin(beat * math.pi / 2 + variation(2) * 3);
+    final mid =
+        0.10 + cowbell * 0.55 * (0.8 + 0.2 * variation(3)) + groove * 0.22;
+    // High: hat ticks on 8ths, brighter on offbeats.
+    final eighth = (beat * 2) % 1;
+    final hat = math.exp(-eighth * 14);
+    final high =
+        0.08 +
+        hat * (beatPhase > 0.5 ? 0.62 : 0.42) * (0.8 + 0.2 * variation(4));
+    return BeatBands(
+      bass: bass.clamp(0.0, 1.0),
+      mid: mid.clamp(0.0, 1.0),
+      high: high.clamp(0.0, 1.0),
+      kick: (kickEnv * (0.84 + 0.16 * variation(1))).clamp(0.0, 1.0),
+    );
+  }
+
   static void _onTick(Duration elapsed) {
     final dt = _lastElapsed == Duration.zero
         ? 1 / 60
@@ -78,34 +152,44 @@ abstract final class SimulatedBass {
     _lastElapsed = elapsed;
     if (dt <= 0 || dt > 0.25) return;
 
-    final double target;
+    final BeatBands target;
     if (!playing.value) {
-      target = 0;
+      target = BeatBands.silent;
+    } else if (BeatSensor.active.value) {
+      target = BeatSensor.bands.value;
     } else {
-      _time += dt;
-      final beat = _time * _bpm / 60;
-      final beatIndex = beat.floor();
-      final beatPhase = beat - beatIndex;
-      // Kick envelope: sharp hit on the beat, exponential decay.
-      final kick = math.exp(-beatPhase * 5.5);
-      // Cowbell-ish offbeat spike halfway between beats.
-      final cowbell = math.exp(-((beat + 0.5) % 1) * 9);
-      // Deterministic per-beat variation so the pulse is not flat.
-      final hash = math.sin((_seed + 1) * 12.9898 + beatIndex * 37.719);
-      final noise = (hash - hash.floorToDouble()).abs();
-      target = (0.14 + kick * 0.72 * (0.82 + 0.18 * noise) + cowbell * 0.28)
-          .clamp(0.0, 1.0);
+      target = _simulatedTarget(dt);
     }
 
-    // Fast attack, slow release (frame-rate independent-ish).
-    final rate = target > _smoothed ? 22.0 : 7.0;
-    _smoothed += (target - _smoothed) * (1 - math.exp(-rate * dt));
-    if ((_smoothed - level.value).abs() > 0.002) {
-      level.value = _smoothed.clamp(0.0, 1.0);
+    // Fast attack, slow release per band (frame-rate
+    // independent-ish). Attack ~26/s reaches a kick peak in ~2
+    // frames at 30fps; release ~6/s lets the light fall smoothly
+    // between beats and decay to still after pause. High band
+    // releases faster so hats sparkle instead of smearing.
+    double smooth(double current, double goal, double release) {
+      final rate = goal > current ? 26.0 : release;
+      return current + (goal - current) * (1 - math.exp(-rate * dt));
     }
 
-    if (!playing.value && _smoothed < 0.01) {
-      _smoothed = 0;
+    _smoothed = BeatBands(
+      bass: smooth(_smoothed.bass, target.bass, 6),
+      mid: smooth(_smoothed.mid, target.mid, 7),
+      high: smooth(_smoothed.high, target.high, 10),
+      kick: smooth(_smoothed.kick, target.kick, 6),
+      isReal: target.isReal,
+    );
+    if ((_smoothed.peak - bands.value.peak).abs() > 0.002 ||
+        _smoothed.isReal != bands.value.isReal) {
+      bands.value = _smoothed;
+    }
+    final nextLevel = math.max(_smoothed.bass, _smoothed.kick * 0.95);
+    if ((nextLevel - level.value).abs() > 0.002) {
+      level.value = nextLevel.clamp(0.0, 1.0);
+    }
+
+    if (!playing.value && _smoothed.peak < 0.01) {
+      _smoothed = BeatBands.silent;
+      bands.value = BeatBands.silent;
       level.value = 0;
       _ticker?.stop();
     }

@@ -89,10 +89,14 @@ class _RadioStationCardState extends State<RadioStationCard> {
     final textTheme = Theme.of(context).textTheme;
 
     return Card(
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
-      color: colorScheme.surfaceContainer,
+      color: Colors.white.withValues(alpha: 0.08),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       margin: EdgeInsets.zero,
       child: GestureDetector(
         onTap: widget.onPressed,
@@ -103,17 +107,33 @@ class _RadioStationCardState extends State<RadioStationCard> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: Image(
-                  image: ArtworkProvider.get(widget.station.image),
+                  image: ArtworkProvider.get(
+                    widget.station.image,
+                    decodeWidth: 168,
+                  ),
                   width: 56,
                   height: 56,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Container(
                     width: 56,
                     height: 56,
-                    color: colorScheme.primaryContainer,
-                    child: Icon(
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.16),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                    child: const Icon(
                       FluentIcons.sound_source_24_regular,
-                      color: colorScheme.onPrimaryContainer,
+                      color: Colors.white,
                       size: 26,
                     ),
                   ),
@@ -161,11 +181,14 @@ class _RadioStationCardState extends State<RadioStationCard> {
                     ),
                     style: IconButton.styleFrom(
                       backgroundColor: isFavorited
-                          ? colorScheme.primaryContainer
-                          : colorScheme.surfaceContainerHighest,
+                          ? colorScheme.primary.withValues(alpha: 0.16)
+                          : Colors.white.withValues(alpha: 0.08),
                       foregroundColor: isFavorited
-                          ? colorScheme.onPrimaryContainer
+                          ? Colors.white
                           : colorScheme.onSurfaceVariant,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
                       minimumSize: const Size(36, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
@@ -175,7 +198,7 @@ class _RadioStationCardState extends State<RadioStationCard> {
               const SizedBox(width: 5),
               EightLeafClover(
                 size: 48,
-                color: colorScheme.secondaryContainer,
+                color: Colors.white.withValues(alpha: 0.10),
                 onTap: widget.onPressed,
                 child: Icon(
                   FluentIcons.play_24_filled,

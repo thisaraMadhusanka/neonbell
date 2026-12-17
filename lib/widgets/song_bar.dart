@@ -438,7 +438,7 @@ class _SongBarState extends State<SongBar> {
       color: widget.backgroundColor ?? Colors.white.withValues(alpha: 0.07),
       shape: RoundedRectangleBorder(
         borderRadius: widget.borderRadius,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -562,7 +562,7 @@ class _SongBarState extends State<SongBar> {
                   color: colorScheme.scrim.withValues(alpha: 0.42),
                   child: Center(
                     child: Material(
-                      color: colorScheme.primaryContainer,
+                      color: colorScheme.primary.withValues(alpha: 0.16),
                       elevation: 2,
                       shape: const CircleBorder(),
                       child: Padding(
@@ -572,8 +572,10 @@ class _SongBarState extends State<SongBar> {
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: colorScheme.onPrimaryContainer,
-                            backgroundColor: colorScheme.primaryContainer,
+                            color: Colors.white,
+                            backgroundColor: colorScheme.primary.withValues(
+                              alpha: 0.16,
+                            ),
                           ),
                         ),
                       ),
@@ -781,13 +783,13 @@ class _OfflineArtwork extends StatelessWidget {
                 width: 20,
                 height: 20,
                 decoration: BoxDecoration(
-                  color: colorScheme.tertiaryContainer,
+                  color: Colors.white.withValues(alpha: 0.10),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
+                child: const Icon(
                   FluentIcons.cloud_off_24_filled,
                   size: 11,
-                  color: colorScheme.onTertiaryContainer,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -832,8 +834,8 @@ class _OnlineArtwork extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
-            memCacheWidth: 256,
-            memCacheHeight: 256,
+            memCacheWidth: 160,
+            memCacheHeight: 160,
             imageBuilder: (context, imageProvider) => ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: Stack(
@@ -855,13 +857,13 @@ class _OnlineArtwork extends StatelessWidget {
                         width: 20,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: colorScheme.tertiaryContainer,
+                          color: Colors.white.withValues(alpha: 0.10),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
+                        child: const Icon(
                           FluentIcons.cloud_off_24_filled,
                           size: 11,
-                          color: colorScheme.onTertiaryContainer,
+                          color: Colors.white,
                         ),
                       ),
                     )
@@ -873,13 +875,13 @@ class _OnlineArtwork extends StatelessWidget {
                         width: 20,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
+                          color: colorScheme.primary.withValues(alpha: 0.16),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
+                        child: const Icon(
                           FluentIcons.heart_24_filled,
                           size: 11,
-                          color: colorScheme.onPrimaryContainer,
+                          color: Colors.white,
                         ),
                       ),
                     ),
@@ -896,9 +898,7 @@ class _OnlineArtwork extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.85,
-                  ),
+                  color: Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(

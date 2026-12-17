@@ -28,6 +28,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/local_files_service.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/flutter_bottom_sheet.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/mediaitem.dart';
@@ -441,20 +442,14 @@ void _showSleepTimerDialog(BuildContext context) {
 
       return StatefulBuilder(
         builder: (context, setState) {
-          return AlertDialog(
-            title: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(FluentIcons.timer_24_regular, color: colorScheme.primary),
-                const SizedBox(width: 12),
-                Text(
-                  context.l10n!.sleepTimer,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+          return GlassDialog(
+            icon: const GlassDialogIcon(icon: FluentIcons.timer_24_regular),
+            title: Text(
+              context.l10n!.sleepTimer,
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -499,13 +494,16 @@ void _showSleepTimerDialog(BuildContext context) {
                     ...[15, 30, 45, 60].map((mins) {
                       return ActionChip(
                         label: Text('$mins min'),
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                        labelStyle: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
+                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        labelStyle: const TextStyle(
+                          color: Colors.white,
                           fontSize: 12,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
                         ),
                         onPressed: () {
                           setState(() {
@@ -517,13 +515,16 @@ void _showSleepTimerDialog(BuildContext context) {
                     }),
                     ActionChip(
                       label: Text(context.l10n!.endOfSong),
-                      backgroundColor: colorScheme.surfaceContainerHighest,
+                      backgroundColor: Colors.white.withValues(alpha: 0.10),
                       labelStyle: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 12,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
                       ),
                       onPressed: () {
                         audioHandler.setSleepTimerEndOfSong();
@@ -545,12 +546,7 @@ void _showSleepTimerDialog(BuildContext context) {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: colorScheme.onSurfaceVariant,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: NeonBellGlass.outlinedStyle(colorScheme),
                 child: Text(context.l10n!.cancel),
               ),
               FilledButton(
@@ -566,13 +562,7 @@ void _showSleepTimerDialog(BuildContext context) {
                   }
                   Navigator.pop(context);
                 },
-                style: FilledButton.styleFrom(
-                  backgroundColor: colorScheme.primary,
-                  foregroundColor: colorScheme.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: NeonBellGlass.filledStyle(colorScheme),
                 child: Text(context.l10n!.setTimer),
               ),
             ],
@@ -594,8 +584,19 @@ Widget _buildTimeSelector({
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
-      color: colorScheme.surfaceContainerHighest,
+      color: Colors.white.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white.withValues(alpha: 0.14),
+          Colors.white.withValues(alpha: 0.02),
+          Colors.transparent,
+        ],
+        stops: const [0, 0.35, 1],
+      ),
     ),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -611,12 +612,14 @@ Widget _buildTimeSelector({
         Row(
           children: [
             IconButton(
-              icon: Icon(
+              icon: const Icon(
                 FluentIcons.line_horizontal_1_24_regular,
-                color: colorScheme.onSurfaceVariant,
+                color: Colors.white,
               ),
               style: IconButton.styleFrom(
-                backgroundColor: colorScheme.surface,
+                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -636,12 +639,11 @@ Widget _buildTimeSelector({
               ),
             ),
             IconButton(
-              icon: Icon(
-                FluentIcons.add_24_regular,
-                color: colorScheme.onSurfaceVariant,
-              ),
+              icon: const Icon(FluentIcons.add_24_regular, color: Colors.white),
               style: IconButton.styleFrom(
-                backgroundColor: colorScheme.surface,
+                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),

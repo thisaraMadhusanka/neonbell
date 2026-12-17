@@ -35,12 +35,26 @@ import 'package:rxdart/rxdart.dart';
 
 typedef _PlayerSnapshot = ({PlaybackState playback, List<MediaItem> queue});
 
-final Stream<_PlayerSnapshot> _snapshotStream = Rx.combineLatest2(
-  audioHandler.playbackStateStream,
-  audioHandler.queue.distinct(),
-  (PlaybackState playback, List<MediaItem> queue) =>
-      (playback: playback, queue: queue),
-).asBroadcastStream();
+final Stream<_PlayerSnapshot> _snapshotStream =
+    Rx.combineLatest2(
+          audioHandler.playbackStateStream,
+          audioHandler.queue.distinct(),
+          (PlaybackState playback, List<MediaItem> queue) =>
+              (playback: playback, queue: queue),
+        )
+        // playbackStateStream ticks ~4x/s while playing (250ms position
+        // bucket); this body only reads playing/processing/queueIndex and
+        // queue length, and progress has its own stream below. Without this
+        // distinct the whole mini player (glass blur surface, artwork,
+        // marquee, controls) rebuilt on every position tick.
+        .distinct(
+          (prev, curr) =>
+              prev.playback.playing == curr.playback.playing &&
+              prev.playback.processingState == curr.playback.processingState &&
+              prev.playback.queueIndex == curr.playback.queueIndex &&
+              prev.queue.length == curr.queue.length,
+        )
+        .asBroadcastStream();
 
 final Stream<PositionData> _positionStream = audioHandler.positionDataStream
     .throttleTime(const Duration(milliseconds: 120), trailing: true)
@@ -296,11 +310,25 @@ class _Controls extends StatelessWidget {
         ),
         if (hasNext) ...[
           const SizedBox(width: 8),
-          IconButton.filledTonal(
-            onPressed: audioHandler.skipToNext,
-            splashColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            icon: const Icon(FluentIcons.next_24_filled, size: 22),
+          SizedBox.square(
+            dimension: 48,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const _GlassDisc(size: 40),
+                IconButton(
+                  onPressed: audioHandler.skipToNext,
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  hoverColor: Colors.transparent,
+                  icon: const Icon(
+                    FluentIcons.next_24_filled,
+                    size: 22,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ],
@@ -321,7 +349,6 @@ class _PlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final processingState = playbackState.processingState;
     final isPlaying = playbackState.playing;
     final isLoading =
@@ -355,13 +382,14 @@ class _PlayButton extends StatelessWidget {
                   size: const Size.square(_size),
                   painter: _WavyProgressPainter(
                     progress: _progressOf(snapshot.data),
-                    trackColor: colorScheme.surfaceContainerHighest,
+                    trackColor: Colors.white.withValues(alpha: 0.18),
                     progressColor: DynamicAccent.instance.accent.value,
                   ),
                 );
               },
             ),
           ),
+          const _GlassDisc(size: 40),
           if (isLoading)
             SizedBox.square(
               dimension: 24,
@@ -378,11 +406,7 @@ class _PlayButton extends StatelessWidget {
               splashColor: Colors.transparent,
               highlightColor: Colors.transparent,
               hoverColor: Colors.transparent,
-              icon: Icon(
-                icon,
-                color: DynamicAccent.instance.accent.value,
-                size: 22,
-              ),
+              icon: Icon(icon, color: Colors.white, size: 22),
             ),
         ],
       ),
@@ -398,6 +422,40 @@ class _PlayButton extends StatelessWidget {
     return (data.position.inMilliseconds / total.inMilliseconds).clamp(
       0.0,
       1.0,
+    );
+  }
+}
+
+/// Liquid-glass disc behind the mini-player controls: translucent
+/// white fill washed with the dynamic accent, top sheen and a 1px
+/// white rim (fake glass, no extra blur inside the blurred bar).
+class _GlassDisc extends StatelessWidget {
+  const _GlassDisc({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = DynamicAccent.instance.accent.value;
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.alphaBlend(
+                accent.withValues(alpha: 0.20),
+                Colors.white.withValues(alpha: 0.14),
+              ),
+              Colors.white.withValues(alpha: 0.06),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -50,7 +50,7 @@ class ArtistBar extends StatelessWidget {
       color: Colors.white.withValues(alpha: 0.07),
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -112,7 +112,7 @@ class _ArtistArtwork extends StatelessWidget {
     if (image != null && image!.isNotEmpty) {
       return ClipOval(
         child: Image(
-          image: ArtworkProvider.get(image!),
+          image: ArtworkProvider.get(image!, decodeWidth: 160),
           width: 52,
           height: 52,
           fit: BoxFit.cover,
@@ -129,13 +129,19 @@ class _ArtistArtwork extends StatelessWidget {
       width: 52,
       height: 52,
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
+        color: Colors.white.withValues(alpha: 0.10),
         shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.16), Colors.transparent],
+        ),
       ),
-      child: Icon(
+      child: const Icon(
         FluentIcons.person_24_filled,
         size: 26,
-        color: colorScheme.onSecondaryContainer,
+        color: Colors.white,
       ),
     );
   }

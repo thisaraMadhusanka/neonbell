@@ -414,6 +414,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   Widget _buildShareButton() {
     return IconButton.filledTonal(
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       icon: const Icon(FluentIcons.share_24_regular),
       iconSize: 24,
       onPressed: () async {
@@ -443,6 +448,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   Widget _buildSyncButton() {
     return IconButton.filledTonal(
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       icon: const Icon(FluentIcons.arrow_sync_24_filled),
       iconSize: 24,
       onPressed: _handleSyncPlaylist,
@@ -452,6 +462,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   Widget _buildEditButton() {
     return IconButton.filledTonal(
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       icon: const Icon(FluentIcons.edit_24_filled),
       iconSize: 24,
       onPressed: () async {

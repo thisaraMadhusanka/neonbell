@@ -94,7 +94,12 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(context.l10n!.timeMachine)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.timeMachine),
+        ),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -129,7 +134,12 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(context.l10n!.timeMachine)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.timeMachine),
+        ),
         body: ListView.builder(
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
           scrollCacheExtent: const ScrollCacheExtent.pixels(500),
@@ -286,6 +296,12 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     final visibleSongs = songs.take(limit).toList();
 
     showModalBottomSheet(
+      backgroundColor: Colors.white.withValues(alpha: 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      clipBehavior: Clip.antiAlias,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -404,7 +420,7 @@ class _PeriodSection extends StatelessWidget {
                     title,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: theme.colorScheme.secondary,
+                      color: theme.colorScheme.primary,
                     ),
                   ),
                 ),
@@ -441,6 +457,11 @@ class _ViewMoreButton extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.10),
+            foregroundColor: Colors.white,
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           onPressed: onPressed,
           icon: const Icon(FluentIcons.more_horizontal_24_regular),
           label: Text(context.l10n!.tapToView),

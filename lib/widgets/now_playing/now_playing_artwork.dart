@@ -79,25 +79,42 @@ class NowPlayingArtwork extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // Accent glow ring; intensity pulses with simulated bass.
+            // Accent glow ring; intensity pulses with the bass/kick
+            // level (real Android sensor or simulated fallback),
+            // using the same shaped pulse as the background
+            // beams (SimulatedBass.pulseOf) so glow and shake light
+            // hit together. Amplitude is deliberately strong:
+            // shadow alpha 0.30 -> ~0.86 and blur 30 -> ~71 on a
+            // kick peak, decaying to rest on pause.
             ValueListenableBuilder<double>(
               valueListenable: SimulatedBass.level,
               builder: (context, level, child) {
                 final bass = MediaQuery.disableAnimationsOf(context)
                     ? 0.0
-                    : level;
+                    : SimulatedBass.pulseOf(level);
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(borderRadius),
                     border: Border.all(
-                      color: accent.withValues(alpha: 0.55 + 0.4 * bass),
+                      color: accent.withValues(
+                        alpha: (0.45 + 0.55 * bass).clamp(0.0, 1.0),
+                      ),
                       width: 2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: accent.withValues(alpha: 0.35 + 0.45 * bass),
-                        blurRadius: 34 + 30 * bass,
-                        spreadRadius: 2 + 5 * bass,
+                        color: accent.withValues(
+                          alpha: (0.30 + 0.60 * bass).clamp(0.0, 1.0),
+                        ),
+                        blurRadius: 30 + 44 * bass,
+                        spreadRadius: 2 + 8 * bass,
+                      ),
+                      BoxShadow(
+                        color: accent.withValues(
+                          alpha: (0.16 + 0.36 * bass).clamp(0.0, 1.0),
+                        ),
+                        blurRadius: 72 + 52 * bass,
+                        spreadRadius: 6 + 12 * bass,
                       ),
                       BoxShadow(
                         color: colorScheme.shadow.withValues(alpha: 0.35),
@@ -193,10 +210,26 @@ class _LyricsViewState extends State<_LyricsView> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            FluentIcons.text_quote_24_regular,
-            size: 48,
-            color: Colors.white.withValues(alpha: 0.55),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.10),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.16),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: Icon(
+              FluentIcons.text_quote_24_regular,
+              size: 40,
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
           ),
           const SizedBox(height: 16),
           Text(
@@ -341,8 +374,17 @@ class _AudioQualityBadgeState extends State<_AudioQualityBadge> {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.55),
+            color: Colors.white.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.white.withValues(alpha: 0.16),
+                Colors.transparent,
+              ],
+            ),
           ),
           child: Text(
             '${info.bitrateKbps} kbps • ${info.codec}',

@@ -75,6 +75,9 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             body: CustomScrollView(
               slivers: [
                 SliverAppBar(
+                  backgroundColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  scrolledUnderElevation: 0,
                   pinned: true,
                   expandedHeight: 320,
                   flexibleSpace: FlexibleSpaceBar(
@@ -99,10 +102,14 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                   ),
                   actions: [
                     PopupMenuButton<String>(
+                      surfaceTintColor: Colors.transparent,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
                       ),
-                      color: Theme.of(context).colorScheme.surface,
+                      color: Colors.white.withValues(alpha: 0.12),
                       itemBuilder: (context) => [
                         buildPopupMenuItem<String>(
                           value: 'add',
@@ -200,7 +207,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             child: Container(
               width: 130,
               height: 130,
-              color: colorScheme.surfaceContainerHighest,
+              color: Colors.white.withValues(alpha: 0.08),
               child: Icon(
                 FluentIcons.folder_24_filled,
                 size: 64,
@@ -212,16 +219,17 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
+              color: Colors.white.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   FluentIcons.text_bullet_list_24_filled,
                   size: 14,
-                  color: colorScheme.onSecondaryContainer,
+                  color: Colors.white,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -229,7 +237,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                       ? '1 ${context.l10n!.playlist.toLowerCase()}'
                       : '$playlistCount ${context.l10n!.playlists.toLowerCase()}',
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: colorScheme.onSecondaryContainer,
+                    color: Colors.white,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.2,
                   ),
@@ -286,16 +294,22 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
       builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
         return AlertDialog(
+          backgroundColor: Colors.white.withValues(alpha: 0.10),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           icon: Container(
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
+              color: Colors.white.withValues(alpha: 0.10),
               shape: BoxShape.circle,
             ),
             child: Icon(
               FluentIcons.text_bullet_list_add_24_filled,
-              color: colorScheme.secondary,
+              color: colorScheme.primary,
               size: 28,
             ),
           ),
@@ -317,8 +331,8 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: DialogItem(
                     icon: FluentIcons.text_bullet_list_24_filled,
-                    iconColor: colorScheme.tertiary,
-                    iconBgColor: colorScheme.tertiaryContainer,
+                    iconColor: colorScheme.primary,
+                    iconBgColor: Colors.white.withValues(alpha: 0.10),
                     label: playlist['title'] ?? '',
                     onTap: () {
                       Navigator.pop(context);
@@ -361,6 +375,12 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
         icon: Icon(
           FluentIcons.folder_24_regular,
           color: colorScheme.primary,
@@ -382,7 +402,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             ),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
-            fillColor: colorScheme.surfaceContainerLow,
+            fillColor: Colors.white.withValues(alpha: 0.08),
           ),
           initialValue: newName,
           autofocus: true,
@@ -397,6 +417,12 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             ),
           ),
           FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.16),
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            ),
             onPressed: () {
               Navigator.pop(context);
               final result = renamePlaylistFolder(

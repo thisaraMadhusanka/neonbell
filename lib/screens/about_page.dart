@@ -36,7 +36,12 @@ class AboutPage extends StatelessWidget {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(context.l10n!.about)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.about),
+        ),
         body: SingleChildScrollView(
           padding: commonSingleChildScrollViewPadding,
           child: Column(
@@ -47,7 +52,7 @@ class AboutPage extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Musify',
+                      'NEONBELL',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.primary,
                         fontSize: 36,
@@ -72,15 +77,16 @@ class AboutPage extends StatelessWidget {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
+                        color: Colors.white.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
                       ),
-                      child: Text(
-                        'v$appVersion',
+                      child: const Text(
+                        'v$appVersion · build $neonbellBuild',
                         style: TextStyle(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSecondaryContainer,
+                          color: Colors.white,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.2,
@@ -92,8 +98,11 @@ class AboutPage extends StatelessWidget {
               ),
               const SizedBox(height: 32),
               Material(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(20),
+                color: Colors.white.withValues(alpha: 0.08),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -105,10 +114,33 @@ class AboutPage extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(14),
                         child: Image.network(
-                          'https://avatars.githubusercontent.com/u/79704324?v=4',
+                          'https://avatars.githubusercontent.com/thisaraMadhusanka',
                           width: 52,
                           height: 52,
                           fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.10),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.18),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.16),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                            child: const Icon(
+                              FluentIcons.person_24_filled,
+                              size: 26,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -117,7 +149,7 @@ class AboutPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Valeri Gokadze',
+                              'Madhusanka',
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.onSurface,
                                 fontWeight: FontWeight.w600,
@@ -126,7 +158,7 @@ class AboutPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'WEB & APP Developer',
+                              'NEONBELL · Phonk only. Cowbell loud.',
                               style: TextStyle(
                                 color: Theme.of(context)
                                     .colorScheme
@@ -147,7 +179,9 @@ class AboutPage extends StatelessWidget {
                             tooltip: 'Github',
                             onPressed: () {
                               launchURL(
-                                Uri.parse('https://github.com/gokadzev'),
+                                Uri.parse(
+                                  'https://github.com/thisaraMadhusanka/neonbell',
+                                ),
                               );
                             },
                           ),
@@ -157,7 +191,9 @@ class AboutPage extends StatelessWidget {
                             tooltip: 'Website',
                             onPressed: () {
                               launchURL(
-                                Uri.parse('https://gokadzev.github.io'),
+                                Uri.parse(
+                                  'https://github.com/thisaraMadhusanka/neonbell/releases',
+                                ),
                               );
                             },
                           ),
@@ -166,6 +202,12 @@ class AboutPage extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Based on Musify (GPL-3.0)',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54, fontSize: 13),
               ),
               const MiniPlayerBottomSpace(),
             ],
@@ -191,8 +233,11 @@ class _SocialButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Material(
-      color: colorScheme.primaryContainer,
-      borderRadius: BorderRadius.circular(12),
+      color: colorScheme.primary.withValues(alpha: 0.16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(12),

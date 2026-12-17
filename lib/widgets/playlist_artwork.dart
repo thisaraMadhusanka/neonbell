@@ -53,7 +53,12 @@ class PlaylistArtwork extends StatelessWidget {
     if (image == null) return _nullArtwork();
 
     try {
-      final provider = ArtworkProvider.get(image);
+      final provider = ArtworkProvider.get(
+        image,
+        decodeWidth: (size * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(64, 1024),
+      );
       return SizedBox(
         width: size,
         height: size,

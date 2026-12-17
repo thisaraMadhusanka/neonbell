@@ -44,6 +44,13 @@ class ListeningRecapCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Card(
+      color: Colors.white.withValues(alpha: 0.08),
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -126,7 +133,6 @@ class _RecapBrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final fallbackMaxWidth = MediaQuery.sizeOf(context).width - 64;
 
     return LayoutBuilder(
@@ -142,8 +148,9 @@ class _RecapBrandHeader extends StatelessWidget {
             alignment: AlignmentDirectional.centerEnd,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colorScheme.secondaryContainer,
+                color: Colors.white.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -153,17 +160,17 @@ class _RecapBrandHeader extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ImageIcon(
-                      const AssetImage(_musifyIconAsset),
+                    const ImageIcon(
+                      AssetImage(_musifyIconAsset),
                       size: 16,
-                      color: colorScheme.onSecondaryContainer,
+                      color: Colors.white,
                     ),
                     const SizedBox(width: 6),
-                    Text(
+                    const Text(
                       'Musify',
                       maxLines: 1,
                       style: TextStyle(
-                        color: colorScheme.onSecondaryContainer,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
@@ -171,8 +178,8 @@ class _RecapBrandHeader extends StatelessWidget {
                     Text(
                       ' · $periodLabel',
                       maxLines: 1,
-                      style: TextStyle(
-                        color: colorScheme.onSecondaryContainer,
+                      style: const TextStyle(
+                        color: Colors.white,
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
                       ),

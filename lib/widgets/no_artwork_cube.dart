@@ -52,7 +52,18 @@ class NullArtworkWidget extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(borderRadius),
-          color: colorScheme.surfaceContainerHighest,
+          color: Colors.white.withValues(alpha: 0.08),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white.withValues(alpha: 0.14),
+              Colors.white.withValues(alpha: 0.02),
+              Colors.transparent,
+            ],
+            stops: const [0, 0.35, 1],
+          ),
         ),
         child: Center(
           child: Column(
@@ -64,12 +75,23 @@ class NullArtworkWidget extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colorScheme.primaryContainer.withValues(alpha: 0.55),
+                  color: colorScheme.primary.withValues(alpha: 0.16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.16),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
                 child: Icon(
                   icon,
                   size: calculatedIconSize,
-                  color: colorScheme.onPrimaryContainer,
+                  color: Colors.white,
                 ),
               ),
               if (title != null) ...[

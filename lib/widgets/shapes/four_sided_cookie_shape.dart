@@ -20,6 +20,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/widgets/shapes/glass_shape_painter.dart';
 
 class FourSidedCookieShape extends StatelessWidget {
   const FourSidedCookieShape({
@@ -53,7 +54,7 @@ class _FourSidedCookiePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(_buildFourSidedCookiePath(size), Paint()..color = color);
+    paintGlassShape(canvas, size, _buildFourSidedCookiePath(size), color);
   }
 
   @override

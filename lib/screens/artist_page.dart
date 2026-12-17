@@ -213,7 +213,11 @@ class _ArtistPageState extends State<ArtistPage> {
       loadingWidget: NeonBellBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(),
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+          ),
           body: const Spinner(),
         ),
       ),
@@ -303,7 +307,11 @@ class _ArtistPageState extends State<ArtistPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+        ),
         body: CustomScrollView(
           slivers: [
             // Not finding an artist is an answer, not a failure of the app.
@@ -347,6 +355,11 @@ class _ArtistPageState extends State<ArtistPage> {
               requireSnapshotMatch: true,
             ),
             IconButton.filledTonal(
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               icon: const Icon(FluentIcons.arrow_sync_24_filled),
               iconSize: 24,
               onPressed: _refresh,

@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/playlist_image_picker.dart';
 
 class EditPlaylistDialog extends StatefulWidget {
@@ -63,7 +64,7 @@ class _EditPlaylistDialogState extends State<EditPlaylistDialog> {
       );
     }
 
-    return AlertDialog(
+    return GlassDialog(
       title: Text(
         context.l10n!.editPlaylist,
         style: TextStyle(
@@ -77,34 +78,26 @@ class _EditPlaylistDialogState extends State<EditPlaylistDialog> {
           children: <Widget>[
             TextField(
               controller: _titleController,
-              decoration: InputDecoration(
+              decoration: NeonBellGlass.inputDecoration(
+                colorScheme,
                 labelText: context.l10n!.customPlaylistName,
                 prefixIcon: Icon(
                   FluentIcons.text_field_20_regular,
                   color: colorScheme.onSurfaceVariant,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: colorScheme.surfaceContainerLow,
               ),
             ),
             if (_imageBase64 == null) ...[
               const SizedBox(height: 12),
               TextField(
                 controller: _imageUrlController,
-                decoration: InputDecoration(
+                decoration: NeonBellGlass.inputDecoration(
+                  colorScheme,
                   labelText: context.l10n!.customPlaylistImgUrl,
                   prefixIcon: Icon(
                     FluentIcons.image_20_regular,
                     color: colorScheme.onSurfaceVariant,
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerLow,
                 ),
                 onChanged: (_) => setState(() => _imageBase64 = null),
               ),
@@ -118,14 +111,13 @@ class _EditPlaylistDialogState extends State<EditPlaylistDialog> {
         ),
       ),
       actions: <Widget>[
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(
-            context.l10n!.cancel,
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
-          ),
+          style: NeonBellGlass.outlinedStyle(colorScheme),
+          child: Text(context.l10n!.cancel),
         ),
         FilledButton.icon(
+          style: NeonBellGlass.filledStyle(colorScheme),
           onPressed: () {
             final newPlaylist = {
               'ytid': widget.playlistData['ytid'],

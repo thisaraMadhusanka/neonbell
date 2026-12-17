@@ -47,6 +47,9 @@ class PlaylistCube extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
+      // Transparent so no opaque canvas sits behind the artwork /
+      // glass placeholder.
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(borderRadius),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -72,14 +75,20 @@ class PlaylistCube extends StatelessWidget {
     final isAlbum = playlist['isAlbum'] == true;
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: 0.92),
+        color: colorScheme.primary.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.16), Colors.transparent],
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Text(
         isAlbum ? context.l10n!.album : context.l10n!.playlist,
-        style: TextStyle(
-          color: colorScheme.onPrimaryContainer,
+        style: const TextStyle(
+          color: Colors.white,
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.4,

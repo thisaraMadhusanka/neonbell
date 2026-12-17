@@ -101,6 +101,9 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
           title: Text(l10n.localFiles),
           actions: [
             IconButton(

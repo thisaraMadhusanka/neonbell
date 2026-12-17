@@ -97,6 +97,12 @@ class _PlaylistDownloadButtonState extends State<PlaylistDownloadButton> {
         builder: (context, __, ___) {
           if (_isOffline) {
             return IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.16),
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               icon: Icon(
                 FluentIcons.arrow_download_off_24_filled,
                 color: Theme.of(context).colorScheme.onPrimary,
@@ -134,6 +140,11 @@ class _PlaylistDownloadButtonState extends State<PlaylistDownloadButton> {
               }
 
               return IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.10),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
                 icon: const Icon(FluentIcons.arrow_download_24_filled),
                 iconSize: 24,
                 onPressed: () => _download(context),
@@ -159,7 +170,8 @@ class _PlaylistDownloadButtonState extends State<PlaylistDownloadButton> {
             child: CircularProgressIndicator(
               value: progress.isCancelled ? null : progress.progress,
               strokeWidth: 3,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              backgroundColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.16),
             ),
           ),
           if (!progress.isCancelled)

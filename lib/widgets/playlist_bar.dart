@@ -102,7 +102,7 @@ class PlaylistBar extends StatelessWidget {
       color: Colors.white.withValues(alpha: 0.07),
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -332,7 +332,7 @@ class PlaylistBar extends StatelessWidget {
       return ClipRRect(
         borderRadius: BorderRadius.circular(isArtist ? 26 : 12),
         child: Image(
-          image: ArtworkProvider.get(artwork),
+          image: ArtworkProvider.get(artwork, decodeWidth: 160),
           width: 52,
           height: 52,
           fit: BoxFit.cover,
@@ -349,21 +349,25 @@ class PlaylistBar extends StatelessWidget {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          color: colorScheme.secondaryContainer,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white.withValues(alpha: 0.16),
+              Colors.white.withValues(alpha: 0.07),
+            ],
+          ),
           shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         ),
-        child: Icon(
-          cubeIcon,
-          size: 26,
-          color: colorScheme.onSecondaryContainer,
-        ),
+        child: Icon(cubeIcon, size: 26, color: Colors.white),
       );
     }
 
     return SevenSidedCookieShape(
       size: 52,
-      color: colorScheme.secondaryContainer,
-      child: Icon(cubeIcon, size: 26, color: colorScheme.onSecondaryContainer),
+      color: Colors.white.withValues(alpha: 0.12),
+      child: Icon(cubeIcon, size: 26, color: Colors.white),
     );
   }
 
@@ -373,16 +377,23 @@ class PlaylistBar extends StatelessWidget {
       builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
         return AlertDialog(
+          backgroundColor: Colors.white.withValues(alpha: 0.10),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           icon: Container(
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
+              color: Colors.white.withValues(alpha: 0.10),
               shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
             ),
             child: Icon(
               FluentIcons.folder_arrow_right_24_regular,
-              color: colorScheme.secondary,
+              color: colorScheme.primary,
               size: 28,
             ),
           ),
@@ -441,7 +452,9 @@ class PlaylistBar extends StatelessWidget {
                       DialogItem(
                         icon: FluentIcons.library_24_regular,
                         iconColor: colorScheme.primary,
-                        iconBgColor: colorScheme.primaryContainer,
+                        iconBgColor: colorScheme.primary.withValues(
+                          alpha: 0.16,
+                        ),
                         label: context.l10n!.library,
                         onTap: () {
                           Navigator.pop(context);
@@ -453,8 +466,8 @@ class PlaylistBar extends StatelessWidget {
                     ...availableFolders.map(
                       (folder) => DialogItem(
                         icon: FluentIcons.folder_24_regular,
-                        iconColor: colorScheme.secondary,
-                        iconBgColor: colorScheme.secondaryContainer,
+                        iconColor: colorScheme.primary,
+                        iconBgColor: Colors.white.withValues(alpha: 0.10),
                         label: folder['name'] as String,
                         onTap: () {
                           Navigator.pop(context);
@@ -484,7 +497,7 @@ class PlaylistBar extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  side: BorderSide(color: colorScheme.outline),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
                 ),
                 child: Text(
                   context.l10n!.cancel,
@@ -507,13 +520,21 @@ class PlaylistBar extends StatelessWidget {
       width: 52,
       height: 52,
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.16),
+            Colors.white.withValues(alpha: 0.07),
+          ],
+        ),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
       ),
-      child: Icon(
+      child: const Icon(
         FluentIcons.folder_24_regular,
         size: 26,
-        color: colorScheme.onSecondaryContainer,
+        color: Colors.white,
       ),
     );
   }
@@ -658,6 +679,12 @@ class PlaylistBar extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
         icon: Icon(
           FluentIcons.folder_24_regular,
           color: colorScheme.primary,
@@ -679,7 +706,7 @@ class PlaylistBar extends StatelessWidget {
             ),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
-            fillColor: colorScheme.surfaceContainerLow,
+            fillColor: Colors.white.withValues(alpha: 0.08),
           ),
           initialValue: folderName,
           autofocus: true,
@@ -694,6 +721,12 @@ class PlaylistBar extends StatelessWidget {
             ),
           ),
           FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.16),
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            ),
             onPressed: () {
               Navigator.pop(context);
               final result = renamePlaylistFolder(

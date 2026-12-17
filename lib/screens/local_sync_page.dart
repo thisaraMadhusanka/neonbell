@@ -109,6 +109,11 @@ class LocalSyncSettingsSection extends StatelessWidget {
               borderRadius: commonCustomBarRadius,
               onTap: () => context.push('/settings/local-sync'),
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: enabled,
                 onChanged: (value) => _setLocalSync(context, value),
               ),
@@ -148,6 +153,12 @@ void showIncomingPairingDialog({BuildContext? inContext}) {
         final theme = Theme.of(dialogContext);
         final l10n = dialogContext.l10n!;
         return AlertDialog(
+          backgroundColor: Colors.white.withValues(alpha: 0.10),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           icon: Icon(
             _deviceIcon(request.clientName),
             color: theme.colorScheme.primary,
@@ -168,6 +179,11 @@ void showIncomingPairingDialog({BuildContext? inContext}) {
           actionsAlignment: MainAxisAlignment.center,
           actions: [
             OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.06),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               onPressed: () {
                 // Closed here, so the rejection below does not close it again.
                 openDialog = null;
@@ -203,7 +219,6 @@ class _PinDigits extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     // Narrow dialogs on small phones shrink the digits instead of cutting
     // them off.
     // Digits read left to right, and the gap sits after the third, in every
@@ -222,15 +237,18 @@ class _PinDigits extends StatelessWidget {
                 margin: EdgeInsets.only(left: i == 0 ? 0 : (i == 3 ? 14 : 6)),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer,
+                  color: Colors.white.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
                 ),
                 child: Text(
                   pin[i],
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: colorScheme.onSecondaryContainer,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -274,7 +292,12 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: Text(context.l10n!.syncTitle)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.syncTitle),
+        ),
         body: SingleChildScrollView(
           padding: commonSingleChildScrollViewPadding,
           child: Center(
@@ -331,6 +354,11 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
                 : commonCustomBarRadius,
             onTap: () => _setLocalSync(context, !enabled),
             trailing: Switch(
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+              inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+              trackOutlineColor: WidgetStatePropertyAll(
+                Colors.white.withValues(alpha: 0.18),
+              ),
               value: enabled,
               onChanged: (value) => _setLocalSync(context, value),
             ),
@@ -346,6 +374,11 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
               borderRadius: commonCustomBarRadiusLast,
               onTap: () => _service.setAutomatic(!automatic),
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: automatic,
                 onChanged: _service.setAutomatic,
               ),
@@ -491,6 +524,13 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
                 description: others[i].ip,
                 borderRadius: getItemBorderRadius(i, others.length),
                 trailing: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.10),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
                   onPressed: busy ? null : () => _service.syncWith(others[i]),
                   child: Text(l10n.syncPair),
                 ),
@@ -536,6 +576,11 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
         children: [
           if (online != null)
             FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               onPressed: busy ? null : () => _service.syncWith(online),
               child: Text(l10n.syncNow),
             ),
@@ -562,6 +607,11 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
         Text(context.l10n!.syncNoDevices, textAlign: TextAlign.center),
         const SizedBox(height: 16),
         FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.10),
+            foregroundColor: Colors.white,
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           icon: const Icon(FluentIcons.arrow_clockwise_24_regular),
           label: Text(context.l10n!.syncScanAgain),
           onPressed: _service.startDiscovery,
@@ -602,6 +652,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
             ),
             const SizedBox(height: 16),
             LinearProgressIndicator(
+              backgroundColor: Colors.white.withValues(alpha: 0.12),
               value: progress,
               borderRadius: BorderRadius.circular(4),
             ),
@@ -651,10 +702,12 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
                     14,
                   ),
                   filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest,
+                  fillColor: Colors.white.withValues(alpha: 0.08),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
+                    borderSide: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
                   ),
                 ),
                 onSubmitted: (_) => _submitPin(),
@@ -665,6 +718,13 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.06),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
                   onPressed: () {
                     _pinController.clear();
                     _service.cancelPinInput();
@@ -672,7 +732,18 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
                   child: Text(l10n.cancel),
                 ),
                 const SizedBox(width: 12),
-                FilledButton(onPressed: _submitPin, child: Text(l10n.syncPair)),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.16),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  onPressed: _submitPin,
+                  child: Text(l10n.syncPair),
+                ),
               ],
             ),
           ],
@@ -714,6 +785,12 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
               ),
             const SizedBox(height: 16),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.16),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               onPressed: _service.resetStatus,
               child: Text(l10n.syncDone),
             ),
@@ -734,11 +811,26 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.06),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
                   onPressed: _service.resetStatus,
                   child: Text(l10n.back),
                 ),
                 const SizedBox(width: 12),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.16),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
                   onPressed: _service.startDiscovery,
                   child: Text(l10n.syncScanAgain),
                 ),
@@ -815,8 +907,11 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: commonCustomBarRadius,
+      color: Colors.white.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: commonCustomBarRadius,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
         child: SizedBox(
@@ -836,24 +931,21 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer,
+        color: Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: colorScheme.onSecondaryContainer),
+          Icon(icon, size: 16, color: Colors.white),
           const SizedBox(width: 6),
           Text(
             label,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSecondaryContainer,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
           ),
         ],
       ),

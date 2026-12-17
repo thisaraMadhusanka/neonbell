@@ -286,7 +286,7 @@ class NavigationManager {
                 path: 'license',
                 pageBuilder: (context, state) => _pushPage(
                   child: const LicensePage(
-                    applicationName: 'Musify',
+                    applicationName: 'NEONBELL',
                     applicationVersion: appVersion,
                   ),
                   state: state,

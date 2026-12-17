@@ -60,7 +60,7 @@ class CustomBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -84,7 +84,7 @@ class CustomBar extends StatelessWidget {
                 leading ??
                     FourSidedCookieShape(
                       size: 52,
-                      color: Colors.white.withValues(alpha: 0.10),
+                      color: Colors.white.withValues(alpha: 0.12),
                       child: Icon(
                         tileIcon,
                         size: 26,

@@ -876,10 +876,12 @@ Future<Map<String, dynamic>> getSongDetails(
   }
 }
 
-String? _currentLyricsKey;
-String? _lyricsMissKey;
-DateTime _lyricsMissAt = DateTime.fromMillisecondsSinceEpoch(0);
-
+/// Key of the most recent lyrics request; only its result may update the
+/// shared [lyrics]/[lastFetchedLyrics] notifiers, so a slow fetch for a
+/// skipped track cannot overwrite the current song's plain text. The
+/// result itself is always returned to its caller (and cached inside
+/// LyricsManager) regardless.
+String? _latestLyricsKey;
 Lyrics? _lastLyricsResult;
 
 /// Plain-text version of [result] as shown for unsynced lyrics.
@@ -892,39 +894,79 @@ String formatPlainLyrics(Lyrics result) {
 }
 
 /// Fetches lyrics for a song, keeping timestamps when the provider has them.
+///
+/// Fast path first: a prefetched/cached result returns immediately, and a
+/// fetch already in flight (the track-change prefetch) is shared instead
+/// of duplicated — see LyricsManager. Previously this kept a single-slot
+/// cache plus a "user moved on" guard that discarded results, and nothing
+/// fetched until the user flipped the artwork to the lyrics side.
 Future<Lyrics?> getSongLyricsResult(
   String? artist,
   String title, {
   Duration? duration,
   String? album,
 }) async {
-  if (artist == null) return null;
+  if (artist == null || artist.trim().isEmpty) return null;
   final key = '$artist - $title';
-  if (lastFetchedLyrics == key) return _lastLyricsResult;
-  if (_lyricsMissKey == key &&
-      DateTime.now().difference(_lyricsMissAt) < const Duration(minutes: 5)) {
-    return null;
+  if (lastFetchedLyrics == key && _lastLyricsResult != null) {
+    return _lastLyricsResult;
   }
 
-  lyrics.value = null;
-  _currentLyricsKey = key;
+  _latestLyricsKey = key;
   final result = await LyricsManager().fetchLyricsResult(
     TrackInfo(title: title, artist: artist, album: album, duration: duration),
   );
 
-  // The user already moved on to another song: this answer is not for them.
-  if (_currentLyricsKey != key) return null;
-
-  if (result == null) {
-    _lyricsMissKey = key;
-    _lyricsMissAt = DateTime.now();
-    return null;
+  if (result != null && _latestLyricsKey == key) {
+    _lastLyricsResult = result;
+    lyrics.value = formatPlainLyrics(result);
+    lastFetchedLyrics = key;
   }
-
-  _lastLyricsResult = result;
-  lyrics.value = formatPlainLyrics(result);
-  lastFetchedLyrics = key;
   return result;
+}
+
+Timer? _lyricsPrefetchTimer;
+String? _lyricsPrefetchKey;
+
+/// Warms the lyrics cache for the now-playing track so flipping to lyrics
+/// is instant. Wired to the mediaItem stream in main.dart (next to
+/// DynamicAccent.attach).
+///
+/// Debounced: the fetch starts [_lyricsPrefetchDelay] after the last track
+/// change, so skipping through the queue fires no requests and the audio
+/// stream resolve always wins the bandwidth first. Repeat emissions for
+/// the same song (duration updates, queue edits) are ignored.
+const _lyricsPrefetchDelay = Duration(milliseconds: 2500);
+
+void prefetchSongLyrics(
+  String? artist,
+  String title, {
+  Duration? duration,
+  String? album,
+  Object? songId,
+  bool isLive = false,
+}) {
+  if (isLive || isLocalSongId(songId)) return;
+  if (artist == null || artist.trim().isEmpty || title.trim().isEmpty) {
+    return;
+  }
+  final key = '$artist - $title';
+  if (key == _lyricsPrefetchKey) return;
+  _lyricsPrefetchKey = key;
+  _lyricsPrefetchTimer?.cancel();
+  _lyricsPrefetchTimer = Timer(_lyricsPrefetchDelay, () {
+    if (_lyricsPrefetchKey != key) return;
+    // Through getSongLyricsResult so the shared notifiers and the
+    // single-slot fast path are warm too, not just the manager cache.
+    unawaited(
+      getSongLyricsResult(
+        artist,
+        title,
+        duration: duration,
+        album: album,
+      ).then((_) {}, onError: (Object _) {}),
+    );
+  });
 }
 
 Future<bool> makeSongOffline(dynamic song) async {

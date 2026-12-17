@@ -46,12 +46,11 @@ class FilePaths {
     final tracksDirectory = Directory('$applicationDirPath/$tracksDir');
     final artworksDirectory = Directory('$applicationDirPath/$artworksDir');
 
-    if (!await tracksDirectory.exists()) {
-      await tracksDirectory.create(recursive: true);
-    }
-
-    if (!await artworksDirectory.exists()) {
-      await artworksDirectory.create(recursive: true);
-    }
+    await Future.wait([
+      if (!await tracksDirectory.exists())
+        tracksDirectory.create(recursive: true),
+      if (!await artworksDirectory.exists())
+        artworksDirectory.create(recursive: true),
+    ]);
   }
 }

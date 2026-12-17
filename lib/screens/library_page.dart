@@ -121,6 +121,8 @@ class _LibraryPageState extends State<LibraryPage> {
         return Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
             title: Text(context.l10n!.library),
             backgroundColor: Colors.transparent,
           ),
@@ -134,13 +136,24 @@ class _LibraryPageState extends State<LibraryPage> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
+                        color: colorScheme.primary.withValues(alpha: 0.16),
                         shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.16),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
-                      child: Icon(
+                      child: const Icon(
                         FluentIcons.cloud_off_24_regular,
                         size: 40,
-                        color: colorScheme.onPrimaryContainer,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -171,6 +184,8 @@ class _LibraryPageState extends State<LibraryPage> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Text(context.l10n!.library),
         backgroundColor: Colors.transparent,
       ),
@@ -390,12 +405,40 @@ class _LibraryPageState extends State<LibraryPage> {
                 future: _addedPlaylistsFuture,
                 emptyWidget: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Text(
-                    context.l10n!.noPlaylistsAdded,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.16),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                        child: const Icon(
+                          FluentIcons.text_bullet_list_24_regular,
+                          size: 28,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        context.l10n!.noPlaylistsAdded,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
                 builder: _buildPlaylistListView,
@@ -594,11 +637,17 @@ class _LibraryPageState extends State<LibraryPage> {
       final colorScheme = Theme.of(context).colorScheme;
 
       return AlertDialog(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
         icon: Container(
           width: 56,
           height: 56,
           decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
+            color: colorScheme.primary.withValues(alpha: 0.16),
             shape: BoxShape.circle,
           ),
           child: Icon(
@@ -624,7 +673,7 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             filled: true,
-            fillColor: colorScheme.surfaceContainerLow,
+            fillColor: Colors.white.withValues(alpha: 0.08),
           ),
           onChanged: (value) {
             folderName = value;
@@ -635,7 +684,9 @@ class _LibraryPageState extends State<LibraryPage> {
           OutlinedButton(
             onPressed: () => Navigator.pop(context),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: colorScheme.outline),
+              backgroundColor: Colors.white.withValues(alpha: 0.06),
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -643,6 +694,12 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Text(context.l10n!.cancel),
           ),
           FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.16),
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            ),
             onPressed: () {
               if (folderName.trim().isNotEmpty) {
                 final result = createPlaylistFolder(folderName.trim(), context);

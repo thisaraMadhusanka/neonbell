@@ -33,6 +33,7 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/localization/app_localizations.dart';
 import 'package:musify/screens/local_sync_page.dart';
 import 'package:musify/services/audio_service.dart';
+import 'package:musify/services/common_services.dart' show prefetchSongLyrics;
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/desktop_media_artwork.dart';
 import 'package:musify/services/io_service.dart';
@@ -93,6 +94,25 @@ class Musify extends StatefulWidget {
 }
 
 class _MusifyState extends State<Musify> with WidgetsBindingObserver {
+  /// Memoized theme for the current palette. build() also reruns for
+  /// unrelated setState calls (offline mode, locale, brightness); without
+  /// this each one rebuilt the ColorScheme.fromSeed tonal palettes + the
+  /// whole ThemeData and handed MaterialApp a new theme instance, which
+  /// restarts AnimatedTheme's tween and rebuilds every Theme dependent.
+  DynamicPalette? _themedPalette;
+  ThemeData? _cachedTheme;
+
+  ThemeData _themeFor(DynamicPalette palette) {
+    if (_cachedTheme == null || _themedPalette != palette) {
+      _themedPalette = palette;
+      _cachedTheme = getAppTheme(
+        ColorScheme.fromSeed(seedColor: palette.accent, brightness: brightness),
+        palette: palette,
+      );
+    }
+    return _cachedTheme!;
+  }
+
   void changeSettings({
     ThemeMode? newThemeMode,
     Locale? newLocale,
@@ -267,11 +287,7 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
     return ValueListenableBuilder<DynamicPalette>(
       valueListenable: DynamicAccent.instance.palette,
       builder: (context, palette, _) {
-        final colorScheme = ColorScheme.fromSeed(
-          seedColor: palette.accent,
-          brightness: brightness,
-        );
-        final theme = getAppTheme(colorScheme, palette: palette);
+        final theme = _themeFor(palette);
 
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
@@ -311,9 +327,15 @@ void main() async {
 
 Future<void> initialisation() async {
   try {
-    final docsDir = (await getApplicationDocumentsDirectory()).path;
+    // Independent platform-channel lookups: run them together instead of
+    // serialising two round trips before the first frame.
+    final dirs = await Future.wait([
+      getApplicationDocumentsDirectory(),
+      getTemporaryDirectory(),
+    ]);
+    final docsDir = dirs[0].path;
     applicationDirPath = '$docsDir/Musify';
-    localFilesCacheDirPath = (await getTemporaryDirectory()).path;
+    localFilesCacheDirPath = dirs[1].path;
     final migrate = await needsStorageMigration(applicationDirPath);
     if (migrate) {
       await migrateLegacyBoxFiles(oldDir: docsDir, newDir: applicationDirPath);
@@ -382,6 +404,21 @@ Future<void> initialisation() async {
 
     // NEONBELL: app colour follows the playing song's artwork.
     DynamicAccent.instance.attach(audioHandler.mediaItem);
+
+    // NEONBELL v7: prefetch lyrics on track change (debounced inside
+    // prefetchSongLyrics) so flipping to lyrics is instant instead of
+    // starting the LRCLIB round trip only after the tap.
+    audioHandler.mediaItem.listen((item) {
+      if (item == null) return;
+      prefetchSongLyrics(
+        item.artist,
+        item.title,
+        duration: item.duration,
+        album: item.album,
+        songId: item.extras?['ytid'],
+        isLive: item.extras?['isLive'] == true,
+      );
+    });
 
     audioHandler.onLocalFileUnavailable = () {
       final context = NavigationManager.parentNavigatorKey.currentContext;

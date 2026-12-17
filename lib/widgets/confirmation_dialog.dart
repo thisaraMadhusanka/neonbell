@@ -22,6 +22,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 
 class ConfirmationDialog extends StatelessWidget {
   const ConfirmationDialog({
@@ -42,7 +43,7 @@ class ConfirmationDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return AlertDialog(
+    return GlassDialog(
       icon: Icon(
         isDangerous
             ? FluentIcons.warning_24_regular
@@ -68,23 +69,14 @@ class ConfirmationDialog extends StatelessWidget {
       actions: <Widget>[
         OutlinedButton(
           onPressed: onCancel,
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(color: colorScheme.outline),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+          style: NeonBellGlass.outlinedStyle(colorScheme),
           child: Text(context.l10n!.cancel),
         ),
         FilledButton(
           onPressed: onSubmit,
-          style: FilledButton.styleFrom(
-            backgroundColor: isDangerous
-                ? colorScheme.error
-                : colorScheme.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          style: NeonBellGlass.filledStyle(
+            colorScheme,
+            accent: isDangerous ? colorScheme.error : null,
           ),
           child: Text(submitMessage),
         ),

@@ -46,6 +46,11 @@ class OverflowMenuButton<T> extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return PopupMenuButton<T>(
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       borderRadius: borderRadius ?? BorderRadius.circular(12),
       padding: EdgeInsets.zero,
       onSelected: onSelected,

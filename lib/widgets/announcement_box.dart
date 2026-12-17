@@ -44,8 +44,11 @@ class AnnouncementBox extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
-        color: colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(20),
+        color: colorScheme.primary.withValues(alpha: 0.16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => launchURL(Uri.parse(url)),
@@ -56,14 +59,21 @@ class AnnouncementBox extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.15),
+                    color: colorScheme.primary.withValues(alpha: 0.16),
                     shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.16),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
-                  child: Icon(
-                    icon,
-                    color: colorScheme.onPrimaryContainer,
-                    size: 24,
-                  ),
+                  child: Icon(icon, color: Colors.white, size: 24),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -72,10 +82,10 @@ class AnnouncementBox extends StatelessWidget {
                     children: [
                       Text(
                         message,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
-                          color: colorScheme.onPrimaryContainer,
+                          color: Colors.white,
                         ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 2,
@@ -87,18 +97,14 @@ class AnnouncementBox extends StatelessWidget {
                             context.l10n!.tapToView,
                             style: TextStyle(
                               fontSize: 12,
-                              color: colorScheme.onPrimaryContainer.withValues(
-                                alpha: 0.7,
-                              ),
+                              color: Colors.white.withValues(alpha: 0.7),
                             ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
                             FluentIcons.arrow_right_16_regular,
                             size: 12,
-                            color: colorScheme.onPrimaryContainer.withValues(
-                              alpha: 0.7,
-                            ),
+                            color: Colors.white.withValues(alpha: 0.7),
                           ),
                         ],
                       ),
@@ -109,9 +115,7 @@ class AnnouncementBox extends StatelessWidget {
                   IconButton(
                     icon: Icon(
                       FluentIcons.dismiss_circle_24_regular,
-                      color: colorScheme.onPrimaryContainer.withValues(
-                        alpha: 0.7,
-                      ),
+                      color: Colors.white.withValues(alpha: 0.7),
                     ),
                     onPressed: onDismiss,
                     style: IconButton.styleFrom(

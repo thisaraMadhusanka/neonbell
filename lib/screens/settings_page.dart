@@ -32,6 +32,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/local_sync_service.dart';
+import 'package:musify/services/neonbell/beat_sensor.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
@@ -49,6 +50,7 @@ import 'package:musify/utilities/url_launcher.dart';
 import 'package:musify/widgets/bottom_sheet_bar.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/section_header.dart';
@@ -60,8 +62,9 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
-    final activatedColor = Theme.of(context).colorScheme.secondaryContainer;
-    final inactivatedColor = Theme.of(context).colorScheme.surfaceContainerHigh;
+    final activatedColor = Theme.of(context).colorScheme.primary
+        .withValues(alpha: 0.16);
+    final inactivatedColor = Colors.white.withValues(alpha: 0.08);
 
     final content = Column(
       children: <Widget>[
@@ -82,6 +85,8 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Text(context.l10n!.settings),
         backgroundColor: Colors.transparent,
       ),
@@ -130,6 +135,11 @@ class SettingsPage extends StatelessWidget {
                 iconColor: accent,
                 textColor: NeonBellColors.onSurface,
                 trailing: Switch(
+                  inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                  inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    Colors.white.withValues(alpha: 0.18),
+                  ),
                   value: value,
                   activeThumbColor: Colors.white,
                   activeTrackColor: accent,
@@ -154,7 +164,7 @@ class SettingsPage extends StatelessWidget {
                     color: primaryColorSetting,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
+                      color: Colors.white.withValues(alpha: 0.18),
                     ),
                   ),
                 )
@@ -188,6 +198,11 @@ class SettingsPage extends StatelessWidget {
             FluentIcons.color_background_24_regular,
             description: context.l10n!.pureBlackThemeDescription,
             trailing: Switch(
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+              inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+              trackOutlineColor: WidgetStatePropertyAll(
+                Colors.white.withValues(alpha: 0.18),
+              ),
               value: usePureBlackColor.value,
               onChanged: (value) => _togglePureBlack(context, value),
             ),
@@ -209,6 +224,11 @@ class SettingsPage extends StatelessWidget {
                 iconColor: accent,
                 textColor: NeonBellColors.onSurface,
                 trailing: Switch(
+                  inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                  inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    Colors.white.withValues(alpha: 0.18),
+                  ),
                   value: value,
                   activeThumbColor: Colors.white,
                   activeTrackColor: accent,
@@ -219,6 +239,37 @@ class SettingsPage extends StatelessWidget {
           },
         ),
 
+        // NEONBELL v7: real beat-following light (Android
+        // Visualizer). ON asks mic permission on first play;
+        // denied/other platforms use the simulated beat.
+        ValueListenableBuilder<bool>(
+          valueListenable: BeatSensor.enabled,
+          builder: (_, value, __) {
+            return DynamicAccentBuilder(
+              builder: (context, accent) => CustomBar(
+                'Beat light sensor',
+                FluentIcons.pulse_24_regular,
+                description: value
+                    ? 'ON: background light follows the real beat'
+                    : 'OFF: simulated beat light',
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                iconColor: accent,
+                textColor: NeonBellColors.onSurface,
+                trailing: Switch(
+                  inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                  inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    Colors.white.withValues(alpha: 0.18),
+                  ),
+                  value: value,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: accent,
+                  onChanged: BeatSensor.setEnabled,
+                ),
+              ),
+            );
+          },
+        ),
         ValueListenableBuilder<bool>(
           valueListenable: showAudioQualityBadge,
           builder: (_, value, __) {
@@ -227,6 +278,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.badge_24_regular,
               description: context.l10n!.audioQualityBadgeDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) => _toggleAudioQualityBadge(context, value),
               ),
@@ -241,6 +297,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.text_quote_24_regular,
               description: context.l10n!.syncedLyricsDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) => _toggleSyncedLyrics(context, value),
               ),
@@ -255,6 +316,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.shield_24_regular,
               description: context.l10n!.useProxyDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) {
                   useProxy.value = value;
@@ -273,6 +339,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.clock_24_regular,
               description: context.l10n!.listeningStatsDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) => _toggleWrapped(context, value),
               ),
@@ -287,6 +358,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.folder_24_regular,
               description: context.l10n!.localFilesToggleDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) {
                   showLocalFiles.value = value;
@@ -307,6 +383,11 @@ class SettingsPage extends StatelessWidget {
                   ? commonCustomBarRadiusLast
                   : BorderRadius.zero,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) => _toggleOfflineMode(context, value),
               ),
@@ -325,6 +406,11 @@ class SettingsPage extends StatelessWidget {
                     ? commonCustomBarRadiusLast
                     : BorderRadius.zero,
                 trailing: Switch(
+                  inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                  inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                  trackOutlineColor: WidgetStatePropertyAll(
+                    Colors.white.withValues(alpha: 0.18),
+                  ),
                   value: value ?? false,
                   onChanged: (value) =>
                       _toggleAutomaticUpdateChecks(context, value),
@@ -347,6 +433,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.cut_24_regular,
               description: context.l10n!.sponsorBlockDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) => _toggleSponsorBlock(context, value),
               ),
@@ -361,6 +452,11 @@ class SettingsPage extends StatelessWidget {
               FluentIcons.music_note_2_play_20_regular,
               description: context.l10n!.automaticSongPickerDescription,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) {
                   _toggleAutoPlayNext(context, value);
@@ -379,6 +475,11 @@ class SettingsPage extends StatelessWidget {
               description: context.l10n!.externalRecommendationsDescription,
               borderRadius: commonCustomBarRadiusLast,
               trailing: Switch(
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+                inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+                trackOutlineColor: WidgetStatePropertyAll(
+                  Colors.white.withValues(alpha: 0.18),
+                ),
                 value: value,
                 onChanged: (value) =>
                     _toggleExternalRecommendations(context, value),
@@ -571,26 +672,26 @@ class SettingsPage extends StatelessWidget {
           icon: FluentIcons.heart_24_filled,
         ),
         Card(
+          surfaceTintColor: Colors.transparent,
           margin: const EdgeInsets.only(bottom: 8),
           elevation: 0,
-          color: colorScheme.primaryContainer,
+          color: colorScheme.primary.withValues(alpha: 0.16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
           ),
           child: InkWell(
-            onTap: () => launchURL(Uri.parse('https://ko-fi.com/gokadzev')),
+            onTap: () => launchURL(Uri.parse('https://github.com/thisaraMadhusanka/neonbell')),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
               child: Row(
                 children: [
                   FourSidedCookieShape(
                     size: 44,
-                    color: colorScheme.onPrimaryContainer.withValues(
-                      alpha: 0.14,
-                    ),
-                    child: Icon(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    child: const Icon(
                       FluentIcons.heart_24_filled,
-                      color: colorScheme.onPrimaryContainer,
+                      color: Colors.white,
                       size: 24,
                     ),
                   ),
@@ -598,8 +699,8 @@ class SettingsPage extends StatelessWidget {
                   Expanded(
                     child: Text(
                       context.l10n!.sponsorProject,
-                      style: TextStyle(
-                        color: colorScheme.onPrimaryContainer,
+                      style: const TextStyle(
+                        color: Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -632,7 +733,7 @@ class SettingsPage extends StatelessWidget {
           FluentIcons.translate_24_regular,
           description: context.l10n!.translateDescription,
           onTap: () =>
-              launchURL(Uri.parse('https://crowdin.com/project/musify')),
+              launchURL(Uri.parse('https://github.com/thisaraMadhusanka/neonbell/issues')),
         ),
         ValueListenableBuilder<int>(
           valueListenable: logger.logCount,
@@ -687,12 +788,12 @@ class SettingsPage extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
-                  border: isSelected
-                      ? Border.all(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          width: 3,
-                        )
-                      : null,
+                  border: Border.all(
+                    color: isSelected
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.18),
+                    width: isSelected ? 3 : 1,
+                  ),
                 ),
                 child: isSelected
                     ? Icon(
@@ -711,12 +812,11 @@ class SettingsPage extends StatelessWidget {
       return;
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
-
     showCustomBottomSheet(
       context,
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      GlassContainer(
+        radius: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: GridView.builder(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 5,
@@ -737,9 +837,12 @@ class SettingsPage extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
-                  border: isSelected
-                      ? Border.all(color: colorScheme.onSurface, width: 3)
-                      : null,
+                  border: Border.all(
+                    color: isSelected
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.18),
+                    width: isSelected ? 3 : 1,
+                  ),
                 ),
                 child: isSelected
                     ? Icon(
@@ -817,12 +920,16 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      ListView.builder(
-        shrinkWrap: true,
-        physics: const BouncingScrollPhysics(),
-        padding: commonListViewBottomPadding,
-        itemCount: availableModes.length,
-        itemBuilder: (context, index) => buildModeBar(index),
+      GlassContainer(
+        radius: 24,
+        padding: const EdgeInsets.all(8),
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const BouncingScrollPhysics(),
+          padding: commonListViewBottomPadding,
+          itemCount: availableModes.length,
+          itemBuilder: (context, index) => buildModeBar(index),
+        ),
       ),
     );
   }
@@ -866,12 +973,16 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      ListView.builder(
-        shrinkWrap: true,
-        physics: const BouncingScrollPhysics(),
-        padding: commonListViewBottomPadding,
-        itemCount: availableLanguages.length,
-        itemBuilder: (context, index) => buildLanguageBar(index),
+      GlassContainer(
+        radius: 24,
+        padding: const EdgeInsets.all(8),
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const BouncingScrollPhysics(),
+          padding: commonListViewBottomPadding,
+          itemCount: availableLanguages.length,
+          itemBuilder: (context, index) => buildLanguageBar(index),
+        ),
       ),
     );
   }
@@ -922,12 +1033,16 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      ListView.builder(
-        shrinkWrap: true,
-        physics: const BouncingScrollPhysics(),
-        padding: commonListViewBottomPadding,
-        itemCount: availableQualities.length,
-        itemBuilder: (context, index) => buildQualityBar(index),
+      GlassContainer(
+        radius: 24,
+        padding: const EdgeInsets.all(8),
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const BouncingScrollPhysics(),
+          padding: commonListViewBottomPadding,
+          itemCount: availableQualities.length,
+          itemBuilder: (context, index) => buildQualityBar(index),
+        ),
       ),
     );
   }
@@ -942,11 +1057,22 @@ class SettingsPage extends StatelessWidget {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: Colors.white.withValues(alpha: 0.10),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           title: Text(title),
           contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           content: SizedBox(width: 420, height: height, child: content),
           actions: [
             TextButton(
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.06),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(
                 MaterialLocalizations.of(dialogContext).cancelButtonLabel,

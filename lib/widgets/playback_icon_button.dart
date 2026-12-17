@@ -90,22 +90,40 @@ class PlaybackIconButton extends StatelessWidget {
           semanticLabel = isPlaying ? context.l10n!.pause : context.l10n!.play;
         }
 
-        return RawMaterialButton(
-          elevation: 0,
-          onPressed: onPressed,
-          fillColor: backgroundColor,
-          splashColor: Colors.transparent,
-          padding: padding ?? EdgeInsets.all(iconSize * 0.35),
-          shape: shape,
-          constraints: BoxConstraints.tightFor(
-            width: iconSize * 2,
-            height: iconSize * 2,
+        // Solid accent stays (play affordance); a glass sheen + rim
+        // over it keeps it in the liquid-glass material.
+        return Container(
+          foregroundDecoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.white.withValues(alpha: 0.22),
+                Colors.white.withValues(alpha: 0.02),
+                Colors.transparent,
+              ],
+              stops: const [0, 0.4, 1],
+            ),
           ),
-          materialTapTargetSize: MaterialTapTargetSize.padded,
-          child: Semantics(
-            label: semanticLabel,
-            button: true,
-            child: iconWidget,
+          child: RawMaterialButton(
+            elevation: 0,
+            onPressed: onPressed,
+            fillColor: backgroundColor,
+            splashColor: Colors.transparent,
+            padding: padding ?? EdgeInsets.all(iconSize * 0.35),
+            shape: shape,
+            constraints: BoxConstraints.tightFor(
+              width: iconSize * 2,
+              height: iconSize * 2,
+            ),
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            child: Semantics(
+              label: semanticLabel,
+              button: true,
+              child: iconWidget,
+            ),
           ),
         );
       },

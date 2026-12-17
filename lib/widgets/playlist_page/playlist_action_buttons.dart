@@ -56,8 +56,10 @@ class PlaylistActionButtons extends StatelessWidget {
           Expanded(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
+                // Solid accent stays (play affordance), glass rim added.
                 backgroundColor: accent,
                 foregroundColor: onAccent,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
                 ),

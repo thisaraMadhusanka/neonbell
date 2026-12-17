@@ -223,8 +223,11 @@ class _UserSongsPageState extends State<UserSongsPage> {
                 Expanded(
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: colorScheme.secondaryContainer,
-                      foregroundColor: colorScheme.onSecondaryContainer,
+                      backgroundColor: Colors.white.withValues(alpha: 0.10),
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
                     ),
                     icon: const Icon(FluentIcons.arrow_shuffle_24_filled),
                     label: Text(context.l10n!.shuffle),
@@ -288,6 +291,11 @@ class _UserSongsPageState extends State<UserSongsPage> {
 
   Widget _buildClearRecentsButton(Color primaryColor) {
     return IconButton.filledTonal(
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       icon: Icon(FluentIcons.delete_24_regular, color: primaryColor),
       iconSize: 24,
       onPressed: () {

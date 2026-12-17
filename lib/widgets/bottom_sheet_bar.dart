@@ -21,6 +21,7 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 
 class BottomSheetBar extends StatelessWidget {
   const BottomSheetBar(
@@ -38,21 +39,33 @@ class BottomSheetBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    // Glass picker row (settings accent/theme/language/quality):
+    // selected = translucent dynamic accent, unselected = inset wash.
     final bgColor = isSelected
-        ? colorScheme.secondaryContainer
-        : colorScheme.surfaceContainerHigh;
-    final fgColor = isSelected
-        ? colorScheme.onSecondaryContainer
-        : colorScheme.onSurface;
+        ? NeonBellGlass.accentFill(colorScheme, alpha: 0.38)
+        : NeonBellGlass.insetFill(colorScheme);
+    final fgColor = colorScheme.onSurface;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Material(
         color: bgColor,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NeonBellGlass.radiusRow),
+          side: BorderSide(
+            color: isSelected
+                ? Color.alphaBlend(
+                    Colors.white.withValues(alpha: 0.28),
+                    colorScheme.primary.withValues(alpha: 0.60),
+                  )
+                : NeonBellGlass.rimColor(colorScheme, alpha: 0.16),
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          splashColor: colorScheme.primary.withValues(alpha: 0.14),
+          highlightColor: colorScheme.primary.withValues(alpha: 0.08),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
@@ -63,13 +76,12 @@ class BottomSheetBar extends StatelessWidget {
                     height: 40,
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? colorScheme.onSecondaryContainer.withValues(
-                              alpha: 0.12,
-                            )
-                          : colorScheme.onSurfaceVariant.withValues(
-                              alpha: 0.08,
-                            ),
-                      borderRadius: BorderRadius.circular(10),
+                          ? Colors.white.withValues(alpha: 0.14)
+                          : NeonBellGlass.insetFill(colorScheme, alpha: 0.10),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: NeonBellGlass.rimColor(colorScheme, alpha: 0.16),
+                      ),
                     ),
                     child: Icon(icon, size: 20, color: fgColor),
                   ),
@@ -91,7 +103,7 @@ class BottomSheetBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   Icon(
                     FluentIcons.checkmark_circle_24_regular,
-                    color: colorScheme.onSecondaryContainer,
+                    color: colorScheme.onSurface,
                     size: 22,
                   ),
                 ],

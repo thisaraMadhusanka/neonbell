@@ -65,7 +65,7 @@ class PlaylistHeader extends StatelessWidget {
               title,
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: colorScheme.secondary,
+                color: colorScheme.primary,
                 letterSpacing: 0,
               ),
               overflow: TextOverflow.ellipsis,
@@ -84,8 +84,8 @@ class PlaylistHeader extends StatelessWidget {
                 _Chip(
                   icon: FluentIcons.person_16_regular,
                   label: context.l10n!.artist,
-                  color: colorScheme.primaryContainer,
-                  onColor: colorScheme.onPrimaryContainer,
+                  color: colorScheme.primary.withValues(alpha: 0.16),
+                  onColor: Colors.white,
                   theme: theme,
                 )
               else if (isAlbum != null)
@@ -96,24 +96,24 @@ class PlaylistHeader extends StatelessWidget {
                   label: isAlbum!
                       ? context.l10n!.album
                       : context.l10n!.playlist,
-                  color: colorScheme.primaryContainer,
-                  onColor: colorScheme.onPrimaryContainer,
+                  color: colorScheme.primary.withValues(alpha: 0.16),
+                  onColor: Colors.white,
                   theme: theme,
                 ),
               if (songsLength != null)
                 _Chip(
                   icon: FluentIcons.text_bullet_list_24_filled,
                   label: '$songsLength ${context.l10n!.songs}',
-                  color: colorScheme.secondaryContainer,
-                  onColor: colorScheme.onSecondaryContainer,
+                  color: Colors.white.withValues(alpha: 0.10),
+                  onColor: Colors.white,
                   theme: theme,
                 ),
               if (monthlyListeners != null)
                 _Chip(
                   icon: FluentIcons.headphones_20_filled,
                   label: '$monthlyListeners ${context.l10n!.monthlyListeners}',
-                  color: colorScheme.secondaryContainer,
-                  onColor: colorScheme.onSecondaryContainer,
+                  color: Colors.white.withValues(alpha: 0.10),
+                  onColor: Colors.white,
                   theme: theme,
                 ),
             ],
@@ -185,6 +185,12 @@ class _Chip extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.16), Colors.transparent],
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

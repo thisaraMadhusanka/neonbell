@@ -21,9 +21,9 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/services/playlists_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/artwork_provider.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/playlist_image_picker.dart';
@@ -64,19 +64,10 @@ void showCreatePlaylistDialog(
             );
           }
 
-          return AlertDialog(
-            icon: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                FluentIcons.add_24_filled,
-                color: colorScheme.primary,
-                size: 32,
-              ),
+          return GlassDialog(
+            icon: const GlassDialogIcon(
+              icon: FluentIcons.add_24_filled,
+              iconSize: 32,
             ),
             title: Text(
               context.l10n!.addPlaylist,
@@ -99,8 +90,14 @@ void showCreatePlaylistDialog(
                   if (songToAdd == null && songsToAdd == null)
                     Container(
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
+                        color: NeonBellGlass.insetFill(colorScheme),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: NeonBellGlass.rimColor(
+                            colorScheme,
+                            alpha: 0.16,
+                          ),
+                        ),
                       ),
                       padding: const EdgeInsets.all(4),
                       child: Row(
@@ -123,9 +120,17 @@ void showCreatePlaylistDialog(
                                 ),
                                 decoration: BoxDecoration(
                                   color: isYouTubeMode
-                                      ? colorScheme.primaryContainer
+                                      ? NeonBellGlass.accentFill(colorScheme)
                                       : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: isYouTubeMode
+                                      ? Border.all(
+                                          color: NeonBellGlass.rimColor(
+                                            colorScheme,
+                                            alpha: 0.28,
+                                          ),
+                                        )
+                                      : null,
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -134,7 +139,7 @@ void showCreatePlaylistDialog(
                                       FluentIcons.globe_20_filled,
                                       size: 20,
                                       color: isYouTubeMode
-                                          ? colorScheme.onPrimaryContainer
+                                          ? colorScheme.onSurface
                                           : colorScheme.onSurfaceVariant,
                                     ),
                                     const SizedBox(width: 8),
@@ -142,7 +147,7 @@ void showCreatePlaylistDialog(
                                       'YouTube',
                                       style: TextStyle(
                                         color: isYouTubeMode
-                                            ? colorScheme.onPrimaryContainer
+                                            ? colorScheme.onSurface
                                             : colorScheme.onSurfaceVariant,
                                         fontWeight: isYouTubeMode
                                             ? FontWeight.w600
@@ -172,9 +177,17 @@ void showCreatePlaylistDialog(
                                 ),
                                 decoration: BoxDecoration(
                                   color: !isYouTubeMode
-                                      ? colorScheme.primaryContainer
+                                      ? NeonBellGlass.accentFill(colorScheme)
                                       : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: !isYouTubeMode
+                                      ? Border.all(
+                                          color: NeonBellGlass.rimColor(
+                                            colorScheme,
+                                            alpha: 0.28,
+                                          ),
+                                        )
+                                      : null,
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -183,7 +196,7 @@ void showCreatePlaylistDialog(
                                       FluentIcons.person_20_filled,
                                       size: 20,
                                       color: !isYouTubeMode
-                                          ? colorScheme.onPrimaryContainer
+                                          ? colorScheme.onSurface
                                           : colorScheme.onSurfaceVariant,
                                     ),
                                     const SizedBox(width: 8),
@@ -191,7 +204,7 @@ void showCreatePlaylistDialog(
                                       context.l10n!.custom,
                                       style: TextStyle(
                                         color: !isYouTubeMode
-                                            ? colorScheme.onPrimaryContainer
+                                            ? colorScheme.onSurface
                                             : colorScheme.onSurfaceVariant,
                                         fontWeight: !isYouTubeMode
                                             ? FontWeight.w600
@@ -209,17 +222,13 @@ void showCreatePlaylistDialog(
                   const SizedBox(height: 20),
                   if (isYouTubeMode)
                     TextField(
-                      decoration: InputDecoration(
+                      decoration: NeonBellGlass.inputDecoration(
+                        colorScheme,
                         labelText: context.l10n!.youtubePlaylistLinkOrId,
                         prefixIcon: Icon(
                           FluentIcons.link_20_regular,
                           color: colorScheme.onSurfaceVariant,
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerLow,
                       ),
                       onChanged: (value) {
                         id = value;
@@ -227,17 +236,13 @@ void showCreatePlaylistDialog(
                     )
                   else ...[
                     TextField(
-                      decoration: InputDecoration(
+                      decoration: NeonBellGlass.inputDecoration(
+                        colorScheme,
                         labelText: context.l10n!.customPlaylistName,
                         prefixIcon: Icon(
                           FluentIcons.text_field_20_regular,
                           color: colorScheme.onSurfaceVariant,
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerLow,
                       ),
                       autofocus: true,
                       onChanged: (value) {
@@ -247,17 +252,13 @@ void showCreatePlaylistDialog(
                     if (imageBase64 == null) ...[
                       const SizedBox(height: 12),
                       TextField(
-                        decoration: InputDecoration(
+                        decoration: NeonBellGlass.inputDecoration(
+                          colorScheme,
                           labelText: context.l10n!.customPlaylistImgUrl,
                           prefixIcon: Icon(
                             FluentIcons.image_20_regular,
                             color: colorScheme.onSurfaceVariant,
                           ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          filled: true,
-                          fillColor: colorScheme.surfaceContainerLow,
                         ),
                         onChanged: (value) {
                           imageUrl = value;
@@ -283,15 +284,11 @@ void showCreatePlaylistDialog(
             actions: <Widget>[
               OutlinedButton(
                 onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: colorScheme.outline),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: NeonBellGlass.outlinedStyle(colorScheme),
                 child: Text(context.l10n!.cancel),
               ),
               FilledButton.icon(
+                style: NeonBellGlass.filledStyle(colorScheme),
                 onPressed: () async {
                   if (isYouTubeMode && id.isNotEmpty) {
                     final result = await addUserPlaylist(id, context);
@@ -354,19 +351,10 @@ void showAddToPlaylistDialog(
     context: context,
     builder: (BuildContext context) {
       final colorScheme = Theme.of(context).colorScheme;
-      return AlertDialog(
-        icon: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: colorScheme.secondaryContainer,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            FluentIcons.album_add_24_filled,
-            color: colorScheme.secondary,
-            size: 28,
-          ),
+      return GlassDialog(
+        icon: GlassDialogIcon(
+          icon: FluentIcons.album_add_24_filled,
+          color: colorScheme.secondary,
         ),
         title: Text(
           context.l10n!.addToPlaylist,
@@ -424,14 +412,22 @@ void showAddToPlaylistDialog(
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: ExpansionTile(
-                        collapsedBackgroundColor:
-                            colorScheme.surfaceContainerLow,
-                        backgroundColor: colorScheme.surfaceContainerLowest,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: commonBarRadius,
+                        collapsedBackgroundColor: NeonBellGlass.insetFill(
+                          colorScheme,
                         ),
-                        collapsedShape: RoundedRectangleBorder(
-                          borderRadius: commonBarRadius,
+                        backgroundColor: NeonBellGlass.insetFill(
+                          colorScheme,
+                          alpha: 0.05,
+                        ),
+                        shape: NeonBellGlass.shape(
+                          colorScheme,
+                          NeonBellGlass.radiusRow,
+                          rimAlpha: 0.16,
+                        ),
+                        collapsedShape: NeonBellGlass.shape(
+                          colorScheme,
+                          NeonBellGlass.radiusRow,
+                          rimAlpha: 0.16,
                         ),
                         tilePadding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -441,8 +437,16 @@ void showAddToPlaylistDialog(
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(12),
+                            color: colorScheme.secondary.withValues(
+                              alpha: 0.26,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: NeonBellGlass.rimColor(
+                                colorScheme,
+                                alpha: 0.18,
+                              ),
+                            ),
                           ),
                           child: Icon(
                             FluentIcons.folder_24_regular,
@@ -544,13 +548,14 @@ void showAddToPlaylistDialog(
             },
           ),
         ),
-        actionsAlignment: MainAxisAlignment.end,
         actions: [
-          TextButton(
-            child: Text(context.l10n!.cancel),
+          OutlinedButton(
+            style: NeonBellGlass.outlinedStyle(colorScheme),
             onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n!.cancel),
           ),
           FilledButton.icon(
+            style: NeonBellGlass.filledStyle(colorScheme),
             onPressed: () {
               Navigator.pop(context);
               showCreatePlaylistDialog(
@@ -577,8 +582,11 @@ Widget? _playlistArtworkLeading(dynamic playlist, ColorScheme colorScheme) {
     width: 44,
     height: 44,
     decoration: BoxDecoration(
-      color: colorScheme.tertiaryContainer,
-      borderRadius: BorderRadius.circular(12),
+      color: colorScheme.tertiary.withValues(alpha: 0.26),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(
+        color: NeonBellGlass.rimColor(colorScheme, alpha: 0.18),
+      ),
     ),
     child: Icon(
       FluentIcons.text_bullet_list_24_filled,
@@ -589,9 +597,9 @@ Widget? _playlistArtworkLeading(dynamic playlist, ColorScheme colorScheme) {
 
   try {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Image(
-        image: ArtworkProvider.get(image),
+        image: ArtworkProvider.get(image, decodeWidth: 132),
         width: 44,
         height: 44,
         fit: BoxFit.cover,

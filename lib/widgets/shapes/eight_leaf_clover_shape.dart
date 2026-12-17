@@ -20,6 +20,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/widgets/shapes/glass_shape_painter.dart';
 
 class EightLeafClover extends StatelessWidget {
   const EightLeafClover({
@@ -58,7 +59,7 @@ class _EightLeafCloverPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(_buildEightLeafCloverPath(size), Paint()..color = color);
+    paintGlassShape(canvas, size, _buildEightLeafCloverPath(size), color);
   }
 
   @override

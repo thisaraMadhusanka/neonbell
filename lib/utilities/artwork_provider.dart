@@ -30,32 +30,47 @@ class ArtworkProvider {
 
   static final Map<String, ImageProvider> _cache = {};
 
-  static ImageProvider get(String artwork) {
+  /// [decodeWidth] caps the decoded bitmap width in physical pixels.
+  /// Row thumbnails are ~52 logical px, so decoding the full-size cover
+  /// (often 500-1000px) for every playlist/artist row wasted decode time
+  /// and image-cache memory; pass roughly displaySize x devicePixelRatio.
+  static ImageProvider get(String artwork, {int? decodeWidth}) {
     if (artwork.isEmpty) throw ArgumentError('artwork must not be empty');
 
-    final cached = _cache[artwork];
+    final cacheKey = decodeWidth == null ? artwork : '$artwork@$decodeWidth';
+    final cached = _cache[cacheKey];
     if (cached != null) return cached;
 
     late ImageProvider provider;
     try {
       if (artwork.startsWith('http')) {
-        provider = CachedNetworkImageProvider(artwork);
+        provider = CachedNetworkImageProvider(
+          artwork,
+          maxWidth: decodeWidth,
+          maxHeight: decodeWidth,
+        );
       } else if (artwork.startsWith('data:image')) {
         final commaIdx = artwork.indexOf(',');
         if (commaIdx == -1) throw Exception('invalid base64 image');
         final bytes = base64Decode(artwork.substring(commaIdx + 1));
-        provider = ResizeImage(MemoryImage(bytes), width: 600);
+        provider = ResizeImage(MemoryImage(bytes), width: decodeWidth ?? 600);
       } else if (artwork.startsWith('file://') || artwork.startsWith('/')) {
         final path = artwork.replaceFirst('file://', '');
-        provider = ResizeImage(FileImage(File(path)), width: 600);
+        provider = ResizeImage(
+          FileImage(File(path)),
+          width: decodeWidth ?? 600,
+        );
       } else {
         provider = AssetImage(artwork);
+        if (decodeWidth != null) {
+          provider = ResizeImage(provider, width: decodeWidth);
+        }
       }
     } catch (_) {
       provider = const AssetImage('assets/placeholder.png');
     }
 
-    _cache[artwork] = provider;
+    _cache[cacheKey] = provider;
     return provider;
   }
 

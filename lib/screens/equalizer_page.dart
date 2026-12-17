@@ -199,6 +199,9 @@ class _EqualizerPageState extends State<EqualizerPage> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
           title: Text(context.l10n!.equalizer),
           actions: [
             IconButton(
@@ -222,10 +225,39 @@ class _EqualizerPageState extends State<EqualizerPage> {
             ? Center(
                 child: Padding(
                   padding: commonSingleChildScrollViewPadding,
-                  child: Text(
-                    context.l10n!.equalizerInitFailed,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                    textAlign: TextAlign.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.16),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                        child: const Icon(
+                          FluentIcons.data_histogram_24_regular,
+                          size: 40,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        context.l10n!.equalizerInitFailed,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
               )
@@ -234,6 +266,15 @@ class _EqualizerPageState extends State<EqualizerPage> {
                 children: [
                   // Enable/Disable Section
                   Card.filled(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    elevation: 0,
+                    surfaceTintColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -262,6 +303,15 @@ class _EqualizerPageState extends State<EqualizerPage> {
                             ),
                           ),
                           Switch.adaptive(
+                            inactiveTrackColor: Colors.white.withValues(
+                              alpha: 0.08,
+                            ),
+                            inactiveThumbColor: Colors.white.withValues(
+                              alpha: 0.70,
+                            ),
+                            trackOutlineColor: WidgetStatePropertyAll(
+                              Colors.white.withValues(alpha: 0.18),
+                            ),
                             value: _enabled,
                             onChanged: (value) async {
                               await audioHandler.setEqualizerEnabled(value);
@@ -295,12 +345,19 @@ class _EqualizerPageState extends State<EqualizerPage> {
                               onPressed: () => _applyPreset(presetId),
                               style: FilledButton.styleFrom(
                                 backgroundColor: isActive
-                                    ? colorScheme.primary
-                                    : colorScheme.surfaceContainerHighest,
-                                foregroundColor: isActive
-                                    ? colorScheme.onPrimary
-                                    : colorScheme.onSurface,
-                                elevation: isActive ? 2 : 0,
+                                    ? colorScheme.primary.withValues(
+                                        alpha: 0.16,
+                                      )
+                                    : Colors.white.withValues(alpha: 0.08),
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: isActive
+                                      ? colorScheme.primary.withValues(
+                                          alpha: 0.55,
+                                        )
+                                      : Colors.white.withValues(alpha: 0.18),
+                                ),
+                                elevation: 0,
                               ),
                               child: Text(
                                 _getPresetLocalizedName(context, presetId),
@@ -316,8 +373,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
                   // Bands Section
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHigh,
+                      color: Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
                     ),
                     child: Column(
                       children: [
@@ -348,7 +408,17 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                   bottom: isLast ? 16 : 12,
                                 ),
                                 child: Card.filled(
-                                  color: colorScheme.surface,
+                                  elevation: 0,
+                                  surfaceTintColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                    side: BorderSide(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                    ),
+                                  ),
+                                  color: Colors.white.withValues(alpha: 0.10),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
@@ -380,10 +450,24 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                                     vertical: 4,
                                                   ),
                                               decoration: BoxDecoration(
-                                                color: colorScheme
-                                                    .primaryContainer,
+                                                color: colorScheme.primary
+                                                    .withValues(alpha: 0.16),
+                                                border: Border.all(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.18),
+                                                ),
                                                 borderRadius:
                                                     BorderRadius.circular(6),
+                                                gradient: LinearGradient(
+                                                  begin: Alignment.topCenter,
+                                                  end: Alignment.bottomCenter,
+                                                  colors: [
+                                                    Colors.white.withValues(
+                                                      alpha: 0.16,
+                                                    ),
+                                                    Colors.transparent,
+                                                  ],
+                                                ),
                                               ),
                                               child: Text(
                                                 '${gain.toStringAsFixed(1)} dB',
@@ -391,8 +475,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                                     .textTheme
                                                     .labelSmall
                                                     ?.copyWith(
-                                                      color: colorScheme
-                                                          .onPrimaryContainer,
+                                                      color: Colors.white,
                                                       fontWeight:
                                                           FontWeight.w600,
                                                     ),
@@ -402,6 +485,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                         ),
                                         const SizedBox(height: 12),
                                         Slider.adaptive(
+                                          activeColor: colorScheme.primary,
+                                          inactiveColor: Colors.white
+                                              .withValues(alpha: 0.14),
+                                          thumbColor: Colors.white,
                                           value: gain.clamp(min, max),
                                           min: min,
                                           max: max,

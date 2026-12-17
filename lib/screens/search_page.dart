@@ -333,6 +333,8 @@ class _SearchPageState extends State<SearchPage> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Text(context.l10n!.search),
         backgroundColor: Colors.transparent,
       ),
@@ -374,6 +376,8 @@ class _SearchPageState extends State<SearchPage> {
             : history.map((e) => e.toString()).toList();
         final isHistory = _suggestions.isEmpty;
 
+        if (items.isEmpty) return _buildEmptyState(context);
+
         return Column(
           children: [
             for (var i = 0; i < items.length; i++)
@@ -395,6 +399,13 @@ class _SearchPageState extends State<SearchPage> {
   Widget _buildResults(BuildContext context, Color primaryColor) {
     final l10n = context.l10n!;
     final results = _results;
+
+    if (results.isEmpty) {
+      return Column(
+        key: const ValueKey('results'),
+        children: [_buildEmptyState(context)],
+      );
+    }
 
     return Column(
       key: const ValueKey('results'),
@@ -480,6 +491,45 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  /// Glass-badge placeholder instead of a blank page when there is
+  /// no history/suggestion or no result for the query.
+  Widget _buildEmptyState(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.16),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: const Icon(
+              FluentIcons.search_24_regular,
+              size: 40,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            context.l10n!.search,
+            style: TextStyle(color: colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// A titled block of results; empty input produces no widgets at all.
   List<Widget> _section<T>({
     required String title,
@@ -502,7 +552,12 @@ class _SearchPageState extends State<SearchPage> {
           padding: padLast && i == count - 1
               ? commonListViewBottomPadding
               : EdgeInsets.zero,
-          child: itemBuilder(items[i], i, getItemBorderRadius(i, count)),
+          // Results are an eager Column (sections are capped), so give
+          // each row its own layer: scrolling then composites rows
+          // instead of repainting text/artwork every frame.
+          child: RepaintBoundary(
+            child: itemBuilder(items[i], i, getItemBorderRadius(i, count)),
+          ),
         ),
     ];
   }

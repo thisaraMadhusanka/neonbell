@@ -91,6 +91,9 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                     children: [
                       if (isLargeScreen)
                         NavigationRail(
+                          backgroundColor: Colors.white.withValues(alpha: 0.06),
+                          indicatorColor: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.16),
                           labelType: NavigationRailLabelType.selected,
                           destinations: items
                               .map(

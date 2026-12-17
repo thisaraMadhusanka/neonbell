@@ -21,7 +21,7 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 
 class DialogItem extends StatelessWidget {
   const DialogItem({
@@ -59,11 +59,18 @@ class DialogItem extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Material(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: commonBarRadius,
+        // Inset glass row inside the blurred dialog/sheet.
+        color: NeonBellGlass.insetFill(colorScheme),
+        shape: NeonBellGlass.shape(
+          colorScheme,
+          NeonBellGlass.radiusRow,
+          rimAlpha: 0.16,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          splashColor: colorScheme.primary.withValues(alpha: 0.14),
+          highlightColor: colorScheme.primary.withValues(alpha: 0.08),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: iconRightPadding,
@@ -76,8 +83,22 @@ class DialogItem extends StatelessWidget {
                       width: iconContainerSize,
                       height: iconContainerSize,
                       decoration: BoxDecoration(
-                        color: iconBgColor,
-                        borderRadius: BorderRadius.circular(12),
+                        color: iconBgColor.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: NeonBellGlass.rimColor(
+                            colorScheme,
+                            alpha: 0.18,
+                          ),
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.16),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
                       child: Icon(icon, color: iconColor, size: iconSize),
                     ),

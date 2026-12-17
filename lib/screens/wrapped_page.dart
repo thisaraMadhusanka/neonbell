@@ -50,6 +50,12 @@ class WrappedButton extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.primary
+                .withValues(alpha: 0.16),
+            foregroundColor: Colors.white,
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
           onPressed: () => context.push(NavigationManager.wrappedPath),
           icon: const Icon(FluentIcons.sparkle_24_filled),
           label: Text(
@@ -145,11 +151,20 @@ class _WrappedPageState extends State<WrappedPage> {
     final colorScheme = Theme.of(context).colorScheme;
     final gradients = [
       [colorScheme.primary, colorScheme.tertiary],
-      [colorScheme.tertiaryContainer, colorScheme.primaryContainer],
+      [
+        Colors.white.withValues(alpha: 0.10),
+        colorScheme.primary.withValues(alpha: 0.16),
+      ],
       [colorScheme.secondary, colorScheme.primary],
-      [colorScheme.primaryContainer, colorScheme.secondaryContainer],
-      [colorScheme.tertiary, colorScheme.primaryContainer],
-      [colorScheme.secondaryContainer, colorScheme.tertiaryContainer],
+      [
+        colorScheme.primary.withValues(alpha: 0.16),
+        Colors.white.withValues(alpha: 0.10),
+      ],
+      [colorScheme.tertiary, colorScheme.primary.withValues(alpha: 0.16)],
+      [
+        Colors.white.withValues(alpha: 0.10),
+        Colors.white.withValues(alpha: 0.10),
+      ],
       [colorScheme.primary, colorScheme.secondary],
     ];
 
@@ -220,6 +235,11 @@ class _WrappedPageState extends State<WrappedPage> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white.withValues(alpha: 0.10),
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            ),
             onPressed: !isDesktopPlatform
                 ? () => shareRecapImage(
                     context,
@@ -272,14 +292,6 @@ class _StoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final themeColor = Color.lerp(colors.first, colors.last, 0.42)!;
-    final baseSurface = Color.lerp(
-      const Color(0xFF0F0D15),
-      colorScheme.surface,
-      0.08,
-    )!;
-    final background = Color.lerp(baseSurface, themeColor, 0.34)!;
     final accentShape = _storyAccentShapes[index % _storyAccentShapes.length];
     final animationDuration = reduceMotion
         ? Duration.zero
@@ -291,13 +303,13 @@ class _StoryCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color.lerp(background, colors.first, 0.12)!,
-            background,
-            Color.lerp(background, colors.last, 0.18)!,
+            colors.first.withValues(alpha: 0.16),
+            Colors.white.withValues(alpha: 0.06),
+            colors.last.withValues(alpha: 0.16),
           ],
         ),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: colors.first.withAlpha(54)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         boxShadow: [
           BoxShadow(
             color: colors.first.withAlpha(48),
@@ -742,7 +754,7 @@ class _RepeatSongCard extends StatelessWidget {
                             angle: -0.08,
                             child: SevenSidedCookieShape(
                               size: 108,
-                              color: accentColor.withAlpha(190),
+                              color: accentColor.withValues(alpha: 0.20),
                               child: const SizedBox.shrink(),
                             ),
                           ),
@@ -821,11 +833,11 @@ class _RepeatSongCard extends StatelessWidget {
                         children: [
                           FourSidedCookieShape(
                             size: 30,
-                            color: accentColor.withAlpha(88),
-                            child: Icon(
+                            color: accentColor.withValues(alpha: 0.14),
+                            child: const Icon(
                               FluentIcons.arrow_repeat_all_24_filled,
                               size: 17,
-                              color: Theme.of(context).colorScheme.onTertiary,
+                              color: Colors.white,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -878,10 +890,11 @@ class _RepeatSongCard extends StatelessWidget {
                     children: [
                       FourSidedCookieShape(
                         size: 32,
-                        color: accentColor.withAlpha(72),
+                        color: accentColor.withValues(alpha: 0.14),
                         child: const Icon(
                           FluentIcons.trophy_24_filled,
                           size: 17,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1127,13 +1140,14 @@ class _RankRow extends StatelessWidget {
             width: 34,
             child: SevenSidedCookieShape(
               size: 32,
-              color: Colors.white.withAlpha(22),
+              color: Colors.white.withValues(alpha: 0.12),
               child: Text(
                 '#$rank',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -1212,6 +1226,12 @@ class _Artwork extends StatelessWidget {
         imageUrl: imageUrl,
         width: size,
         height: size,
+        memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(64, 1024),
+        memCacheHeight: (size * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(64, 1024),
         imageBuilder: (_, provider) => Transform.scale(
           scale: isLetterboxed ? 4 / 3 : 1,
           child: Image(

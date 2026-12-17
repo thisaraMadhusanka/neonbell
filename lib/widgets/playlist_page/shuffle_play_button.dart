@@ -32,6 +32,11 @@ class ShufflePlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton.filledTonal(
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       icon: const Icon(FluentIcons.arrow_shuffle_24_regular),
       iconSize: 24,
       tooltip: context.l10n!.shuffle,

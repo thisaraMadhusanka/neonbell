@@ -60,6 +60,11 @@ class _PlaylistAddToPlaylistButtonState
     }
 
     return IconButton.filledTonal(
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       icon: const Icon(FluentIcons.album_add_24_regular),
       iconSize: 24,
       onPressed: _resolveAndAdd,
