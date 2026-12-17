@@ -1,0 +1,100 @@
+name: NEONBELL Release
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '17.x'
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter analyze .
+      - run: flutter build apk --debug --flavor github
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-github-debug.apk NEONBELL-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEONBELL-android
+          path: NEONBELL-android.apk
+
+  desktop:
+    name: Build Desktop (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev
+      - name: Resolve Flutter version
+        shell: bash
+        run: |
+          echo "FLUTTER_VERSION=$(sed -n 's/^  flutter: \^*//p' pubspec.yaml)" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get
+      - run: flutter build ${{ matrix.platform }} --release
+      - name: Archive Linux bundle
+        if: runner.os == 'Linux'
+        run: tar -czf NEONBELL-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+      - name: Archive Windows bundle
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath NEONBELL-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEONBELL-${{ matrix.platform }}
+          path: NEONBELL-${{ matrix.platform }}-x64.${{ matrix.platform == 'linux' && 'tar.gz' || 'zip' }}
+
+  release:
+    name: Publish Release
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: NEONBELL build ${{ github.run_number }}
+          body: |
+            NEONBELL — Phonk only. Cowbell loud.
+            Auto-built from commit ${{ github.sha }}.
+            Android: NEONBELL-android.apk · Windows: NEONBELL-windows-x64.zip · Linux: NEONBELL-linux-x64.tar.gz
+          files: dist/*
