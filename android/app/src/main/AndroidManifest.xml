@@ -33,7 +33,7 @@
     </queries>
 
     <application
-        android:label="Musify"
+        android:label="NEONBELL"
         android:name="${applicationName}"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
