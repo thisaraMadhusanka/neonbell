@@ -31,7 +31,9 @@ import 'package:musify/services/lyrics/lyrics_models.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/async_loader.dart';
+import 'package:musify/widgets/bass_spectrum.dart';
 import 'package:musify/widgets/flip_card.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/now_playing/synced_lyrics_view.dart';
 import 'package:musify/widgets/song_artwork.dart';
 
@@ -63,7 +65,7 @@ class NowPlayingArtwork extends StatelessWidget {
         ? screenWidth * 0.80
         : screenWidth * 0.65;
 
-    final borderRadius = imageSize / 2; // circular artwork
+    const borderRadius = 28.0; // v5: square rounded artwork
 
     return FlipCard(
       rotateSide: RotateSide.right,
@@ -73,59 +75,78 @@ class NowPlayingArtwork extends StatelessWidget {
           !isLocalSongId(metadata.extras?['ytid']),
       controller: lyricsController,
       frontWidget: DynamicAccentBuilder(
-        builder: (context, accent) => DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: accent.withValues(alpha: 0.75), width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.55),
-                blurRadius: 42,
-                spreadRadius: 4,
+        builder: (context, accent) => Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            // Simulated bass spectrum behind/around the artwork:
+            // wider than the square so bars show at the sides and
+            // below it. Decorative only — not real audio analysis.
+            Positioned(
+              left: -26,
+              right: -26,
+              bottom: -30,
+              child: BassSpectrum(
+                height: imageSize * 0.52,
+                seed: metadata.id.hashCode,
               ),
-              BoxShadow(
-                color: colorScheme.shadow.withValues(alpha: 0.35),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Stack(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(borderRadius),
-                child: SongArtworkWidget(
-                  metadata: metadata,
-                  size: imageSize,
-                  errorWidgetIconSize: size.width / 8,
-                  borderRadius: borderRadius,
+            ),
+            // Accent glow ring; intensity pulses with simulated bass.
+            ValueListenableBuilder<double>(
+              valueListenable: SimulatedBass.level,
+              builder: (context, bass, child) => DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(borderRadius),
+                  border: Border.all(
+                    color: accent.withValues(alpha: 0.55 + 0.4 * bass),
+                    width: 2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.35 + 0.45 * bass),
+                      blurRadius: 34 + 30 * bass,
+                      spreadRadius: 2 + 5 * bass,
+                    ),
+                    BoxShadow(
+                      color: colorScheme.shadow.withValues(alpha: 0.35),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
+                child: child,
               ),
-              Positioned(
-                right: 10,
-                bottom: 10,
-                child: _AudioQualityBadge(metadata: metadata),
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(borderRadius),
+                    child: SongArtworkWidget(
+                      metadata: metadata,
+                      size: imageSize,
+                      errorWidgetIconSize: size.width / 8,
+                      borderRadius: borderRadius,
+                    ),
+                  ),
+                  Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: _AudioQualityBadge(metadata: metadata),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
-      backWidget: Container(
-        width: imageSize,
-        height: imageSize,
-        decoration: BoxDecoration(
-          color: colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(borderRadius),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.15),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-              spreadRadius: 2,
             ),
           ],
         ),
-        child: _LyricsView(metadata: metadata),
+      ),
+      // Lyrics back: glass card, same square radius-28 footprint.
+      backWidget: SizedBox(
+        width: imageSize,
+        height: imageSize,
+        child: GlassContainer(
+          radius: borderRadius,
+          fillAlpha: 0.13,
+          child: _LyricsView(metadata: metadata),
+        ),
       ),
     );
   }
@@ -175,8 +196,6 @@ class _LyricsViewState extends State<_LyricsView> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     Widget unavailable() => Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -184,17 +203,30 @@ class _LyricsViewState extends State<_LyricsView> {
           Icon(
             FluentIcons.text_quote_24_regular,
             size: 48,
-            color: colorScheme.onSecondaryContainer.withValues(alpha: 0.5),
+            color: Colors.white.withValues(alpha: 0.55),
           ),
           const SizedBox(height: 16),
           Text(
             context.l10n!.lyricsNotAvailable,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: colorScheme.onSecondaryContainer,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
             ),
             textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Text(
+              'Me song ekata lyrics hoyaganna bari una — '
+              'instrumental phonk wenna puluwan.',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
       ),
@@ -224,7 +256,7 @@ class _LyricsViewState extends State<_LyricsView> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
-                  color: colorScheme.onSecondaryContainer,
+                  color: Colors.white.withValues(alpha: 0.92),
                   height: 1.6,
                 ),
                 textAlign: TextAlign.center,

@@ -24,6 +24,9 @@
 // YouTube search/player path; if that fails, the Deezer 30s preview
 // plays through the same audio handler. No fake playback.
 
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -33,6 +36,7 @@ import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/common_services.dart';
+import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/neonbell/deezer_service.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/neonbell/neonbell_track.dart';
@@ -42,6 +46,8 @@ import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
+import 'package:musify/widgets/bass_spectrum.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_cube.dart';
@@ -58,9 +64,26 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _deezer = DeezerService();
-  final _feedCache = <String, Future<List<NeonBellTrack>>>{};
+
+  /// Feed cache with timestamp (10 min TTL); stale entries render
+  /// instantly and refresh in the background.
+  final _feedCache = <String, ({List<NeonBellTrack> tracks, DateTime at})>{};
+  final _feedInFlight = <String, Future<List<NeonBellTrack>>>{};
+  static const _feedTtl = Duration(minutes: 10);
+
   PhonkCategory _category = PhonkCategories.all.first;
+  List<NeonBellTrack>? _tracks;
+  bool _feedLoading = true;
+  bool _feedError = false;
   String? _resolvingId;
+  String? _currentTitle;
+
+  /// Tap-to-play generation: a newer tap invalidates older resolves.
+  int _playGeneration = 0;
+
+  /// Deezer track -> resolved full song (memory; Hive copy below).
+  final _resolvedCache = <String, Map>{};
+  StreamSubscription<MediaItem?>? _mediaSubscription;
 
   // All-songs (Phonk Only OFF) data, loaded lazily on first use and
   // cached so toggling back and forth does not refetch.
@@ -71,12 +94,26 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     externalRecommendations.addListener(_refreshRecommendedSongs);
+    phonkOnly.addListener(_onPhonkOnlyChanged);
+    _mediaSubscription = audioHandler.mediaItem.listen((item) {
+      final title = item?.title.toLowerCase();
+      if (mounted && title != _currentTitle) {
+        setState(() => _currentTitle = title);
+      }
+    });
+    unawaited(_loadCategory(_category));
   }
 
   @override
   void dispose() {
     externalRecommendations.removeListener(_refreshRecommendedSongs);
+    phonkOnly.removeListener(_onPhonkOnlyChanged);
+    unawaited(_mediaSubscription?.cancel());
     super.dispose();
+  }
+
+  void _onPhonkOnlyChanged() {
+    if (mounted) setState(() {});
   }
 
   void _refreshRecommendedSongs() {
@@ -86,56 +123,124 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<List<NeonBellTrack>> _feedFor(PhonkCategory category) {
-    return _feedCache.putIfAbsent(
-      category.label,
-      () => _deezer.categoryFeed(category),
-    );
+  Future<List<NeonBellTrack>> _fetchFeed(PhonkCategory category) {
+    return _feedInFlight.putIfAbsent(category.label, () async {
+      try {
+        final tracks = await _deezer.categoryFeed(category);
+        _feedCache[category.label] = (tracks: tracks, at: DateTime.now());
+        return tracks;
+      } finally {
+        unawaited(_feedInFlight.remove(category.label));
+      }
+    });
+  }
+
+  Future<void> _loadCategory(PhonkCategory category) async {
+    _category = category;
+    final cached = _feedCache[category.label];
+    final fresh =
+        cached != null && DateTime.now().difference(cached.at) < _feedTtl;
+    setState(() {
+      _tracks = cached?.tracks;
+      _feedLoading = cached == null;
+      _feedError = false;
+    });
+    if (fresh) return;
+    try {
+      final tracks = await _fetchFeed(category);
+      if (!mounted || _category.label != category.label) return;
+      setState(() {
+        _tracks = tracks;
+        _feedLoading = false;
+        _feedError = tracks.isEmpty;
+      });
+      _prefetchOtherCategories();
+    } catch (_) {
+      if (!mounted || _category.label != category.label) return;
+      setState(() {
+        _feedLoading = false;
+        _feedError = _tracks == null || _tracks!.isEmpty;
+      });
+    }
+  }
+
+  /// Idle-prefetch the other categories (staggered, deduped) so chip
+  /// taps are instant after the first feed loads.
+  bool _prefetchStarted = false;
+  void _prefetchOtherCategories() {
+    if (_prefetchStarted) return;
+    _prefetchStarted = true;
+    var delay = 2;
+    for (final category in PhonkCategories.all) {
+      if (category.label == _category.label) continue;
+      final target = category;
+      unawaited(
+        Future<void>.delayed(Duration(seconds: delay), () async {
+          if (!mounted || _feedCache.containsKey(target.label)) return;
+          try {
+            await _fetchFeed(target);
+          } catch (_) {
+            // Prefetch failure is silent; tapping the chip retries.
+          }
+        }),
+      );
+      delay += 2;
+    }
   }
 
   void _retry() {
-    setState(() {
-      _feedCache.remove(_category.label);
-    });
+    _feedCache.remove(_category.label);
+    unawaited(_loadCategory(_category));
   }
 
   @override
   Widget build(BuildContext context) {
     final playlistHeight = MediaQuery.sizeOf(context).height * 0.25 / 1.1;
+    final width = MediaQuery.sizeOf(context).width;
+    // Centered max-width column on desktop; phones unchanged.
+    final sidePadding = math.max<double>(10, (width - 880) / 2);
+    final isPhonkOnly = phonkOnly.value;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: NeonBellBackground(
         child: SafeArea(
           bottom: false,
-          child: SingleChildScrollView(
-            padding: commonSingleChildScrollViewPadding,
-            // Centered max-width column on desktop/wide screens;
-            // phones are narrower than this, so mobile is unchanged.
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 880),
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: phonkOnly,
-                  builder: (_, isPhonkOnly, __) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _NeonBellHeader(phonkOnly: isPhonkOnly),
-                        if (isPhonkOnly) ...[
-                          _buildCategoryChips(),
-                          _buildPhonkFeed(),
-                        ] else ...[
-                          _buildSuggestedPlaylists(playlistHeight),
-                          _buildRecommendedSongs(),
-                        ],
-                        _buildFavorites(playlistHeight),
-                        const MiniPlayerBottomSpace(),
-                      ],
-                    );
-                  },
+          // Lazy slivers: only visible track rows are built (the old
+          // shrinkWrap list built ~100 rows up front).
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                sliver: SliverToBoxAdapter(
+                  child: _NeonBellHeader(phonkOnly: isPhonkOnly),
                 ),
               ),
-            ),
+              if (isPhonkOnly) ...[
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                  sliver: SliverToBoxAdapter(child: _buildCategoryChips()),
+                ),
+                ..._buildPhonkFeedSlivers(sidePadding),
+              ] else ...[
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                  sliver: SliverToBoxAdapter(
+                    child: _buildSuggestedPlaylists(playlistHeight),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                  sliver: SliverToBoxAdapter(child: _buildRecommendedSongs()),
+                ),
+              ],
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                sliver: SliverToBoxAdapter(
+                  child: _buildFavorites(playlistHeight),
+                ),
+              ),
+              const SliverMiniPlayerBottomSpace(),
+            ],
           ),
         ),
       ),
@@ -175,7 +280,7 @@ class _HomePageState extends State<HomePage> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
               ),
-              onSelected: (_) => setState(() => _category = category),
+              onSelected: (_) => unawaited(_loadCategory(category)),
             );
           },
         ),
@@ -183,20 +288,28 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildPhonkFeed() {
-    return FutureBuilder<List<NeonBellTrack>>(
-      future: _feedFor(_category),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 56),
+  List<Widget> _buildPhonkFeedSlivers(double sidePadding) {
+    if (_feedLoading) {
+      return [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 56),
             child: Center(
-              child: CircularProgressIndicator(color: NeonBellColors.primary),
+              child: ValueListenableBuilder<Color>(
+                valueListenable: DynamicAccent.instance.accent,
+                builder: (context, accent, _) =>
+                    CircularProgressIndicator(color: accent),
+              ),
             ),
-          );
-        }
-        if (snapshot.hasError || (snapshot.data?.isEmpty ?? true)) {
-          return Padding(
+          ),
+        ),
+      ];
+    }
+    final tracks = _tracks ?? const <NeonBellTrack>[];
+    if (_feedError || tracks.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
             child: Column(
               children: [
@@ -213,61 +326,107 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(color: NeonBellColors.neutral),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _retry,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: NeonBellColors.primary,
-                    foregroundColor: Colors.black,
+                DynamicAccentBuilder(
+                  builder: (context, accent) => FilledButton(
+                    onPressed: _retry,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: accent.computeLuminance() > 0.35
+                          ? Colors.black
+                          : Colors.white,
+                    ),
+                    child: const Text('Retry'),
                   ),
-                  child: const Text('Retry'),
                 ),
               ],
             ),
-          );
-        }
-        final tracks = snapshot.data!;
-        return StreamBuilder<MediaItem?>(
-          stream: audioHandler.mediaItem,
-          builder: (context, mediaSnapshot) {
-            final currentTitle = mediaSnapshot.data?.title.toLowerCase();
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: tracks.length,
-              itemBuilder: (context, index) {
-                final track = tracks[index];
-                final isCurrent =
-                    currentTitle != null &&
-                    currentTitle.contains(track.title.toLowerCase());
-                return _TrackRow(
-                  track: track,
-                  isCurrent: isCurrent,
-                  isResolving: _resolvingId == track.sourceKey,
-                  onTap: () => _playTrack(track),
-                );
-              },
+          ),
+        ),
+      ];
+    }
+    return [
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+        sliver: SliverList.builder(
+          itemCount: tracks.length,
+          itemBuilder: (context, index) {
+            final track = tracks[index];
+            final isCurrent =
+                _currentTitle != null &&
+                _currentTitle!.contains(track.title.toLowerCase());
+            return _TrackRow(
+              key: ValueKey(track.sourceKey),
+              track: track,
+              isCurrent: isCurrent,
+              isResolving: _resolvingId == track.sourceKey,
+              onTap: () => _playTrack(track),
             );
           },
-        );
-      },
-    );
+        ),
+      ),
+    ];
+  }
+
+  /// Stable cache key for a Deezer track's resolved song.
+  String _resolveKey(NeonBellTrack track) {
+    final raw = '${track.artist}|${track.title}'.toLowerCase();
+    var hash = 0x811c9dc5;
+    for (final unit in raw.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return 'nbResolve_${hash.toRadixString(16)}';
+  }
+
+  Future<Map?> _resolveFullSong(NeonBellTrack track) async {
+    final key = _resolveKey(track);
+    final memoryHit = _resolvedCache[key];
+    if (memoryHit != null) return memoryHit;
+    try {
+      final stored = await getData(
+        'cache',
+        key,
+        cachingDuration: const Duration(days: 7),
+      );
+      if (stored is Map && (stored['ytid']?.toString().isNotEmpty ?? false)) {
+        final song = Map<String, dynamic>.from(stored);
+        _resolvedCache[key] = song;
+        return song;
+      }
+    } catch (_) {
+      // Cache read failure just means a fresh resolve.
+    }
+    final results = await fetchSongsList('${track.artist} ${track.title}')
+        .timeout(const Duration(seconds: 12));
+    Map? best;
+    for (final result in results.whereType<Map>()) {
+      final title = result['title']?.toString().toLowerCase() ?? '';
+      if (title.contains(track.title.toLowerCase())) {
+        best = result;
+        break;
+      }
+      best ??= result;
+    }
+    if (best != null) {
+      _resolvedCache[key] = best;
+      unawaited(addOrUpdateData('cache', key, Map<String, dynamic>.from(best)));
+    }
+    return best;
   }
 
   Future<void> _playTrack(NeonBellTrack track) async {
-    if (_resolvingId != null) return;
+    // A newer tap wins: bump the generation and move the spinner to
+    // the newly tapped row; stale resolves are dropped.
+    final generation = ++_playGeneration;
     setState(() => _resolvingId = track.sourceKey);
+    bool stale() => generation != _playGeneration;
     try {
-      // Full-song path: resolve through the existing Musify search/player.
-      final results = await fetchSongsList('${track.artist} ${track.title}');
       Map? best;
-      for (final result in results.whereType<Map>()) {
-        final title = result['title']?.toString().toLowerCase() ?? '';
-        if (title.contains(track.title.toLowerCase())) {
-          best = result;
-          break;
-        }
-        best ??= result;
+      try {
+        best = await _resolveFullSong(track);
+      } catch (_) {
+        best = null; // timeout/error -> preview fallback below
       }
+      if (stale()) return;
       if (best != null) {
         await audioHandler.playPlaylistSong(
           playlist: {
@@ -288,16 +447,20 @@ class _HomePageState extends State<HomePage> {
           image: track.artworkUrl ?? '',
           genre: '${track.artist} · 30s preview',
         );
-        if (played && mounted) {
+        if (!stale() && played && mounted) {
           showToast(context, 'Preview ekak play wenne (30s)');
         }
         return;
       }
-      if (mounted) showToast(context, 'Me song eka play karanna bari una');
+      if (!stale() && mounted) {
+        showToast(context, 'Me song eka play karanna bari una');
+      }
     } catch (_) {
-      if (mounted) showToast(context, 'Me song eka play karanna bari una');
+      if (!stale() && mounted) {
+        showToast(context, 'Me song eka play karanna bari una');
+      }
     } finally {
-      if (mounted) setState(() => _resolvingId = null);
+      if (mounted && !stale()) setState(() => _resolvingId = null);
     }
   }
 
@@ -430,34 +593,45 @@ class _NeonBellHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // White wordmark, subtle accent glow only (no gradient text).
           DynamicAccentBuilder(
-            builder: (context, accent) => ShaderMask(
-              shaderCallback: (bounds) => LinearGradient(
-                colors: [accent, NeonBellColors.secondary, Colors.white],
-              ).createShader(bounds),
-              child: Text(
-                'NEONBELL',
-                style: TextStyle(
-                  fontFamily: 'paytoneOne',
-                  fontSize: 40,
-                  letterSpacing: 1.5,
-                  color: Colors.white,
-                  shadows: [Shadow(color: accent, blurRadius: 22)],
-                ),
+            builder: (context, accent) => Text(
+              'NEONBELL',
+              style: TextStyle(
+                fontFamily: 'paytoneOne',
+                fontSize: 40,
+                letterSpacing: 1.5,
+                color: Colors.white,
+                shadows: [
+                  Shadow(color: accent.withValues(alpha: 0.65), blurRadius: 22),
+                ],
               ),
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            phonkOnly
-                ? 'PHONK ONLY · COWBELL LOUD'
-                : 'ALL SONGS · COWBELL LOUD',
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              letterSpacing: 3,
-              color: NeonBellColors.neutral,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  phonkOnly
+                      ? 'PHONK ONLY · COWBELL LOUD'
+                      : 'ALL SONGS · COWBELL LOUD',
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    letterSpacing: 3,
+                    color: NeonBellColors.neutral,
+                  ),
+                ),
+              ),
+              // Subtle simulated bass spectrum (decorative; see
+              // bass_spectrum.dart honesty note).
+              const SizedBox(
+                width: 130,
+                child: BassSpectrum(height: 30, barCount: 22, opacity: 0.6),
+              ),
+            ],
           ),
         ],
       ),
@@ -467,6 +641,7 @@ class _NeonBellHeader extends StatelessWidget {
 
 class _TrackRow extends StatelessWidget {
   const _TrackRow({
+    super.key,
     required this.track,
     required this.isCurrent,
     required this.isResolving,
@@ -526,10 +701,13 @@ class _TrackRow extends StatelessWidget {
                             height: 54,
                             fit: BoxFit.cover,
                             imageUrl: track.artworkUrl!,
-                            placeholder: (_, _) => Container(
-                              width: 54,
-                              height: 54,
-                              color: NeonBellColors.sheet,
+                            // Decode near thumb size, not full cover.
+                            memCacheWidth: 160,
+                            memCacheHeight: 160,
+                            fadeInDuration: const Duration(milliseconds: 250),
+                            placeholder: (_, _) => const ArtworkShimmer(
+                              size: 54,
+                              radius: NeonBellShape.radiusSm,
                             ),
                             errorWidget: (_, _, _) => Container(
                               width: 54,

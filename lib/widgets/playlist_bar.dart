@@ -98,8 +98,12 @@ class PlaylistBar extends StatelessWidget {
         : playlistTitle;
     Map<dynamic, dynamic>? updatedPlaylist;
     return Material(
-      color: colorScheme.surfaceContainerLow,
-      borderRadius: borderRadius,
+      // Fake glass row: translucent fill + hairline, no blur in lists.
+      color: Colors.white.withValues(alpha: 0.07),
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed ?? _getDefaultOnPressed(context, updatedPlaylist),

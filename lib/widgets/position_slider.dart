@@ -19,8 +19,6 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/position_data.dart';
@@ -76,11 +74,15 @@ class _PositionSliderState extends State<PositionSlider> {
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _WaveformSeekBar(
+            _GlassSeekBar(
               progress: maxDuration <= 0
                   ? 0
                   : (currentValue / maxDuration).clamp(0.0, 1.0),
-              seed: _currentMediaId?.hashCode ?? 0,
+              buffered: maxDuration <= 0
+                  ? 0
+                  : (_positionData.bufferedPosition.inSeconds / maxDuration)
+                        .clamp(0.0, 1.0),
+              isDragging: _isDragging,
               onSeekFraction: (fraction) {
                 setState(() {
                   _isDragging = true;
@@ -101,7 +103,17 @@ class _PositionSliderState extends State<PositionSlider> {
     );
   }
 
-  static const _textStyle = TextStyle(fontSize: 15);
+  static const _textStyle = TextStyle(
+    fontSize: 13,
+    fontFamily: 'monospace',
+    color: Colors.white,
+    fontWeight: FontWeight.w600,
+  );
+  static const _durationStyle = TextStyle(
+    fontSize: 13,
+    fontFamily: 'monospace',
+    color: Color(0xFFA7A3BC),
+  );
 
   Widget _buildPositionRow(BuildContext context, PositionData positionData) {
     final positionText = formatDuration(
@@ -115,74 +127,143 @@ class _PositionSliderState extends State<PositionSlider> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(positionText, style: _textStyle),
-          Text(durationText, style: _textStyle),
+          Text(durationText, style: _durationStyle),
         ],
       ),
     );
   }
 }
 
-/// Waveform-style progress: deterministic bars (seeded by track id,
-/// not real audio analysis), played portion in the artwork accent,
-/// tap or drag to seek.
-class _WaveformSeekBar extends StatelessWidget {
-  const _WaveformSeekBar({
+/// Liquid-glass timeline bar (v5, replaces the fake waveform):
+/// translucent glass pill track, lighter buffered portion, accent
+/// fill, glass thumb with accent glow. Tap or drag to seek.
+class _GlassSeekBar extends StatelessWidget {
+  const _GlassSeekBar({
     required this.progress,
-    required this.seed,
+    required this.buffered,
+    required this.isDragging,
     required this.onSeekFraction,
     required this.onSeekEnd,
   });
 
   final double progress;
-  final int seed;
+  final double buffered;
+  final bool isDragging;
   final ValueChanged<double> onSeekFraction;
   final ValueChanged<double> onSeekEnd;
-
-  static const int _barCount = 48;
 
   double _fraction(Offset local, double width) =>
       width <= 0 ? 0 : (local.dx / width).clamp(0.0, 1.0);
 
   @override
   Widget build(BuildContext context) {
-    final random = math.Random(seed);
-    final heights = List<double>.generate(_barCount, (i) {
-      final wave = 0.45 + 0.35 * math.sin(i * 0.55) + random.nextDouble() * 0.3;
-      return wave.clamp(0.18, 1.0);
-    });
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapDown: (d) => onSeekEnd(_fraction(d.localPosition, width)),
+            onHorizontalDragStart: (d) =>
+                onSeekFraction(_fraction(d.localPosition, width)),
             onHorizontalDragUpdate: (d) =>
                 onSeekFraction(_fraction(d.localPosition, width)),
             onHorizontalDragEnd: (_) => onSeekEnd(progress),
             child: SizedBox(
-              height: 44,
+              height: 34,
               child: DynamicAccentBuilder(
-                builder: (context, accent) => Row(
-                  children: [
-                    for (var i = 0; i < _barCount; i++) ...[
-                      Expanded(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          height: 6 + heights[i] * 30,
-                          decoration: BoxDecoration(
-                            color: (i + 0.5) / _barCount <= progress
-                                ? accent
-                                : Colors.white.withValues(alpha: 0.28),
-                            borderRadius: BorderRadius.circular(999),
+                builder: (context, accent) {
+                  final thumbSize = isDragging ? 24.0 : 19.0;
+                  final fillWidth = (width * progress).clamp(0.0, width);
+                  final bufferedWidth = (width * buffered).clamp(0.0, width);
+                  return Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      // Glass track: translucent fill, hairline, sheen.
+                      Container(
+                        height: 14,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.22),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.20),
+                              Colors.white.withValues(alpha: 0.07),
+                            ],
                           ),
                         ),
                       ),
-                      if (i != _barCount - 1) const SizedBox(width: 2.5),
+                      // Buffered portion (lighter).
+                      Container(
+                        width: bufferedWidth,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          color: Colors.white.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      // Played fill in the artwork accent, with glow.
+                      Container(
+                        width: fillWidth,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          gradient: LinearGradient(
+                            colors: [
+                              accent,
+                              Colors.white.withValues(alpha: 0.85),
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: 0.65),
+                              blurRadius: 12,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Glass thumb.
+                      Positioned(
+                        left: (fillWidth - thumbSize / 2).clamp(
+                          0.0,
+                          width - thumbSize,
+                        ),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: thumbSize,
+                          height: thumbSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Colors.white.withValues(alpha: 0.95),
+                                accent.withValues(alpha: 0.75),
+                              ],
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.8),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.8),
+                                blurRadius: isDragging ? 20 : 12,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           );

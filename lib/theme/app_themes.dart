@@ -62,7 +62,7 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
   if (colorScheme.brightness == Brightness.dark) {
     colorScheme = colorScheme.copyWith(
       primary: NeonBellColors.primary,
-      onPrimary: Colors.black,
+      onPrimary: Colors.white,
       secondary: NeonBellColors.secondary,
       tertiary: NeonBellColors.tertiary,
       onTertiary: Colors.black,
@@ -75,7 +75,7 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
       surfaceContainerHigh: NeonBellColors.sheet,
       surfaceContainerHighest: NeonBellColors.sheet,
       primaryContainer: NeonBellColors.sheet,
-      onPrimaryContainer: NeonBellColors.primary,
+      onPrimaryContainer: Colors.white,
       secondaryContainer: NeonBellColors.card,
       onSecondaryContainer: NeonBellColors.onSurface,
       error: NeonBellColors.error,
@@ -112,8 +112,9 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     appBarTheme: base.appBarTheme.copyWith(
-      backgroundColor: bgColor,
-      foregroundColor: effectiveColorScheme.primary,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: isLight ? effectiveColorScheme.onSurface : Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
@@ -121,7 +122,7 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
         fontSize: 30,
         fontFamily: 'paytoneOne',
         fontWeight: FontWeight.w500,
-        color: effectiveColorScheme.primary,
+        color: isLight ? effectiveColorScheme.onSurface : Colors.white,
         letterSpacing: -0.5,
       ),
       toolbarHeight: 64,
@@ -135,13 +136,76 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
       ),
     ),
     listTileTheme: base.listTileTheme.copyWith(
-      textColor: effectiveColorScheme.primary,
-      iconColor: effectiveColorScheme.primary,
+      textColor: effectiveColorScheme.onSurface,
+      iconColor: effectiveColorScheme.onSurfaceVariant,
+    ),
+    // v5: explicit control themes so M3 defaults never tint controls
+    // with a stray seed colour. ThemeData cannot follow the dynamic
+    // artwork accent, so these use the idle neon blue / white; widgets
+    // that can bind DynamicAccentBuilder do so explicitly.
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? Colors.white
+            : effectiveColorScheme.onSurfaceVariant,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? NeonBellColors.primary
+            : Colors.white.withValues(alpha: 0.12),
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? NeonBellColors.primary
+            : Colors.white.withValues(alpha: 0.25),
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: NeonBellColors.primary,
+      linearTrackColor: Colors.white.withValues(alpha: 0.12),
+      circularTrackColor: Colors.white.withValues(alpha: 0.12),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: NeonBellColors.primary,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: Colors.white),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      selectedColor: NeonBellColors.primary,
+      backgroundColor: Colors.white.withValues(alpha: 0.08),
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      labelStyle: const TextStyle(color: Colors.white),
+      secondaryLabelStyle: const TextStyle(color: Colors.white),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? NeonBellColors.primary
+            : Colors.transparent,
+      ),
+      checkColor: const WidgetStatePropertyAll(Colors.white),
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? NeonBellColors.primary
+            : effectiveColorScheme.onSurfaceVariant,
+      ),
     ),
     sliderTheme: base.sliderTheme.copyWith(
       year2023: false,
-      trackHeight: 12,
-      thumbSize: WidgetStateProperty.all(const Size(6, 30)),
+      trackHeight: 6,
+      activeTrackColor: NeonBellColors.primary,
+      inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
+      thumbColor: Colors.white,
+      overlayColor: NeonBellColors.primary.withValues(alpha: 0.18),
+      thumbSize: WidgetStateProperty.all(const Size(20, 20)),
     ),
     bottomSheetTheme: base.bottomSheetTheme.copyWith(
       backgroundColor: isLight
@@ -249,7 +313,7 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
         ),
       ),
       elevation: 0,
-      actionTextColor: effectiveColorScheme.secondary,
+      actionTextColor: Colors.white,
     ),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     useMaterial3: true,

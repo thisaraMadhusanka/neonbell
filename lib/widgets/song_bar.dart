@@ -434,8 +434,12 @@ class _SongBarState extends State<SongBar> {
         : widget.playCount;
 
     return Material(
-      color: widget.backgroundColor ?? colorScheme.surfaceContainerLow,
-      borderRadius: widget.borderRadius,
+      // Fake glass row: translucent fill + hairline, no blur in lists.
+      color: widget.backgroundColor ?? Colors.white.withValues(alpha: 0.07),
+      shape: RoundedRectangleBorder(
+        borderRadius: widget.borderRadius,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _handleSongTap,

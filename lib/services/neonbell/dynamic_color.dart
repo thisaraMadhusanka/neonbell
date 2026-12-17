@@ -70,8 +70,13 @@ class DynamicAccent {
     try {
       final List<int> bytes;
       if (source.startsWith('http://') || source.startsWith('https://')) {
+        // Colour extraction downscales to 48px anyway: fetch the
+        // smaller YouTube thumbnail instead of maxresdefault.
+        final fetchUrl = source
+            .replaceAll('maxresdefault', 'hqdefault')
+            .replaceAll('/1000x1000', '/250x250');
         final response = await http
-            .get(Uri.parse(source))
+            .get(Uri.parse(fetchUrl))
             .timeout(const Duration(seconds: 6));
         if (response.statusCode != 200) return null;
         bytes = response.bodyBytes;

@@ -9,6 +9,7 @@
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 
 class GlassContainer extends StatelessWidget {
   const GlassContainer({
@@ -75,14 +76,18 @@ class GlassContainer extends StatelessWidget {
       child: child,
     );
 
-    final clipped = ClipRRect(
-      borderRadius: borderRadius,
-      child: blur
-          ? BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: content,
-            )
-          : content,
+    // Real blur only for floating surfaces (nav / mini player /
+    // now-playing action bar); RepaintBoundary caps its cost.
+    final clipped = RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: blur
+            ? BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: content,
+              )
+            : content,
+      ),
     );
     return margin == null ? clipped : Padding(padding: margin!, child: clipped);
   }
@@ -132,5 +137,100 @@ class GlassIconButton extends StatelessWidget {
       ),
     );
     return button;
+  }
+}
+
+/// Fake glass for cards/rows inside scrolling lists: translucent
+/// fill + hairline border + top sheen, NO BackdropFilter (blur in
+/// long lists is the FPS trap; see frosted-glass-glow skill budget).
+class FakeGlassCard extends StatelessWidget {
+  const FakeGlassCard({
+    super.key,
+    required this.child,
+    this.radius = 20,
+    this.padding,
+    this.margin,
+    this.tint,
+  });
+
+  final Widget child;
+  final double radius;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassContainer(
+      radius: radius,
+      blur: false,
+      padding: padding,
+      margin: margin,
+      tint: tint,
+      child: child,
+    );
+  }
+}
+
+/// Accent-tinted shimmer placeholder for artwork (replaces a spinner
+/// sitting in an empty box). Static under reduced motion.
+class ArtworkShimmer extends StatefulWidget {
+  const ArtworkShimmer({super.key, required this.size, this.radius = 14});
+
+  final double size;
+  final double radius;
+
+  @override
+  State<ArtworkShimmer> createState() => _ArtworkShimmerState();
+}
+
+class _ArtworkShimmerState extends State<ArtworkShimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1300),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = DynamicAccent.instance.accent.value;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(widget.radius),
+      child: SizedBox.square(
+        dimension: widget.size,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final t = reduceMotion ? 0.5 : _controller.value;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment(-1.4 + 2.8 * t, -0.4),
+                  end: Alignment(-0.2 + 2.8 * t, 0.4),
+                  colors: [
+                    accent.withValues(alpha: 0.14),
+                    Colors.white.withValues(alpha: 0.22),
+                    accent.withValues(alpha: 0.14),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }

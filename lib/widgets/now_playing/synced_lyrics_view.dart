@@ -26,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/position_data.dart';
 import 'package:musify/services/lyrics/lyrics_models.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 
 /// Shows time-synced lyrics: the current line is highlighted and kept in view,
 /// tapping a line seeks to it, and the timing can be nudged with +/- buttons
@@ -139,8 +140,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final textColor = colorScheme.onSecondaryContainer;
+    const textColor = Colors.white;
     final lines = _lines;
 
     return Column(
@@ -196,22 +196,54 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
 
   Widget _buildLine(int index, LyricLine line, Color baseColor) {
     final isActive = index == _activeIndex;
+    final distance = (index - _activeIndex).abs();
+    // Apple Music style: active line full white + bold + slight scale
+    // with an accent highlight pill behind it; neighbours fade out.
+    final alpha = isActive
+        ? 1.0
+        : distance == 1
+        ? 0.55
+        : 0.35;
     return GestureDetector(
       key: _lineKeys[index],
       behavior: HitTestBehavior.opaque,
       onTap: () => _seekToLine(line),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 200),
-          style: TextStyle(
-            fontSize: 20,
-            height: 1.4,
-            fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-            color: baseColor.withValues(alpha: isActive ? 1 : 0.45),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: AnimatedScale(
+          scale: isActive ? 1.04 : 1,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          child: ValueListenableBuilder<Color>(
+            valueListenable: DynamicAccent.instance.accent,
+            builder: (context, accent, child) => AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: isActive
+                    ? accent.withValues(alpha: 0.28)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isActive
+                      ? accent.withValues(alpha: 0.45)
+                      : Colors.transparent,
+                ),
+              ),
+              child: child,
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 220),
+              style: TextStyle(
+                fontSize: 20,
+                height: 1.4,
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                color: baseColor.withValues(alpha: alpha),
+              ),
+              textAlign: TextAlign.center,
+              child: Text(line.text.isEmpty ? '♪' : line.text),
+            ),
           ),
-          textAlign: TextAlign.center,
-          child: Text(line.text.isEmpty ? '♪' : line.text),
         ),
       ),
     );

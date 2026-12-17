@@ -39,6 +39,7 @@ import 'package:musify/utilities/playlist_dialogs.dart';
 import 'package:musify/utilities/playlist_utils.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_bar.dart';
 import 'package:musify/widgets/section_header.dart';
 
@@ -118,42 +119,48 @@ class _LibraryPageState extends State<LibraryPage> {
           !showLocalFiles.value) {
         final colorScheme = Theme.of(context).colorScheme;
         return Scaffold(
-          appBar: AppBar(title: Text(context.l10n!.library)),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: Text(context.l10n!.library),
+            backgroundColor: Colors.transparent,
+          ),
+          body: NeonBellBackground(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        FluentIcons.cloud_off_24_regular,
+                        size: 40,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
                     ),
-                    child: Icon(
-                      FluentIcons.cloud_off_24_regular,
-                      size: 40,
-                      color: colorScheme.onPrimaryContainer,
+                    const SizedBox(height: 16),
+                    Text(
+                      context.l10n!.offlineMode,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    context.l10n!.offlineMode,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(height: 8),
+                    Text(
+                      context.l10n!.noOfflineLibraryContent,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    context.l10n!.noOfflineLibraryContent,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: colorScheme.onSurfaceVariant),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -162,17 +169,23 @@ class _LibraryPageState extends State<LibraryPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n!.library)),
-      body: Padding(
-        padding: commonSingleChildScrollViewPadding,
-        child: CustomScrollView(
-          slivers: [
-            ..._buildPinnedSlivers(),
-            ..._buildUserPlaylistsSlivers(),
-            if (!offlineMode.value) ..._buildLikedPlaylistsSlivers(),
-            ..._buildLikedArtistsSlivers(),
-            const SliverMiniPlayerBottomSpace(),
-          ],
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: Text(context.l10n!.library),
+        backgroundColor: Colors.transparent,
+      ),
+      body: NeonBellBackground(
+        child: Padding(
+          padding: commonSingleChildScrollViewPadding,
+          child: CustomScrollView(
+            slivers: [
+              ..._buildPinnedSlivers(),
+              ..._buildUserPlaylistsSlivers(),
+              if (!offlineMode.value) ..._buildLikedPlaylistsSlivers(),
+              ..._buildLikedArtistsSlivers(),
+              const SliverMiniPlayerBottomSpace(),
+            ],
+          ),
         ),
       ),
     );

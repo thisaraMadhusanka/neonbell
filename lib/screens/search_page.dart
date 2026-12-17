@@ -43,6 +43,7 @@ import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
 import 'package:musify/widgets/custom_search_bar.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_bar.dart';
 import 'package:musify/widgets/radio_station_card.dart';
 import 'package:musify/widgets/section_title.dart';
@@ -330,27 +331,33 @@ class _SearchPageState extends State<SearchPage> {
     final showQueries = _suggestions.isNotEmpty || _activeQuery.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n!.search)),
-      body: SingleChildScrollView(
-        padding: commonSingleChildScrollViewPadding,
-        child: Column(
-          children: [
-            CustomSearchBar(
-              loadingProgressNotifier: _loading,
-              controller: _searchBar,
-              focusNode: _inputNode,
-              labelText: '${context.l10n!.search}...',
-              onChanged: _onChanged,
-              onSubmitted: (_) => _submit(),
-            ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: showQueries
-                  ? _buildQueries()
-                  : _buildResults(context, primaryColor),
-            ),
-            const MiniPlayerBottomSpace(),
-          ],
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: Text(context.l10n!.search),
+        backgroundColor: Colors.transparent,
+      ),
+      body: NeonBellBackground(
+        child: SingleChildScrollView(
+          padding: commonSingleChildScrollViewPadding,
+          child: Column(
+            children: [
+              CustomSearchBar(
+                loadingProgressNotifier: _loading,
+                controller: _searchBar,
+                focusNode: _inputNode,
+                labelText: '${context.l10n!.search}...',
+                onChanged: _onChanged,
+                onSubmitted: (_) => _submit(),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: showQueries
+                    ? _buildQueries()
+                    : _buildResults(context, primaryColor),
+              ),
+              const MiniPlayerBottomSpace(),
+            ],
+          ),
         ),
       ),
     );

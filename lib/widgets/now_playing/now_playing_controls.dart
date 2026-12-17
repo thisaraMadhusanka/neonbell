@@ -99,7 +99,7 @@ class NowPlayingControls extends StatelessWidget {
                     onLongPress: () => _copyNowPlayingSong(context, metadata),
                     child: MarqueeTextWidget(
                       text: metadata.title,
-                      fontColor: colorScheme.secondary,
+                      fontColor: Colors.white,
                       fontSize: titleFontSize * fontScale,
                       fontWeight: FontWeight.bold,
                     ),

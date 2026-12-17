@@ -25,8 +25,8 @@ import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/utilities/mediaitem.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
-import 'package:musify/widgets/spinner.dart';
 
 class SongArtworkWidget extends StatelessWidget {
   const SongArtworkWidget({
@@ -58,6 +58,14 @@ class SongArtworkWidget extends StatelessWidget {
                 cacheHeight: (size * MediaQuery.devicePixelRatioOf(context))
                     .round(),
                 fit: BoxFit.cover,
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+                    wasSynchronouslyLoaded
+                    ? child
+                    : AnimatedOpacity(
+                        opacity: frame == null ? 0 : 1,
+                        duration: const Duration(milliseconds: 350),
+                        child: child,
+                      ),
                 errorBuilder: (_, _, _) => NullArtworkWidget(
                   iconSize: errorWidgetIconSize,
                   size: size,
@@ -69,11 +77,21 @@ class SongArtworkWidget extends StatelessWidget {
             width: size,
             height: size,
             imageUrl: source,
+            // Decode near display size, not full-resolution artwork.
+            memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                .round()
+                .clamp(64, 1024),
+            memCacheHeight: (size * MediaQuery.devicePixelRatioOf(context))
+                .round()
+                .clamp(64, 1024),
+            fadeInDuration: const Duration(milliseconds: 350),
+            fadeOutDuration: const Duration(milliseconds: 150),
             imageBuilder: (context, imageProvider) => ClipRRect(
               borderRadius: BorderRadius.circular(borderRadius),
               child: Image(image: imageProvider, fit: BoxFit.cover),
             ),
-            placeholder: (context, url) => const Spinner(),
+            placeholder: (context, url) =>
+                ArtworkShimmer(size: size, radius: borderRadius),
             errorWidget: (context, url, error) =>
                 NullArtworkWidget(iconSize: errorWidgetIconSize, size: size),
           );

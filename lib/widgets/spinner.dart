@@ -20,6 +20,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 
 class Spinner extends StatelessWidget {
   const Spinner({super.key});
@@ -27,10 +28,10 @@ class Spinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: CircularProgressIndicator(
-        valueColor: AlwaysStoppedAnimation<Color>(
-          Theme.of(context).colorScheme.primary,
-        ),
+      child: ValueListenableBuilder<Color>(
+        valueListenable: DynamicAccent.instance.accent,
+        builder: (context, accent, _) =>
+            CircularProgressIndicator(color: accent),
       ),
     );
   }

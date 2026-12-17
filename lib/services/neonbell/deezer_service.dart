@@ -17,7 +17,7 @@ class DeezerService {
 
   Future<List<NeonBellTrack>> searchPhonk(
     String query, {
-    int limit = 50,
+    int limit = 30,
     int index = 0,
     bool expand = true,
   }) async {
@@ -35,12 +35,17 @@ class DeezerService {
     return items.whereType<Map<String, dynamic>>().map(_trackFromJson).toList();
   }
 
-  /// Category feed: search by the category's terms, merged + deduped.
+  /// Category feed: both terms searched IN PARALLEL (was sequential),
+  /// merged + deduped. 30 per term is plenty for a home feed and
+  /// halves payload/decode vs the old 50+50.
   Future<List<NeonBellTrack>> categoryFeed(PhonkCategory category) async {
+    final results = await Future.wait(
+      category.searchTerms.map((term) => searchPhonk(term, expand: false)),
+    );
     final seen = <String>{};
     final out = <NeonBellTrack>[];
-    for (final term in category.searchTerms) {
-      for (final track in await searchPhonk(term, expand: false)) {
+    for (final tracks in results) {
+      for (final track in tracks) {
         if (seen.add(track.sourceKey)) out.add(track);
       }
     }
@@ -63,10 +68,12 @@ class DeezerService {
       source: TrackSource.deezer,
       title: (j['title'] as String? ?? 'Unknown').trim(),
       artist: (artist['name'] as String? ?? 'Unknown artist').trim(),
+      // cover_big (500px) is enough for rows + now playing; cover_xl
+      // (1000px) into a 54px thumb was pure decode waste.
       artworkUrl:
-          album['cover_xl'] as String? ??
           album['cover_big'] as String? ??
-          album['cover_medium'] as String?,
+          album['cover_medium'] as String? ??
+          album['cover_xl'] as String?,
       duration: seconds == null ? null : Duration(seconds: seconds),
       previewUrl: j['preview'] as String?,
       externalUrl: j['link'] as String?,
@@ -74,7 +81,7 @@ class DeezerService {
   }
 
   Future<Map<String, dynamic>> _get(Uri uri) async {
-    final res = await _client.get(uri);
+    final res = await _client.get(uri).timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) {
       throw DeezerException('Deezer HTTP ${res.statusCode}');
     }

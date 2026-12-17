@@ -24,11 +24,13 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
 import 'package:musify/widgets/flip_card.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/now_playing/bottom_actions_row.dart';
 import 'package:musify/widgets/now_playing/now_playing_artwork.dart';
 import 'package:musify/widgets/now_playing/now_playing_controls.dart';
 import 'package:musify/widgets/queue_list_view.dart';
+import 'package:musify/widgets/spinner.dart';
 
 class NowPlayingPage extends StatefulWidget {
   const NowPlayingPage({super.key});
@@ -44,8 +46,6 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isLargeScreen = size.width > 800 && size.height > 600;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final screenWidth = size.width;
     final baseIconSize = screenWidth < 360
         ? 36.0
@@ -62,12 +62,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             stream: audioHandler.mediaItem,
             builder: (context, snapshot) {
               if (snapshot.data == null || !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Spinner();
               }
               final metadata = snapshot.data!;
               return Column(
                 children: [
-                  _buildAppBar(context, colorScheme),
+                  _buildAppBar(context),
                   Expanded(
                     child: isLargeScreen
                         ? _DesktopLayout(
@@ -95,20 +95,16 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     );
   }
 
-  Widget _buildAppBar(BuildContext context, ColorScheme colorScheme) {
+  Widget _buildAppBar(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         children: [
-          IconButton(
+          GlassIconButton(
+            icon: FluentIcons.chevron_down_24_regular,
+            size: 46,
             iconSize: 26,
-            icon: const Icon(FluentIcons.chevron_down_24_regular),
-            style: IconButton.styleFrom(
-              backgroundColor: colorScheme.surfaceContainerHighest,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+            tooltip: 'Close player',
             onPressed: () => Navigator.pop(context),
           ),
         ],

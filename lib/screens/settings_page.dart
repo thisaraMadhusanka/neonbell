@@ -50,6 +50,7 @@ import 'package:musify/widgets/bottom_sheet_bar.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/section_header.dart';
 import 'package:musify/widgets/shapes/four_sided_cookie_shape.dart';
 
@@ -79,17 +80,23 @@ class SettingsPage extends StatelessWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n!.settings)),
-      body: SingleChildScrollView(
-        padding: commonSingleChildScrollViewPadding,
-        child: isDesktopPlatform
-            ? Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 880),
-                  child: content,
-                ),
-              )
-            : content,
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: Text(context.l10n!.settings),
+        backgroundColor: Colors.transparent,
+      ),
+      body: NeonBellBackground(
+        child: SingleChildScrollView(
+          padding: commonSingleChildScrollViewPadding,
+          child: isDesktopPlatform
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 880),
+                    child: content,
+                  ),
+                )
+              : content,
+        ),
       ),
     );
   }
@@ -111,25 +118,27 @@ class SettingsPage extends StatelessWidget {
         ValueListenableBuilder<bool>(
           valueListenable: phonkOnly,
           builder: (_, value, __) {
-            return CustomBar(
-              'Phonk Only',
-              FluentIcons.music_note_2_24_filled,
-              description: value
-                  ? 'ON: home + search show phonk only'
-                  : 'OFF: all songs — suggested, recommended, any search',
-              borderRadius: commonCustomBarRadiusFirst,
-              backgroundColor: Colors.white.withValues(alpha: 0.08),
-              iconColor: DynamicAccent.instance.accent.value,
-              textColor: NeonBellColors.onSurface,
-              trailing: Switch(
-                value: value,
-                activeThumbColor: Colors.black,
-                activeTrackColor: DynamicAccent.instance.accent.value,
-                onChanged: (value) {
-                  phonkOnly.value = value;
-                  addOrUpdateData<bool>('settings', 'phonkOnly', value);
-                  showToast(context, context.l10n!.settingChangedMsg);
-                },
+            return DynamicAccentBuilder(
+              builder: (context, accent) => CustomBar(
+                'Phonk Only',
+                FluentIcons.music_note_2_24_filled,
+                description: value
+                    ? 'ON: home + search show phonk only'
+                    : 'OFF: all songs — suggested, recommended, any search',
+                borderRadius: commonCustomBarRadiusFirst,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                iconColor: accent,
+                textColor: NeonBellColors.onSurface,
+                trailing: Switch(
+                  value: value,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: accent,
+                  onChanged: (value) {
+                    phonkOnly.value = value;
+                    addOrUpdateData<bool>('settings', 'phonkOnly', value);
+                    showToast(context, context.l10n!.settingChangedMsg);
+                  },
+                ),
               ),
             );
           },

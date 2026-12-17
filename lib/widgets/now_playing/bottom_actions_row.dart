@@ -32,6 +32,7 @@ import 'package:musify/utilities/flutter_bottom_sheet.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/mediaitem.dart';
 import 'package:musify/utilities/playlist_dialogs.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/queue_list_view.dart';
 
 class BottomActionsRow extends StatefulWidget {
@@ -197,13 +198,49 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
             ),
           if (!offlineMode.value && !isLocalFile) ...[
             if (!isRadioStation)
-              _buildSimpleActionButton(
-                context: context,
-                icon: FluentIcons.text_quote_24_regular,
-                colorScheme: colorScheme,
-                size: responsiveIconSize,
-                onPressed: widget.lyricsController.flipcard,
-                tooltip: l10n.lyrics,
+              // Discoverable lyrics pill (icon + label), flips artwork.
+              Tooltip(
+                message: l10n.lyrics,
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () => widget.lyricsController.flipcard(),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            FluentIcons.text_quote_24_filled,
+                            size: responsiveIconSize,
+                            color: Colors.white,
+                          ),
+                          if (screenWidth >= 380) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              l10n.lyrics,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             _buildActionButton(
               context: context,
@@ -244,12 +281,11 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
           ],
         ];
 
-        return Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(20),
-          ),
+        // Real liquid glass for this floating action bar (one of the
+        // capped BackdropFilter surfaces: nav, mini player, this).
+        return GlassContainer(
+          radius: 26,
+          padding: const EdgeInsets.all(6),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: actions,
