@@ -35,6 +35,7 @@ import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
+import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/artist_bar.dart';
@@ -215,8 +216,8 @@ class _SearchPageState extends State<SearchPage> {
     );
 
     final songsFuture = _guard<List<dynamic>>('songs', () async {
-      // NEONBELL: search stays inside phonk.
-      final songs = await fetchSongsList(PhonkCategories.expandQuery(query));
+      // NEONBELL: phonk-scoped only while Phonk Only is on.
+      final songs = await fetchSongsList(_scopedQuery(query));
       if (songs.isNotEmpty) return songs;
 
       final artists = await artistsFuture;
@@ -226,19 +227,13 @@ class _SearchPageState extends State<SearchPage> {
 
     final albumsFuture = _guard<List<dynamic>>(
       'albums',
-      () => getPlaylists(
-        query: PhonkCategories.expandQuery(query),
-        type: 'album',
-      ),
+      () => getPlaylists(query: _scopedQuery(query), type: 'album'),
       const [],
     );
 
     final playlistsFuture = _guard<List<dynamic>>(
       'playlists',
-      () => getPlaylists(
-        query: PhonkCategories.expandQuery(query),
-        type: 'playlist',
-      ),
+      () => getPlaylists(query: _scopedQuery(query), type: 'playlist'),
       const [],
     );
 
@@ -252,6 +247,9 @@ class _SearchPageState extends State<SearchPage> {
 
     if (!isStale()) _loading.value = false;
   }
+
+  String _scopedQuery(String query) =>
+      phonkOnly.value ? PhonkCategories.expandQuery(query) : query;
 
   /// Runs [task], logging and returning [fallback] on failure so one broken
   /// source never blocks the others.

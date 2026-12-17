@@ -37,12 +37,16 @@ import 'package:musify/services/neonbell/deezer_service.dart';
 import 'package:musify/services/neonbell/neonbell_track.dart';
 import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
+import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
+import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_cube.dart';
+import 'package:musify/widgets/recommended_songs_section.dart';
 import 'package:musify/widgets/section_header.dart';
+import 'package:musify/widgets/song_bar.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -56,6 +60,30 @@ class _HomePageState extends State<HomePage> {
   final _feedCache = <String, Future<List<NeonBellTrack>>>{};
   PhonkCategory _category = PhonkCategories.all.first;
   String? _resolvingId;
+
+  // All-songs (Phonk Only OFF) data, loaded lazily on first use and
+  // cached so toggling back and forth does not refetch.
+  Future<List>? _suggestedPlaylistsFuture;
+  Future<List>? _recommendedSongsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    externalRecommendations.addListener(_refreshRecommendedSongs);
+  }
+
+  @override
+  void dispose() {
+    externalRecommendations.removeListener(_refreshRecommendedSongs);
+    super.dispose();
+  }
+
+  void _refreshRecommendedSongs() {
+    if (!mounted || _recommendedSongsFuture == null) return;
+    setState(() {
+      _recommendedSongsFuture = getRecommendedSongs();
+    });
+  }
 
   Future<List<NeonBellTrack>> _feedFor(PhonkCategory category) {
     return _feedCache.putIfAbsent(
@@ -80,15 +108,32 @@ class _HomePageState extends State<HomePage> {
           bottom: false,
           child: SingleChildScrollView(
             padding: commonSingleChildScrollViewPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _NeonBellHeader(),
-                _buildCategoryChips(),
-                _buildPhonkFeed(),
-                _buildLikedPlaylists(playlistHeight),
-                const MiniPlayerBottomSpace(),
-              ],
+            // Centered max-width column on desktop/wide screens;
+            // phones are narrower than this, so mobile is unchanged.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 880),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: phonkOnly,
+                  builder: (_, isPhonkOnly, __) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _NeonBellHeader(phonkOnly: isPhonkOnly),
+                        if (isPhonkOnly) ...[
+                          _buildCategoryChips(),
+                          _buildPhonkFeed(),
+                        ] else ...[
+                          _buildSuggestedPlaylists(playlistHeight),
+                          _buildRecommendedSongs(),
+                        ],
+                        _buildFavorites(playlistHeight),
+                        const MiniPlayerBottomSpace(),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -251,57 +296,117 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Widget _buildLikedPlaylists(double playlistHeight) {
-    return ValueListenableBuilder<List<Map>>(
-      valueListenable: userLikedPlaylists,
-      builder: (_, likedPlaylists, _) {
-        final playlists = likedPlaylists
-            .where((playlist) => !isArtistPlaylist(playlist))
-            .take(recommendedCubesNumber)
-            .toList();
+  // All-songs mode (Phonk Only OFF): original Musify suggested
+  // playlists + recommended songs, under the NEONBELL header.
+  Widget _buildSuggestedPlaylists(double playlistHeight) {
+    _suggestedPlaylistsFuture ??= getPlaylists(
+      playlistsNum: recommendedCubesNumber,
+    );
+    return AsyncLoader<List<dynamic>>(
+      future: _suggestedPlaylistsFuture!,
+      builder: (context, playlists) {
         if (playlists.isEmpty) return const SizedBox.shrink();
-        final itemsNumber = playlists.length.clamp(0, recommendedCubesNumber);
-        final isLargeScreen = MediaQuery.of(context).size.width > 480;
         return Column(
           children: [
             SectionHeader(
-              title: context.l10n!.backToFavorites,
-              icon: FluentIcons.heart_24_filled,
+              title: context.l10n!.suggestedPlaylists,
+              icon: FluentIcons.list_24_filled,
             ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: playlistHeight),
-              child: isLargeScreen
-                  ? ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: itemsNumber,
-                      itemBuilder: (context, index) {
-                        final playlist = playlists[index];
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: GestureDetector(
-                            onTap: () => context.push(
-                              '/home/playlist/${playlist['ytid']}',
-                            ),
-                            child: PlaylistCube(playlist, size: playlistHeight),
-                          ),
-                        );
-                      },
-                    )
-                  : CarouselView.weighted(
-                      flexWeights: const <int>[3, 2, 1],
-                      itemSnapping: true,
-                      onTap: (index) => context.push(
-                        '/home/playlist/${playlists[index]['ytid']}',
-                      ),
-                      children: List.generate(itemsNumber, (index) {
-                        return PlaylistCube(
-                          playlists[index],
-                          size: playlistHeight * 2,
-                        );
-                      }),
-                    ),
-            ),
+            _buildPlaylistCubes(playlists, playlistHeight),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _buildRecommendedSongs() {
+    _recommendedSongsFuture ??= getRecommendedSongs();
+    return AsyncLoader<List<dynamic>>(
+      future: _recommendedSongsFuture!,
+      builder: (context, data) {
+        if (data.isEmpty) return const SizedBox.shrink();
+        return RecommendedSongsSection(
+          title: context.l10n!.recommendedForYou,
+          songs: data,
+          listKeyPrefix: 'home_recommended',
+        );
+      },
+    );
+  }
+
+  Widget _buildPlaylistCubes(List<dynamic> playlists, double playlistHeight) {
+    final itemsNumber = playlists.length.clamp(0, recommendedCubesNumber);
+    final isLargeScreen = MediaQuery.of(context).size.width > 480;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: playlistHeight),
+      child: isLargeScreen
+          ? ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: itemsNumber,
+              itemBuilder: (context, index) {
+                final playlist = playlists[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: GestureDetector(
+                    onTap: () =>
+                        context.push('/home/playlist/${playlist['ytid']}'),
+                    child: PlaylistCube(playlist, size: playlistHeight),
+                  ),
+                );
+              },
+            )
+          : CarouselView.weighted(
+              flexWeights: const <int>[3, 2, 1],
+              itemSnapping: true,
+              onTap: (index) =>
+                  context.push('/home/playlist/${playlists[index]['ytid']}'),
+              children: List.generate(itemsNumber, (index) {
+                return PlaylistCube(playlists[index], size: playlistHeight * 2);
+              }),
+            ),
+    );
+  }
+
+  // Favorites: hearted songs + liked playlists, both modes,
+  // hidden entirely when the user has none.
+  Widget _buildFavorites(double playlistHeight) {
+    return ValueListenableBuilder<List>(
+      valueListenable: userLikedSongsList,
+      builder: (_, likedSongs, __) {
+        return ValueListenableBuilder<List<Map>>(
+          valueListenable: userLikedPlaylists,
+          builder: (_, likedPlaylists, __) {
+            final songs = likedSongs.whereType<Map>().toList();
+            final playlists = likedPlaylists
+                .where((playlist) => !isArtistPlaylist(playlist))
+                .take(recommendedCubesNumber)
+                .toList();
+            if (songs.isEmpty && playlists.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            final shownSongs = songs.take(10).toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeader(
+                  title: 'Favorites',
+                  icon: FluentIcons.heart_24_filled,
+                ),
+                for (var index = 0; index < shownSongs.length; index++)
+                  SongBar(
+                    shownSongs[index],
+                    true,
+                    isFromLikedSongs: true,
+                    onPlay: () => audioHandler.playPlaylistSong(
+                      playlist: {'title': 'Favorites', 'list': songs},
+                      songIndex: index,
+                    ),
+                  ),
+                if (playlists.isNotEmpty)
+                  _buildPlaylistCubes(playlists, playlistHeight),
+              ],
+            );
+          },
         );
       },
     );
@@ -309,7 +414,9 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _NeonBellHeader extends StatelessWidget {
-  const _NeonBellHeader();
+  const _NeonBellHeader({required this.phonkOnly});
+
+  final bool phonkOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -340,9 +447,11 @@ class _NeonBellHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
-            'PHONK ONLY · COWBELL LOUD',
-            style: TextStyle(
+          Text(
+            phonkOnly
+                ? 'PHONK ONLY · COWBELL LOUD'
+                : 'ALL SONGS · COWBELL LOUD',
+            style: const TextStyle(
               fontFamily: 'monospace',
               fontSize: 11,
               letterSpacing: 3,

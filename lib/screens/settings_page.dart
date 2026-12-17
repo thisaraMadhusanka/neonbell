@@ -39,6 +39,7 @@ import 'package:musify/services/settings_manager.dart';
 import 'package:musify/services/update_manager.dart';
 import 'package:musify/theme/app_colors.dart';
 import 'package:musify/theme/app_themes.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/flutter_bottom_sheet.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/language_utils.dart';
@@ -106,10 +107,35 @@ class SettingsPage extends StatelessWidget {
           title: context.l10n!.preferences,
           icon: FluentIcons.options_24_filled,
         ),
+        ValueListenableBuilder<bool>(
+          valueListenable: phonkOnly,
+          builder: (_, value, __) {
+            return CustomBar(
+              'Phonk Only',
+              FluentIcons.music_note_2_24_filled,
+              description: value
+                  ? 'ON: home + search show phonk only'
+                  : 'OFF: all songs — suggested, recommended, any search',
+              borderRadius: commonCustomBarRadiusFirst,
+              backgroundColor: NeonBellColors.card,
+              iconColor: NeonBellColors.primary,
+              textColor: NeonBellColors.onSurface,
+              trailing: Switch(
+                value: value,
+                activeThumbColor: Colors.black,
+                activeTrackColor: NeonBellColors.tertiary,
+                onChanged: (value) {
+                  phonkOnly.value = value;
+                  addOrUpdateData<bool>('settings', 'phonkOnly', value);
+                  showToast(context, context.l10n!.settingChangedMsg);
+                },
+              ),
+            );
+          },
+        ),
         CustomBar(
           context.l10n!.accentColor,
           FluentIcons.color_24_regular,
-          borderRadius: commonCustomBarRadiusFirst,
           trailing: isDesktopPlatform
               ? Container(
                   width: 26,
