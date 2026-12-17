@@ -256,12 +256,13 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = brightness == Brightness.dark;
-    final iconBrightness = isDark ? Brightness.light : Brightness.dark;
+    // NEONBELL is a dark neon app; theme is forced dark in v2.
+    brightness = Brightness.dark;
+    const iconBrightness = Brightness.light;
 
     return DynamicColorBuilder(
       builder: (lightColorScheme, darkColorScheme) {
-        final selectedScheme = isDark ? darkColorScheme : lightColorScheme;
+        final selectedScheme = darkColorScheme;
 
         final colorScheme = ColorScheme.fromSeed(
           seedColor: useSystemColor.value && selectedScheme != null
@@ -271,7 +272,7 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
         );
 
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle(
+          value: const SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             systemNavigationBarColor: Colors.transparent,
             systemNavigationBarContrastEnforced: true,
@@ -280,7 +281,9 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
             systemNavigationBarIconBrightness: iconBrightness,
           ),
           child: MaterialApp.router(
-            themeMode: themeMode,
+            title: 'NEONBELL',
+            debugShowCheckedModeBanner: false,
+            themeMode: ThemeMode.dark,
             darkTheme: getAppTheme(colorScheme),
             theme: getAppTheme(colorScheme),
             localizationsDelegates: [

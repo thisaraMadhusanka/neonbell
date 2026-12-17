@@ -32,6 +32,7 @@ import 'package:musify/main.dart';
 import 'package:musify/models/radio_model.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
+import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/utilities/app_utils.dart';
@@ -214,7 +215,8 @@ class _SearchPageState extends State<SearchPage> {
     );
 
     final songsFuture = _guard<List<dynamic>>('songs', () async {
-      final songs = await fetchSongsList(query);
+      // NEONBELL: search stays inside phonk.
+      final songs = await fetchSongsList(PhonkCategories.expandQuery(query));
       if (songs.isNotEmpty) return songs;
 
       final artists = await artistsFuture;
@@ -224,13 +226,19 @@ class _SearchPageState extends State<SearchPage> {
 
     final albumsFuture = _guard<List<dynamic>>(
       'albums',
-      () => getPlaylists(query: query, type: 'album'),
+      () => getPlaylists(
+        query: PhonkCategories.expandQuery(query),
+        type: 'album',
+      ),
       const [],
     );
 
     final playlistsFuture = _guard<List<dynamic>>(
       'playlists',
-      () => getPlaylists(query: query, type: 'playlist'),
+      () => getPlaylists(
+        query: PhonkCategories.expandQuery(query),
+        type: 'playlist',
+      ),
       const [],
     );
 

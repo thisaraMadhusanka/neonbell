@@ -19,25 +19,29 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+// NEONBELL home: phonk-only live feed (Deezer categories), neon identity.
+// Tapping a track resolves the full song through the existing Musify
+// YouTube search/player path; if that fails, the Deezer 30s preview
+// plays through the same audio handler. No fake playback.
+
+import 'package:audio_service/audio_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
-import 'package:musify/screens/wrapped_page.dart';
 import 'package:musify/services/common_services.dart';
-import 'package:musify/services/listening_stats_service.dart';
+import 'package:musify/services/neonbell/deezer_service.dart';
+import 'package:musify/services/neonbell/neonbell_track.dart';
+import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
-import 'package:musify/services/settings_manager.dart';
-import 'package:musify/utilities/app_utils.dart';
-import 'package:musify/utilities/async_loader.dart';
-import 'package:musify/utilities/listening_stats_utils.dart';
-import 'package:musify/widgets/announcement_box.dart';
-import 'package:musify/widgets/listening_recap_card.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
+import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_cube.dart';
-import 'package:musify/widgets/recommended_songs_section.dart';
 import 'package:musify/widgets/section_header.dart';
 
 class HomePage extends StatefulWidget {
@@ -48,29 +52,21 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late final Future<List> _suggestedPlaylistsFuture;
-  late Future<List> _recommendedSongsFuture;
+  final _deezer = DeezerService();
+  final _feedCache = <String, Future<List<NeonBellTrack>>>{};
+  PhonkCategory _category = PhonkCategories.all.first;
+  String? _resolvingId;
 
-  @override
-  void initState() {
-    super.initState();
-    _suggestedPlaylistsFuture = getPlaylists(
-      playlistsNum: recommendedCubesNumber,
+  Future<List<NeonBellTrack>> _feedFor(PhonkCategory category) {
+    return _feedCache.putIfAbsent(
+      category.label,
+      () => _deezer.categoryFeed(category),
     );
-    _recommendedSongsFuture = getRecommendedSongs();
-    externalRecommendations.addListener(_refreshRecommendedSongs);
   }
 
-  @override
-  void dispose() {
-    externalRecommendations.removeListener(_refreshRecommendedSongs);
-    super.dispose();
-  }
-
-  void _refreshRecommendedSongs() {
-    if (!mounted) return;
+  void _retry() {
     setState(() {
-      _recommendedSongsFuture = getRecommendedSongs();
+      _feedCache.remove(_category.label);
     });
   }
 
@@ -78,243 +74,418 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final playlistHeight = MediaQuery.sizeOf(context).height * 0.25 / 1.1;
     return Scaffold(
-      appBar: AppBar(title: const Text('Musify.')),
-      body: SingleChildScrollView(
-        padding: commonSingleChildScrollViewPadding,
-        child: Column(
-          children: [
-            ValueListenableBuilder<String?>(
-              valueListenable: announcementURL,
-              builder: (_, _url, __) {
-                if (_url == null) return const SizedBox.shrink();
-                final isSponsorshipAnnouncement = isSponsorshipAnnouncementUrl(
-                  _url,
-                );
-                final _message = isSponsorshipAnnouncement
-                    ? context.l10n!.sponsorProject
-                    : context.l10n!.newAnnouncement;
-                final _icon = isSponsorshipAnnouncement
-                    ? FluentIcons.heart_24_filled
-                    : FluentIcons.megaphone_24_filled;
-
-                return AnnouncementBox(
-                  message: _message,
-                  url: _url,
-                  icon: _icon,
-                  onDismiss: () async {
-                    announcementURL.value = null;
-                  },
-                );
-              },
+      backgroundColor: Colors.transparent,
+      body: NeonBellBackground(
+        child: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: commonSingleChildScrollViewPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _NeonBellHeader(),
+                _buildCategoryChips(),
+                _buildPhonkFeed(),
+                _buildLikedPlaylists(playlistHeight),
+                const MiniPlayerBottomSpace(),
+              ],
             ),
-            _buildSuggestedPlaylists(playlistHeight),
-            _buildSuggestedPlaylists(playlistHeight, showOnlyLiked: true),
-            _buildCurrentMonthRecapSection(),
-            _buildRecommendedSongsSection(),
-            const MiniPlayerBottomSpace(),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildSuggestedPlaylists(
-    double playlistHeight, {
-    bool showOnlyLiked = false,
-  }) {
-    if (showOnlyLiked) {
-      return ValueListenableBuilder<List<Map>>(
-        valueListenable: userLikedPlaylists,
-        builder: (_, likedPlaylists, __) => _buildSuggestedPlaylistsSection(
-          playlistHeight,
-          likedPlaylists
-              .where((playlist) => !isArtistPlaylist(playlist))
-              .take(recommendedCubesNumber)
-              .toList(),
-          showOnlyLiked: true,
-        ),
-      );
-    }
-
-    return AsyncLoader<List<dynamic>>(
-      future: _suggestedPlaylistsFuture,
-      builder: (context, playlists) =>
-          _buildSuggestedPlaylistsSection(playlistHeight, playlists),
+  Widget _buildCategoryChips() {
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        itemCount: PhonkCategories.all.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final category = PhonkCategories.all[index];
+          final selected = category.label == _category.label;
+          return ChoiceChip(
+            label: Text(category.label),
+            selected: selected,
+            showCheckmark: false,
+            labelStyle: TextStyle(
+              color: selected ? Colors.black : NeonBellColors.onSurface,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+            selectedColor: NeonBellColors.tertiary,
+            backgroundColor: NeonBellColors.card.withValues(alpha: 0.75),
+            side: BorderSide(
+              color: selected
+                  ? NeonBellColors.tertiary
+                  : NeonBellColors.primary.withValues(alpha: 0.45),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
+            onSelected: (_) => setState(() => _category = category),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildSuggestedPlaylistsSection(
-    double playlistHeight,
-    List<dynamic> playlists, {
-    bool showOnlyLiked = false,
-  }) {
-    if (playlists.isEmpty) return const SizedBox.shrink();
-
-    final sectionTitle = showOnlyLiked
-        ? context.l10n!.backToFavorites
-        : context.l10n!.suggestedPlaylists;
-    final itemsNumber = playlists.length.clamp(0, recommendedCubesNumber);
-    final isLargeScreen = MediaQuery.of(context).size.width > 480;
-
-    return Column(
-      children: [
-        SectionHeader(
-          title: sectionTitle,
-          icon: showOnlyLiked
-              ? FluentIcons.heart_24_filled
-              : FluentIcons.list_24_filled,
-        ),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: playlistHeight),
-          child: isLargeScreen
-              ? _buildHorizontalList(playlists, itemsNumber, playlistHeight)
-              : _buildCarouselView(playlists, itemsNumber, playlistHeight),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHorizontalList(
-    List<dynamic> playlists,
-    int itemCount,
-    double height,
-  ) {
-    return ListView.builder(
-      scrollDirection: Axis.horizontal,
-      itemCount: itemCount,
-      itemBuilder: (context, index) {
-        final playlist = playlists[index];
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: GestureDetector(
-            onTap: () => context.push('/home/playlist/${playlist['ytid']}'),
-            child: PlaylistCube(playlist, size: height),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCarouselView(
-    List<dynamic> playlists,
-    int itemCount,
-    double height,
-  ) {
-    return CarouselView.weighted(
-      flexWeights: const <int>[3, 2, 1],
-      itemSnapping: true,
-      onTap: (index) =>
-          context.push('/home/playlist/${playlists[index]['ytid']}'),
-      children: List.generate(itemCount, (index) {
-        return PlaylistCube(playlists[index], size: height * 2);
-      }),
-    );
-  }
-
-  Widget _buildRecommendedSongsSection() {
-    return AsyncLoader<List<dynamic>>(
-      future: _recommendedSongsFuture,
-      builder: (context, data) {
-        if (data.isEmpty) return const SizedBox.shrink();
-        return _buildRecommendedForYouSection(context, data);
-      },
-    );
-  }
-
-  Widget _buildCurrentMonthRecapSection() {
-    return ValueListenableBuilder<bool>(
-      valueListenable: wrappedEnabled,
-      builder: (_, isEnabled, __) {
-        if (!isEnabled) return const SizedBox.shrink();
-
-        final currentMonthKey = listeningStatsMonthKey(DateTime.now());
-        final monthStats = listeningStatsService.monthStats(currentMonthKey);
-        final songs = listeningStatsService.monthTopSongs(currentMonthKey);
-        final displayMinutes = monthDisplayMinutes(monthStats);
-        if (displayMinutes <= 0 && songs.isEmpty) {
-          return const SizedBox.shrink();
+  Widget _buildPhonkFeed() {
+    return FutureBuilder<List<NeonBellTrack>>(
+      future: _feedFor(_category),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 56),
+            child: Center(
+              child: CircularProgressIndicator(color: NeonBellColors.primary),
+            ),
+          );
         }
-
-        final previewSongs = songs.take(wrappedShareSongsLimit).toList();
-        final periodLabel = formatMonthPeriodLabel(
-          Localizations.localeOf(context),
-          currentMonthKey,
-        );
-        final colorScheme = Theme.of(context).colorScheme;
-
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              colors: [
-                colorScheme.primaryContainer.withAlpha(80),
-                colorScheme.secondaryContainer.withAlpha(60),
+        if (snapshot.hasError || (snapshot.data?.isEmpty ?? true)) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
+            child: Column(
+              children: [
+                const Icon(
+                  FluentIcons.music_note_2_24_regular,
+                  color: NeonBellColors.neutral,
+                  size: 36,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Phonk feed eka load karanna bari una.\n'
+                  'Internet check karala aye try karanna.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: NeonBellColors.neutral),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _retry,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: NeonBellColors.primary,
+                    foregroundColor: Colors.black,
+                  ),
+                  child: const Text('Retry'),
+                ),
               ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            ),
+          );
+        }
+        final tracks = snapshot.data!;
+        return StreamBuilder<MediaItem?>(
+          stream: audioHandler.mediaItem,
+          builder: (context, mediaSnapshot) {
+            final currentTitle = mediaSnapshot.data?.title.toLowerCase();
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: tracks.length,
+              itemBuilder: (context, index) {
+                final track = tracks[index];
+                final isCurrent =
+                    currentTitle != null &&
+                    currentTitle.contains(track.title.toLowerCase());
+                return _TrackRow(
+                  track: track,
+                  isCurrent: isCurrent,
+                  isResolving: _resolvingId == track.sourceKey,
+                  onTap: () => _playTrack(track),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _playTrack(NeonBellTrack track) async {
+    if (_resolvingId != null) return;
+    setState(() => _resolvingId = track.sourceKey);
+    try {
+      // Full-song path: resolve through the existing Musify search/player.
+      final results = await fetchSongsList('${track.artist} ${track.title}');
+      Map? best;
+      for (final result in results.whereType<Map>()) {
+        final title = result['title']?.toString().toLowerCase() ?? '';
+        if (title.contains(track.title.toLowerCase())) {
+          best = result;
+          break;
+        }
+        best ??= result;
+      }
+      if (best != null) {
+        await audioHandler.playPlaylistSong(
+          playlist: {
+            'title': 'NEONBELL ${_category.label}',
+            'list': [best],
+          },
+          songIndex: 0,
+        );
+        return;
+      }
+      // Fallback: real Deezer 30s preview through the same handler.
+      final preview = track.previewUrl;
+      if (preview != null && preview.isNotEmpty) {
+        final played = await audioHandler.playRadioStream(
+          id: 'deezer:${track.id}',
+          name: track.title,
+          streamUrl: preview,
+          image: track.artworkUrl ?? '',
+          genre: '${track.artist} · 30s preview',
+        );
+        if (played && mounted) {
+          showToast(context, 'Preview ekak play wenne (30s)');
+        }
+        return;
+      }
+      if (mounted) showToast(context, 'Me song eka play karanna bari una');
+    } catch (_) {
+      if (mounted) showToast(context, 'Me song eka play karanna bari una');
+    } finally {
+      if (mounted) setState(() => _resolvingId = null);
+    }
+  }
+
+  Widget _buildLikedPlaylists(double playlistHeight) {
+    return ValueListenableBuilder<List<Map>>(
+      valueListenable: userLikedPlaylists,
+      builder: (_, likedPlaylists, _) {
+        final playlists = likedPlaylists
+            .where((playlist) => !isArtistPlaylist(playlist))
+            .take(recommendedCubesNumber)
+            .toList();
+        if (playlists.isEmpty) return const SizedBox.shrink();
+        final itemsNumber = playlists.length.clamp(0, recommendedCubesNumber);
+        final isLargeScreen = MediaQuery.of(context).size.width > 480;
+        return Column(
+          children: [
+            SectionHeader(
+              title: context.l10n!.backToFavorites,
+              icon: FluentIcons.heart_24_filled,
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: playlistHeight),
+              child: isLargeScreen
+                  ? ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: itemsNumber,
+                      itemBuilder: (context, index) {
+                        final playlist = playlists[index];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: GestureDetector(
+                            onTap: () => context.push(
+                              '/home/playlist/${playlist['ytid']}',
+                            ),
+                            child: PlaylistCube(playlist, size: playlistHeight),
+                          ),
+                        );
+                      },
+                    )
+                  : CarouselView.weighted(
+                      flexWeights: const <int>[3, 2, 1],
+                      itemSnapping: true,
+                      onTap: (index) => context.push(
+                        '/home/playlist/${playlists[index]['ytid']}',
+                      ),
+                      children: List.generate(itemsNumber, (index) {
+                        return PlaylistCube(
+                          playlists[index],
+                          size: playlistHeight * 2,
+                        );
+                      }),
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _NeonBellHeader extends StatelessWidget {
+  const _NeonBellHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 18, 10, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ShaderMask(
+            shaderCallback: (bounds) => const LinearGradient(
+              colors: [
+                NeonBellColors.primary,
+                NeonBellColors.secondary,
+                NeonBellColors.tertiary,
+              ],
+            ).createShader(bounds),
+            child: const Text(
+              'NEONBELL',
+              style: TextStyle(
+                fontFamily: 'paytoneOne',
+                fontSize: 40,
+                letterSpacing: 1.5,
+                color: Colors.white,
+                shadows: [
+                  Shadow(color: NeonBellColors.primary, blurRadius: 22),
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 2),
+          const Text(
+            'PHONK ONLY · COWBELL LOUD',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11,
+              letterSpacing: 3,
+              color: NeonBellColors.neutral,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackRow extends StatelessWidget {
+  const _TrackRow({
+    required this.track,
+    required this.isCurrent,
+    required this.isResolving,
+    required this.onTap,
+  });
+
+  final NeonBellTrack track;
+  final bool isCurrent;
+  final bool isResolving;
+  final VoidCallback onTap;
+
+  String get _durationLabel {
+    final duration = track.duration;
+    if (duration == null) return '--:--';
+    final minutes = duration.inMinutes;
+    final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Material(
+        color: NeonBellColors.card.withValues(alpha: isCurrent ? 0.92 : 0.62),
+        borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(10),
+            child: Row(
               children: [
-                SectionHeader(
-                  title: context.l10n!.timeMachine,
-                  icon: FluentIcons.data_trending_24_filled,
-                ),
-                ListeningRecapCard(
-                  periodLabel: periodLabel,
-                  minutes: displayMinutes,
-                  songs: previewSongs,
-                  onSongTap: (index) => _playRecapSongs(previewSongs, index),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => context.push('/home/timeMachine'),
-                          icon: const Icon(FluentIcons.arrow_right_24_regular),
-                          label: Text(
-                            context.l10n!.listeningStats,
-                            overflow: TextOverflow.ellipsis,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(NeonBellShape.radiusSm),
+                  child: track.artworkUrl == null
+                      ? Container(
+                          width: 54,
+                          height: 54,
+                          color: NeonBellColors.sheet,
+                          child: const Icon(
+                            FluentIcons.music_note_2_24_filled,
+                            color: NeonBellColors.primary,
                           ),
+                        )
+                      : CachedNetworkImage(
+                          width: 54,
+                          height: 54,
+                          fit: BoxFit.cover,
+                          imageUrl: track.artworkUrl!,
+                          placeholder: (_, _) => Container(
+                            width: 54,
+                            height: 54,
+                            color: NeonBellColors.sheet,
+                          ),
+                          errorWidget: (_, _, _) => Container(
+                            width: 54,
+                            height: 54,
+                            color: NeonBellColors.sheet,
+                            child: const Icon(
+                              FluentIcons.music_note_2_24_filled,
+                              color: NeonBellColors.primary,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isCurrent
+                              ? NeonBellColors.tertiary
+                              : NeonBellColors.onSurface,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: NeonBellColors.neutral,
+                          fontSize: 13,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const WrappedButton(),
+                Text(
+                  _durationLabel,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    color: NeonBellColors.neutral,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                if (isResolving)
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: NeonBellColors.tertiary,
+                    ),
+                  )
+                else
+                  Icon(
+                    isCurrent
+                        ? FluentIcons.speaker_2_24_filled
+                        : FluentIcons.play_circle_24_filled,
+                    color: isCurrent
+                        ? NeonBellColors.tertiary
+                        : NeonBellColors.primary,
+                    size: 30,
+                  ),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  Future<void> _playRecapSongs(
-    List<Map<String, dynamic>> songs,
-    int index,
-  ) async {
-    if (songs.isEmpty) return;
-    await audioHandler.playPlaylistSong(
-      playlist: {'title': context.l10n!.timeMachine, 'list': songs},
-      songIndex: index,
-    );
-  }
-
-  Widget _buildRecommendedForYouSection(
-    BuildContext context,
-    List<dynamic> data,
-  ) {
-    return RecommendedSongsSection(
-      title: context.l10n!.recommendedForYou,
-      songs: data,
-      listKeyPrefix: 'home_recommended',
+        ),
+      ),
     );
   }
 }

@@ -22,6 +22,7 @@
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 
 ThemeMode themeMode = getThemeMode(themeModeSetting);
 Brightness brightness = getBrightnessFromThemeMode(themeMode);
@@ -57,6 +58,29 @@ ThemeMode getThemeMode(int themeModeIndex) {
 }
 
 ThemeData getAppTheme(ColorScheme colorScheme) {
+  // NEONBELL identity: dark neon scheme is the app default.
+  if (colorScheme.brightness == Brightness.dark) {
+    colorScheme = colorScheme.copyWith(
+      primary: NeonBellColors.primary,
+      onPrimary: Colors.black,
+      secondary: NeonBellColors.secondary,
+      tertiary: NeonBellColors.tertiary,
+      onTertiary: Colors.black,
+      surface: NeonBellColors.surface,
+      onSurface: NeonBellColors.onSurface,
+      onSurfaceVariant: NeonBellColors.neutral,
+      surfaceContainerLowest: NeonBellColors.surface,
+      surfaceContainerLow: NeonBellColors.card,
+      surfaceContainer: NeonBellColors.card,
+      surfaceContainerHigh: NeonBellColors.sheet,
+      surfaceContainerHighest: NeonBellColors.sheet,
+      primaryContainer: NeonBellColors.sheet,
+      onPrimaryContainer: NeonBellColors.primary,
+      secondaryContainer: NeonBellColors.card,
+      onSecondaryContainer: NeonBellColors.onSurface,
+      error: NeonBellColors.error,
+    );
+  }
   final base = colorScheme.brightness == Brightness.light
       ? ThemeData.light()
       : ThemeData.dark();
@@ -67,7 +91,7 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
 
   final bgColor = isLight
       ? colorScheme.surface
-      : (isPureBlack ? _pureBlack : null);
+      : (isPureBlack ? _pureBlack : NeonBellColors.surface);
 
   final cardBgColor = isLight
       ? colorScheme.surfaceContainerLow
