@@ -31,6 +31,7 @@ import 'package:musify/utilities/playlist_utils.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/dialog_item.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_bar.dart';
 import 'package:musify/widgets/popup_menu_item.dart';
 
@@ -68,107 +69,110 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                   .where(PlaylistUtils.isPlaylistOffline)
                   .toList()
             : getPlaylistsInFolder(widget.folderId);
-        return Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                pinned: true,
-                expandedHeight: 320,
-                flexibleSpace: FlexibleSpaceBar(
-                  centerTitle: true,
-                  expandedTitleScale: 1.35,
-                  titlePadding: const EdgeInsetsDirectional.only(
-                    start: 64,
-                    end: 64,
-                    bottom: 16,
-                  ),
-                  title: Text(
-                    _folderName,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface,
-                      letterSpacing: 0,
+        return NeonBellBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: CustomScrollView(
+              slivers: [
+                SliverAppBar(
+                  pinned: true,
+                  expandedHeight: 320,
+                  flexibleSpace: FlexibleSpaceBar(
+                    centerTitle: true,
+                    expandedTitleScale: 1.35,
+                    titlePadding: const EdgeInsetsDirectional.only(
+                      start: 64,
+                      end: 64,
+                      bottom: 16,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  background: _buildHeader(context, playlists.length),
-                ),
-                actions: [
-                  PopupMenuButton<String>(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    title: Text(
+                      _folderName,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onSurface,
+                        letterSpacing: 0,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    color: Theme.of(context).colorScheme.surface,
-                    itemBuilder: (context) => [
-                      buildPopupMenuItem<String>(
-                        value: 'add',
-                        icon: FluentIcons.add_24_regular,
-                        label: context.l10n!.addPlaylist,
-                        colorScheme: Theme.of(context).colorScheme,
-                        iconSize: 18,
-                        spacing: 10,
+                    background: _buildHeader(context, playlists.length),
+                  ),
+                  actions: [
+                    PopupMenuButton<String>(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      buildPopupMenuItem<String>(
-                        value: 'rename',
-                        icon: FluentIcons.edit_24_regular,
-                        label: context.l10n!.editFolder,
-                        colorScheme: Theme.of(context).colorScheme,
-                        iconSize: 18,
-                        spacing: 10,
-                      ),
-                      buildPopupMenuItem<String>(
-                        value: 'delete',
-                        icon: FluentIcons.delete_24_regular,
-                        label: context.l10n!.deleteFolder,
-                        colorScheme: Theme.of(context).colorScheme,
-                        iconColor: Theme.of(context).colorScheme.error,
-                        labelStyle: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      color: Theme.of(context).colorScheme.surface,
+                      itemBuilder: (context) => [
+                        buildPopupMenuItem<String>(
+                          value: 'add',
+                          icon: FluentIcons.add_24_regular,
+                          label: context.l10n!.addPlaylist,
+                          colorScheme: Theme.of(context).colorScheme,
+                          iconSize: 18,
+                          spacing: 10,
                         ),
-                        iconSize: 18,
-                        spacing: 10,
-                      ),
-                    ],
-                    onSelected: (value) {
-                      if (value == 'add') {
-                        _showAddPlaylistDialog();
-                      } else if (value == 'rename') {
-                        _showRenameFolderDialog();
-                      } else if (value == 'delete') {
-                        _showDeleteFolderDialog();
-                      }
-                    },
-                  ),
-                ],
-              ),
-              if (playlists.isEmpty)
-                SliverFillRemaining(child: _buildEmptyState())
-              else
-                SliverPadding(
-                  padding: commonListViewBottomPadding,
-                  sliver: SliverList.builder(
-                    itemCount: playlists.length,
-                    itemBuilder: (context, index) {
-                      final playlist = playlists[index];
-                      final borderRadius = getItemBorderRadius(
-                        index,
-                        playlists.length,
-                      );
-                      return PlaylistBar(
-                        key: listItemKey('folder_playlist', index, playlist),
-                        playlist['title'],
-                        playlistId: playlist['ytid'],
-                        playlistArtwork: playlist['image'],
-                        playlistData: playlist,
-                        onDelete: () => _showRemovePlaylistDialog(playlist),
-                        borderRadius: borderRadius,
-                      );
-                    },
-                  ),
+                        buildPopupMenuItem<String>(
+                          value: 'rename',
+                          icon: FluentIcons.edit_24_regular,
+                          label: context.l10n!.editFolder,
+                          colorScheme: Theme.of(context).colorScheme,
+                          iconSize: 18,
+                          spacing: 10,
+                        ),
+                        buildPopupMenuItem<String>(
+                          value: 'delete',
+                          icon: FluentIcons.delete_24_regular,
+                          label: context.l10n!.deleteFolder,
+                          colorScheme: Theme.of(context).colorScheme,
+                          iconColor: Theme.of(context).colorScheme.error,
+                          labelStyle: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          iconSize: 18,
+                          spacing: 10,
+                        ),
+                      ],
+                      onSelected: (value) {
+                        if (value == 'add') {
+                          _showAddPlaylistDialog();
+                        } else if (value == 'rename') {
+                          _showRenameFolderDialog();
+                        } else if (value == 'delete') {
+                          _showDeleteFolderDialog();
+                        }
+                      },
+                    ),
+                  ],
                 ),
-              const SliverMiniPlayerBottomSpace(),
-            ],
+                if (playlists.isEmpty)
+                  SliverFillRemaining(child: _buildEmptyState())
+                else
+                  SliverPadding(
+                    padding: commonListViewBottomPadding,
+                    sliver: SliverList.builder(
+                      itemCount: playlists.length,
+                      itemBuilder: (context, index) {
+                        final playlist = playlists[index];
+                        final borderRadius = getItemBorderRadius(
+                          index,
+                          playlists.length,
+                        );
+                        return PlaylistBar(
+                          key: listItemKey('folder_playlist', index, playlist),
+                          playlist['title'],
+                          playlistId: playlist['ytid'],
+                          playlistArtwork: playlist['image'],
+                          playlistData: playlist,
+                          onDelete: () => _showRemovePlaylistDialog(playlist),
+                          borderRadius: borderRadius,
+                        );
+                      },
+                    ),
+                  ),
+                const SliverMiniPlayerBottomSpace(),
+              ],
+            ),
           ),
         );
       },

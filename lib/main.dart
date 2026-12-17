@@ -23,7 +23,6 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:audio_service/audio_service.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -261,16 +260,18 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
     brightness = Brightness.dark;
     const iconBrightness = Brightness.light;
 
-    return DynamicColorBuilder(
-      builder: (lightColorScheme, darkColorScheme) {
-        final selectedScheme = darkColorScheme;
-
+    // v6: theme follows the playing song's cover palette. The
+    // palette notifier fires only on an actual colour change
+    // (track change / extraction complete / idle reset), never per
+    // pulse frame; MaterialApp's AnimatedTheme tweens the change.
+    return ValueListenableBuilder<DynamicPalette>(
+      valueListenable: DynamicAccent.instance.palette,
+      builder: (context, palette, _) {
         final colorScheme = ColorScheme.fromSeed(
-          seedColor: useSystemColor.value && selectedScheme != null
-              ? selectedScheme.primary
-              : primaryColorSetting,
+          seedColor: palette.accent,
           brightness: brightness,
         );
+        final theme = getAppTheme(colorScheme, palette: palette);
 
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
@@ -285,8 +286,8 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
             title: 'NEONBELL',
             debugShowCheckedModeBanner: false,
             themeMode: ThemeMode.dark,
-            darkTheme: getAppTheme(colorScheme),
-            theme: getAppTheme(colorScheme),
+            darkTheme: theme,
+            theme: theme,
             localizationsDelegates: [
               AppLocalizations.delegate,
               ...GlobalMaterialLocalizations.delegates,

@@ -21,6 +21,7 @@
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 
@@ -57,15 +58,47 @@ ThemeMode getThemeMode(int themeModeIndex) {
   return ThemeMode.system;
 }
 
-ThemeData getAppTheme(ColorScheme colorScheme) {
+/// Black or white, whichever contrasts better on [color].
+Color _onColor(Color color) {
+  final luminance = color.computeLuminance();
+  final vsWhite = 1.05 / (luminance + 0.05);
+  final vsBlack = (luminance + 0.05) / 0.05;
+  return vsWhite >= vsBlack ? Colors.white : Colors.black;
+}
+
+/// [color] at a fixed HSL lightness, saturation kept vivid.
+Color _withLightness(Color color, double lightness) {
+  final hsl = HSLColor.fromColor(color);
+  return hsl
+      .withLightness(lightness)
+      .withSaturation(hsl.saturation.clamp(0.35, 0.95))
+      .toColor();
+}
+
+/// NEONBELL theme. When [palette] is given (v6), the whole control
+/// layer follows the playing song's cover colours: accent ->
+/// primary/switches/buttons/chips/progress/slider, gradient[1] ->
+/// secondary, gradient[2] -> tertiary. Idle palette = neon blue.
+/// MaterialApp's AnimatedTheme tweens between palettes, and the
+/// palette only changes on track/extraction change, so this never
+/// rebuilds per pulse frame.
+ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
+  final accent = palette?.accent ?? NeonBellColors.primary;
+  final secondary = palette?.secondary ?? NeonBellColors.secondary;
+  final tertiary = palette?.tertiary ?? NeonBellColors.tertiary;
+  final onAccent = _onColor(accent);
   // NEONBELL identity: dark neon scheme is the app default.
   if (colorScheme.brightness == Brightness.dark) {
     colorScheme = colorScheme.copyWith(
-      primary: NeonBellColors.primary,
-      onPrimary: Colors.white,
-      secondary: NeonBellColors.secondary,
-      tertiary: NeonBellColors.tertiary,
-      onTertiary: Colors.black,
+      primary: accent,
+      onPrimary: onAccent,
+      secondary: secondary,
+      onSecondary: _onColor(secondary),
+      tertiary: tertiary,
+      onTertiary: _onColor(tertiary),
+      tertiaryContainer: _withLightness(tertiary, 0.18),
+      onTertiaryContainer: Colors.white,
+      surfaceTint: Colors.transparent,
       surface: NeonBellColors.surface,
       onSurface: NeonBellColors.onSurface,
       onSurfaceVariant: NeonBellColors.neutral,
@@ -74,7 +107,7 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
       surfaceContainer: NeonBellColors.card,
       surfaceContainerHigh: NeonBellColors.sheet,
       surfaceContainerHighest: NeonBellColors.sheet,
-      primaryContainer: NeonBellColors.sheet,
+      primaryContainer: _withLightness(accent, 0.22),
       onPrimaryContainer: Colors.white,
       secondaryContainer: NeonBellColors.card,
       onSecondaryContainer: NeonBellColors.onSurface,
@@ -86,6 +119,9 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
       : ThemeData.dark();
 
   final isLight = colorScheme.brightness == Brightness.light;
+  // Accent as foreground text/icon colour: lightened on dark,
+  // darkened on light, so it stays readable on the surface.
+  final accentForeground = _withLightness(accent, isLight ? 0.36 : 0.70);
   final isPureBlack =
       colorScheme.brightness == Brightness.dark && usePureBlackColor.value;
 
@@ -139,72 +175,92 @@ ThemeData getAppTheme(ColorScheme colorScheme) {
       textColor: effectiveColorScheme.onSurface,
       iconColor: effectiveColorScheme.onSurfaceVariant,
     ),
-    // v5: explicit control themes so M3 defaults never tint controls
-    // with a stray seed colour. ThemeData cannot follow the dynamic
-    // artwork accent, so these use the idle neon blue / white; widgets
-    // that can bind DynamicAccentBuilder do so explicitly.
+    // v6: explicit control themes bound to the dynamic artwork
+    // palette (accent), so switches/buttons/chips/progress/slider
+    // follow the song colour; idle accent is neon blue.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? Colors.white
+            ? onAccent
             : effectiveColorScheme.onSurfaceVariant,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? NeonBellColors.primary
+            ? accent
             : Colors.white.withValues(alpha: 0.12),
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? NeonBellColors.primary
+            ? accent
             : Colors.white.withValues(alpha: 0.25),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: NeonBellColors.primary,
+      color: accent,
       linearTrackColor: Colors.white.withValues(alpha: 0.12),
       circularTrackColor: Colors.white.withValues(alpha: 0.12),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: NeonBellColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: accent,
+        foregroundColor: onAccent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: Colors.white),
+      style: TextButton.styleFrom(foregroundColor: accentForeground),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: accentForeground,
+        side: BorderSide(color: accent.withValues(alpha: 0.55)),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: onAccent,
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: accent,
+      foregroundColor: onAccent,
+    ),
+    tabBarTheme: TabBarThemeData(
+      indicatorColor: accent,
+      labelColor: isLight ? effectiveColorScheme.onSurface : Colors.white,
+      unselectedLabelColor: effectiveColorScheme.onSurfaceVariant,
     ),
     chipTheme: base.chipTheme.copyWith(
-      selectedColor: NeonBellColors.primary,
+      selectedColor: accent,
+      checkmarkColor: onAccent,
       backgroundColor: Colors.white.withValues(alpha: 0.08),
       side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
       labelStyle: const TextStyle(color: Colors.white),
-      secondaryLabelStyle: const TextStyle(color: Colors.white),
+      secondaryLabelStyle: TextStyle(color: onAccent),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? NeonBellColors.primary
-            : Colors.transparent,
+        (states) =>
+            states.contains(WidgetState.selected) ? accent : Colors.transparent,
       ),
-      checkColor: const WidgetStatePropertyAll(Colors.white),
+      checkColor: WidgetStatePropertyAll(onAccent),
       side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? NeonBellColors.primary
+            ? accent
             : effectiveColorScheme.onSurfaceVariant,
       ),
     ),
     sliderTheme: base.sliderTheme.copyWith(
       year2023: false,
       trackHeight: 6,
-      activeTrackColor: NeonBellColors.primary,
+      activeTrackColor: accent,
       inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
       thumbColor: Colors.white,
-      overlayColor: NeonBellColors.primary.withValues(alpha: 0.18),
+      overlayColor: accent.withValues(alpha: 0.18),
       thumbSize: WidgetStateProperty.all(const Size(20, 20)),
     ),
     bottomSheetTheme: base.bottomSheetTheme.copyWith(

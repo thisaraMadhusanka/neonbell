@@ -19,6 +19,8 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +42,24 @@ final playNextSongAutomatically = ValueNotifier<bool>(
 final useSystemColor = ValueNotifier<bool>(
   Hive.box('settings').get('useSystemColor', defaultValue: true),
 );
+
+// NEONBELL 'Artwork colour' (v6, replaces the inert 'Dynamic accent
+// color (Android 12+)' setting in the UI): when true, DynamicAccent
+// follows the playing song's artwork; when false, the app keeps the
+// fixed NEONBELL blue/violet base. DynamicAccent is expected to
+// listen to this notifier: on false it pins its accent to
+// DynamicAccent.defaultAccent and skips extraction; on true it
+// re-extracts from the current track. Persisted in the 'settings'
+// Hive box under 'artworkColorEnabled' (default true).
+final artworkColorEnabled = ValueNotifier<bool>(
+  Hive.box('settings').get('artworkColorEnabled', defaultValue: true),
+);
+
+/// Sets and persists [artworkColorEnabled].
+void setArtworkColorEnabled(bool value) {
+  artworkColorEnabled.value = value;
+  unawaited(Hive.box('settings').put('artworkColorEnabled', value));
+}
 
 final usePureBlackColor = ValueNotifier<bool>(
   Hive.box('settings').get('usePureBlackColor', defaultValue: false),
@@ -168,6 +188,10 @@ void reloadSettingsFromStorage() {
     defaultValue: false,
   );
   useSystemColor.value = settings.get('useSystemColor', defaultValue: true);
+  artworkColorEnabled.value = settings.get(
+    'artworkColorEnabled',
+    defaultValue: true,
+  );
   usePureBlackColor.value = settings.get(
     'usePureBlackColor',
     defaultValue: false,

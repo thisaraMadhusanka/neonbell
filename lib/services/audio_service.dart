@@ -54,13 +54,15 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           : AudioPipeline(androidAudioEffects: [androidEqualizer]),
       audioLoadConfiguration: const AudioLoadConfiguration(
         // NEONBELL smooth playback: buffer further ahead and
-        // require a healthier cushion after a stall, trading a
-        // slightly slower start for far fewer mid-song cut-outs
-        // ('kadi kadi') on weak mobile data.
+        // require a healthier cushion after a stall for far fewer
+        // mid-song cut-outs ('kadi kadi') on weak mobile data.
+        // v6: start after 0.8s buffered (was 1.2s) for a faster
+        // tap-to-play; the 6s after-rebuffer cushion is unchanged,
+        // so stall recovery keeps its safety margin.
         androidLoadControl: AndroidLoadControl(
           minBufferDuration: Duration(seconds: 30),
           maxBufferDuration: Duration(seconds: 120),
-          bufferForPlaybackDuration: Duration(milliseconds: 1200),
+          bufferForPlaybackDuration: Duration(milliseconds: 800),
           bufferForPlaybackAfterRebufferDuration: Duration(seconds: 6),
           backBufferDuration: Duration(seconds: 30),
         ),

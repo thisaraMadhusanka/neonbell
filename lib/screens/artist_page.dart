@@ -37,6 +37,7 @@ import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/artist_shelf.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/add_to_playlist_button.dart';
 import 'package:musify/widgets/playlist_page/download_button.dart';
@@ -209,66 +210,75 @@ class _ArtistPageState extends State<ArtistPage> {
 
     return AsyncLoader<Map<String, dynamic>?>(
       future: _artistFuture ??= _loadArtist(),
-      loadingWidget: Scaffold(appBar: AppBar(), body: const Spinner()),
+      loadingWidget: NeonBellBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(),
+          body: const Spinner(),
+        ),
+      ),
       emptyWidget: _buildNotFoundPage(),
-      builder: (context, _) => Scaffold(
-        body: Padding(
-          padding: commonSingleChildScrollViewPadding,
-          child: CustomScrollView(
-            slivers: [
-              PlaylistSliverAppBar(
-                title: _artistTitle,
-                artwork: PlaylistHeroArtwork(
-                  _artist!,
-                  cubeIcon: FluentIcons.person_24_filled,
-                ),
-              ),
-              SliverToBoxAdapter(child: _buildHeaderSection()),
-              SliverToBoxAdapter(child: _buildTopSongsSection()),
-              SliverToBoxAdapter(child: _buildAllSongsButton()),
-              if (_albums.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: ArtistShelf(
-                      title: context.l10n!.albums,
-                      icon: FluentIcons.cd_16_regular,
-                      items: _albums,
-                      subtitleOf: _releaseSubtitle,
-                      onTap: _openRelease,
-                    ),
+      builder: (context, _) => NeonBellBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Padding(
+            padding: commonSingleChildScrollViewPadding,
+            child: CustomScrollView(
+              slivers: [
+                PlaylistSliverAppBar(
+                  title: _artistTitle,
+                  artwork: PlaylistHeroArtwork(
+                    _artist!,
+                    cubeIcon: FluentIcons.person_24_filled,
                   ),
                 ),
-              if (_singles.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: ArtistShelf(
-                      title: context.l10n!.singlesAndEps,
-                      icon: FluentIcons.music_note_2_24_regular,
-                      items: _singles,
-                      subtitleOf: _releaseSubtitle,
-                      onTap: _openRelease,
+                SliverToBoxAdapter(child: _buildHeaderSection()),
+                SliverToBoxAdapter(child: _buildTopSongsSection()),
+                SliverToBoxAdapter(child: _buildAllSongsButton()),
+                if (_albums.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: ArtistShelf(
+                        title: context.l10n!.albums,
+                        icon: FluentIcons.cd_16_regular,
+                        items: _albums,
+                        subtitleOf: _releaseSubtitle,
+                        onTap: _openRelease,
+                      ),
                     ),
                   ),
-                ),
-              if (_relatedArtists.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: ArtistShelf(
-                      title: context.l10n!.suggestedArtists,
-                      icon: FluentIcons.person_24_regular,
-                      items: _relatedArtists,
-                      cubeIcon: FluentIcons.person_24_filled,
-                      circular: true,
-                      onTap: _openArtist,
+                if (_singles.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: ArtistShelf(
+                        title: context.l10n!.singlesAndEps,
+                        icon: FluentIcons.music_note_2_24_regular,
+                        items: _singles,
+                        subtitleOf: _releaseSubtitle,
+                        onTap: _openRelease,
+                      ),
                     ),
                   ),
-                ),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              const SliverToBoxAdapter(child: MiniPlayerBottomSpace()),
-            ],
+                if (_relatedArtists.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 24),
+                      child: ArtistShelf(
+                        title: context.l10n!.suggestedArtists,
+                        icon: FluentIcons.person_24_regular,
+                        items: _relatedArtists,
+                        cubeIcon: FluentIcons.person_24_filled,
+                        circular: true,
+                        onTap: _openArtist,
+                      ),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                const SliverToBoxAdapter(child: MiniPlayerBottomSpace()),
+              ],
+            ),
           ),
         ),
       ),
@@ -290,17 +300,20 @@ class _ArtistPageState extends State<ArtistPage> {
   }
 
   Widget _buildNotFoundPage() {
-    return Scaffold(
-      appBar: AppBar(),
-      body: CustomScrollView(
-        slivers: [
-          // Not finding an artist is an answer, not a failure of the app.
-          EmptyPlaylistState(
-            icon: FluentIcons.person_24_filled,
-            message: context.l10n!.artistNotFound,
-          ),
-          const SliverMiniPlayerBottomSpace(),
-        ],
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(),
+        body: CustomScrollView(
+          slivers: [
+            // Not finding an artist is an answer, not a failure of the app.
+            EmptyPlaylistState(
+              icon: FluentIcons.person_24_filled,
+              message: context.l10n!.artistNotFound,
+            ),
+            const SliverMiniPlayerBottomSpace(),
+          ],
+        ),
       ),
     );
   }

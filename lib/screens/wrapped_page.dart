@@ -30,6 +30,7 @@ import 'package:musify/services/router_service.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/recap_share.dart';
 import 'package:musify/utilities/wrapped_utils.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
 import 'package:musify/widgets/shapes/four_sided_cookie_shape.dart';
 import 'package:musify/widgets/shapes/seven_sided_cookie_shape.dart';
@@ -98,18 +99,10 @@ class _WrappedPageState extends State<WrappedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [colorScheme.surface, colorScheme.surfaceContainer],
-          ),
-        ),
-        child: SafeArea(
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
           child: _summary.isEmpty
               ? _buildMessage(context, context.l10n!.wrappedNoPlays)
               : _buildStories(context, _summary),

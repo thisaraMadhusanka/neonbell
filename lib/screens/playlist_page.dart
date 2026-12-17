@@ -42,6 +42,7 @@ import 'package:musify/utilities/song_filtering.dart';
 import 'package:musify/utilities/sort_utils.dart';
 import 'package:musify/widgets/edit_playlist_dialog.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/add_to_playlist_button.dart';
 import 'package:musify/widgets/playlist_page/download_button.dart';
@@ -192,60 +193,64 @@ class _PlaylistPageState extends State<PlaylistPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Padding(
-        padding: commonSingleChildScrollViewPadding,
-        child: _isInitializingPlaylist
-            ? SizedBox(
-                height: MediaQuery.sizeOf(context).height - 100,
-                child: const Spinner(),
-              )
-            : _playlist != null
-            ? CustomScrollView(
-                slivers: [
-                  PlaylistSliverAppBar(
-                    leading: _buildBackButton(context),
-                    title: _playlistTitle,
-                    artwork: PlaylistHeroArtwork(
-                      _playlist,
-                      cubeIcon: widget.cubeIcon,
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Padding(
+          padding: commonSingleChildScrollViewPadding,
+          child: _isInitializingPlaylist
+              ? SizedBox(
+                  height: MediaQuery.sizeOf(context).height - 100,
+                  child: const Spinner(),
+                )
+              : _playlist != null
+              ? CustomScrollView(
+                  slivers: [
+                    PlaylistSliverAppBar(
+                      leading: _buildBackButton(context),
+                      title: _playlistTitle,
+                      artwork: PlaylistHeroArtwork(
+                        _playlist,
+                        cubeIcon: widget.cubeIcon,
+                      ),
                     ),
-                  ),
-                  SliverToBoxAdapter(child: _buildHeaderSection()),
-                  if ((_playlist['list'] as List? ?? const []).isNotEmpty) ...[
-                    ValueListenableBuilder<String>(
-                      valueListenable: _searchQueryNotifier,
-                      builder: (context, searchQuery, _) {
-                        final sourceList = _getSourceList(searchQuery);
-                        return SliverPadding(
-                          padding: commonListViewBottomPadding,
-                          sliver: SliverList.builder(
-                            itemCount: sourceList.length,
-                            itemBuilder: (context, index) {
-                              final isRemovable =
-                                  _playlist['source'] == 'user-created';
-                              return _buildSongListItem(
-                                sourceList[index],
-                                index,
-                                isRemovable,
-                                sourceList,
-                              );
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                  ] else if (_isArtistCatalogFailed)
-                    EmptyPlaylistState(message: context.l10n!.error)
-                  else
-                    EmptyPlaylistState(
-                      message: context.l10n!.noSongsInPlaylist,
-                    ),
-                  _buildRecommendedSongsSliver(),
-                  const SliverMiniPlayerBottomSpace(),
-                ],
-              )
-            : EmptyPlaylistState(message: context.l10n!.error),
+                    SliverToBoxAdapter(child: _buildHeaderSection()),
+                    if ((_playlist['list'] as List? ?? const [])
+                        .isNotEmpty) ...[
+                      ValueListenableBuilder<String>(
+                        valueListenable: _searchQueryNotifier,
+                        builder: (context, searchQuery, _) {
+                          final sourceList = _getSourceList(searchQuery);
+                          return SliverPadding(
+                            padding: commonListViewBottomPadding,
+                            sliver: SliverList.builder(
+                              itemCount: sourceList.length,
+                              itemBuilder: (context, index) {
+                                final isRemovable =
+                                    _playlist['source'] == 'user-created';
+                                return _buildSongListItem(
+                                  sourceList[index],
+                                  index,
+                                  isRemovable,
+                                  sourceList,
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ] else if (_isArtistCatalogFailed)
+                      EmptyPlaylistState(message: context.l10n!.error)
+                    else
+                      EmptyPlaylistState(
+                        message: context.l10n!.noSongsInPlaylist,
+                      ),
+                    _buildRecommendedSongsSliver(),
+                    const SliverMiniPlayerBottomSpace(),
+                  ],
+                )
+              : EmptyPlaylistState(message: context.l10n!.error),
+        ),
       ),
     );
   }

@@ -32,6 +32,7 @@ import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/mediaitem.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/song_artwork.dart';
 
 /// Lists and plays device-local audio files without copying them.
@@ -96,69 +97,72 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.localFiles),
-        actions: [
-          IconButton(
-            icon: _adding
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(FluentIcons.add_24_regular),
-            tooltip: l10n.addLocalFiles,
-            onPressed: _adding ? null : () => _addFiles(context),
-          ),
-        ],
-      ),
-      body: ValueListenableBuilder<List<Map>>(
-        valueListenable: localFiles,
-        builder: (context, files, _) {
-          if (files.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  l10n.localFilesEmpty,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: Text(l10n.localFiles),
+          actions: [
+            IconButton(
+              icon: _adding
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(FluentIcons.add_24_regular),
+              tooltip: l10n.addLocalFiles,
+              onPressed: _adding ? null : () => _addFiles(context),
+            ),
+          ],
+        ),
+        body: ValueListenableBuilder<List<Map>>(
+          valueListenable: localFiles,
+          builder: (context, files, _) {
+            if (files.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(
+                    l10n.localFilesEmpty,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-            );
-          }
-          return ListView.builder(
-            padding: commonSingleChildScrollViewPadding.copyWith(bottom: 96),
-            itemCount: files.length,
-            itemBuilder: (context, i) {
-              final artist = files[i]['artist']?.toString().trim() ?? '';
-              return CustomBar(
-                key: ValueKey(files[i]['ytid']),
-                files[i]['title']?.toString() ?? '',
-                FluentIcons.music_note_2_24_regular,
-                description: artist.isEmpty ? null : artist,
-                leading: localFileArtworkPath(files[i]) == null
-                    ? null
-                    : SongArtworkWidget(
-                        size: 52,
-                        metadata: mapToMediaItem(files[i]),
-                      ),
-                borderRadius: getItemBorderRadius(i, files.length),
-                onTap: () => audioHandler.playPlaylistSong(
-                  playlist: {'list': List<Map>.of(files)},
-                  songIndex: i,
-                ),
-                trailing: IconButton(
-                  icon: const Icon(FluentIcons.delete_24_regular),
-                  tooltip: l10n.removeLocalFile,
-                  onPressed: () => _confirmRemove(context, files[i]),
-                ),
               );
-            },
-          );
-        },
+            }
+            return ListView.builder(
+              padding: commonSingleChildScrollViewPadding.copyWith(bottom: 96),
+              itemCount: files.length,
+              itemBuilder: (context, i) {
+                final artist = files[i]['artist']?.toString().trim() ?? '';
+                return CustomBar(
+                  key: ValueKey(files[i]['ytid']),
+                  files[i]['title']?.toString() ?? '',
+                  FluentIcons.music_note_2_24_regular,
+                  description: artist.isEmpty ? null : artist,
+                  leading: localFileArtworkPath(files[i]) == null
+                      ? null
+                      : SongArtworkWidget(
+                          size: 52,
+                          metadata: mapToMediaItem(files[i]),
+                        ),
+                  borderRadius: getItemBorderRadius(i, files.length),
+                  onTap: () => audioHandler.playPlaylistSong(
+                    playlist: {'list': List<Map>.of(files)},
+                    songIndex: i,
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(FluentIcons.delete_24_regular),
+                    tooltip: l10n.removeLocalFile,
+                    onPressed: () => _confirmRemove(context, files[i]),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

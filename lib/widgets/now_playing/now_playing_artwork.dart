@@ -79,43 +79,36 @@ class NowPlayingArtwork extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // Simulated bass spectrum behind/around the artwork:
-            // wider than the square so bars show at the sides and
-            // below it. Decorative only — not real audio analysis.
-            Positioned(
-              left: -26,
-              right: -26,
-              bottom: -30,
-              child: BassSpectrum(
-                height: imageSize * 0.52,
-                seed: metadata.id.hashCode,
-              ),
-            ),
             // Accent glow ring; intensity pulses with simulated bass.
             ValueListenableBuilder<double>(
               valueListenable: SimulatedBass.level,
-              builder: (context, bass, child) => DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(borderRadius),
-                  border: Border.all(
-                    color: accent.withValues(alpha: 0.55 + 0.4 * bass),
-                    width: 2,
+              builder: (context, level, child) {
+                final bass = MediaQuery.disableAnimationsOf(context)
+                    ? 0.0
+                    : level;
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(borderRadius),
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.55 + 0.4 * bass),
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.35 + 0.45 * bass),
+                        blurRadius: 34 + 30 * bass,
+                        spreadRadius: 2 + 5 * bass,
+                      ),
+                      BoxShadow(
+                        color: colorScheme.shadow.withValues(alpha: 0.35),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.35 + 0.45 * bass),
-                      blurRadius: 34 + 30 * bass,
-                      spreadRadius: 2 + 5 * bass,
-                    ),
-                    BoxShadow(
-                      color: colorScheme.shadow.withValues(alpha: 0.35),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: child,
-              ),
+                  child: child,
+                );
+              },
               child: Stack(
                 children: [
                   ClipRRect(

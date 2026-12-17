@@ -192,14 +192,31 @@ class SettingsPage extends StatelessWidget {
               onChanged: (value) => _togglePureBlack(context, value),
             ),
           ),
-        CustomBar(
-          context.l10n!.dynamicColor,
-          FluentIcons.toggle_left_24_regular,
-          description: context.l10n!.dynamicColorDescription,
-          trailing: Switch(
-            value: useSystemColor.value,
-            onChanged: (value) => _toggleSystemColor(context, value),
-          ),
+        // NEONBELL v6: the old 'Dynamic accent color (Android 12+)'
+        // row was inert (the NEONBELL theme overrides the system
+        // seed), so it now controls artwork colour instead.
+        ValueListenableBuilder<bool>(
+          valueListenable: artworkColorEnabled,
+          builder: (_, value, __) {
+            return DynamicAccentBuilder(
+              builder: (context, accent) => CustomBar(
+                'Artwork colour',
+                FluentIcons.color_24_filled,
+                description: value
+                    ? 'ON: app colour follows the playing song artwork'
+                    : 'OFF: fixed NEONBELL blue',
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                iconColor: accent,
+                textColor: NeonBellColors.onSurface,
+                trailing: Switch(
+                  value: value,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: accent,
+                  onChanged: (value) => _toggleArtworkColor(context, value),
+                ),
+              ),
+            );
+          },
         ),
 
         ValueListenableBuilder<bool>(
@@ -941,14 +958,10 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  void _toggleSystemColor(BuildContext context, bool value) {
-    addOrUpdateData<bool>('settings', 'useSystemColor', value);
-    useSystemColor.value = value;
-    Musify.updateAppState(
-      context,
-      newAccentColor: primaryColorSetting,
-      useSystemColor: value,
-    );
+  void _toggleArtworkColor(BuildContext context, bool value) {
+    // DynamicAccent listens to artworkColorEnabled (see
+    // settings_manager.dart); no theme rebuild needed here.
+    setArtworkColorEnabled(value);
     showToast(context, context.l10n!.settingChangedMsg);
   }
 

@@ -26,7 +26,6 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:hive_ce/hive_ce.dart';
-import 'package:http/http.dart' as http;
 import 'package:musify/constants/clients.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/data_manager.dart';
@@ -102,22 +101,27 @@ void reloadSongLibraryStateFromStorage() {
 }
 
 // Timeouts and durations used across manifest fetching and cache validation.
-const Duration _manifestTimeout = Duration(seconds: 30);
+// NEONBELL v6: direct clients race in parallel, so the per-client
+// timeout can be much shorter than the old sequential 30s+30s; the
+// proxy is only tried after both direct clients fail.
+const Duration _manifestClientTimeout = Duration(seconds: 12);
+const Duration _proxyManifestTimeout = Duration(seconds: 20);
 const Duration _cacheValidationDuration = Duration(hours: 1);
-const Duration _urlValidationTimeout = Duration(seconds: 3);
 const Duration _urlExpiryMargin = Duration(minutes: 1);
 
 /// Fetches a stream manifest for a song, honoring proxy settings.
 Future<StreamManifest?> _fetchStreamManifest(String songId) async {
   if (useProxy.value) {
-    return ProxyManager().getSongManifest(songId).timeout(_manifestTimeout);
+    return ProxyManager()
+        .getSongManifest(songId)
+        .timeout(_proxyManifestTimeout);
   }
 
   try {
     return await getManifestWithFallback(
       ytClient,
       songId,
-      timeout: _manifestTimeout,
+      timeout: _manifestClientTimeout,
     );
   } on Exception catch (error, stackTrace) {
     logger.log(
@@ -127,15 +131,20 @@ Future<StreamManifest?> _fetchStreamManifest(String songId) async {
     );
     final manifest = await ProxyManager()
         .getSongManifestViaProxy(songId)
-        .timeout(_manifestTimeout);
+        .timeout(_proxyManifestTimeout);
     if (manifest != null) return manifest;
     Error.throwWithStackTrace(error, stackTrace);
   }
 }
 
-/// Returns a cached song URL if present and still valid.
+/// Returns a cached song URL if present and not expired.
+///
+/// NEONBELL v6: expiry check only. The old code sent a HEAD request
+/// (up to 3s) before playing any URL cached over an hour ago; the
+/// URL's own `expire` timestamp is authoritative enough, and if a
+/// cached URL does turn out dead, playback error handling already
+/// invalidates the cache and re-resolves (invalidateSongStreamCache).
 Future<String?> _getCachedSongUrl(
-  String songId,
   String cacheKey,
   Duration cacheDuration,
 ) async {
@@ -155,23 +164,7 @@ Future<String?> _getCachedSongUrl(
     return null;
   }
 
-  final cacheBox = await Hive.openBox('cache');
-  final cacheDate = cacheBox.get('${cacheKey}_date') as DateTime?;
-  final now = DateTime.now();
-  final isOld =
-      cacheDate != null && now.difference(cacheDate) > _cacheValidationDuration;
-
-  if (!isOld) {
-    return cachedUrl;
-  }
-
-  if (await _validateCachedUrl(songId, cachedUrl)) {
-    return cachedUrl;
-  }
-
-  await deleteData('cache', cacheKey);
-  await deleteData('cache', '${cacheKey}_date');
-  return null;
+  return cachedUrl;
 }
 
 /// Whether a stream URL's `expire` timestamp (Unix seconds) has passed.
@@ -184,18 +177,6 @@ bool _isUrlExpired(String url) {
   final expiresAt = DateTime.fromMillisecondsSinceEpoch(expire * 1000)
       .subtract(_urlExpiryMargin);
   return DateTime.now().isAfter(expiresAt);
-}
-
-/// Checks if a cached URL still responds successfully.
-Future<bool> _validateCachedUrl(String songId, String cachedUrl) async {
-  try {
-    final response = await http
-        .head(Uri.parse(cachedUrl), headers: streamPlaybackHeaders(songId))
-        .timeout(_urlValidationTimeout);
-    return response.statusCode >= 200 && response.statusCode < 300;
-  } catch (_) {
-    return false;
-  }
 }
 
 Future<List> fetchSongsList(String searchQuery) async {
@@ -735,7 +716,8 @@ AudioOnlyStreamInfo? _getSelectedAudioStream(String songId) {
   final entry = _selectedAudioStreams[key];
   if (entry == null) return null;
 
-  if (DateTime.now().difference(entry.resolvedAt) > _cacheValidationDuration) {
+  if (DateTime.now().difference(entry.resolvedAt) > _cacheValidationDuration ||
+      _isUrlExpired(entry.stream.url.toString())) {
     _selectedAudioStreams.remove(key);
     return null;
   }
@@ -763,16 +745,31 @@ Future<void> invalidateSongStreamCache(String songId) async {
   await deleteData('cache', '${cacheKey}_date');
 }
 
+/// In-flight stream resolves, so a tap on a song whose stream is
+/// already being prefetched (or preloaded as next-up) shares that one
+/// manifest fetch instead of starting a second.
+final Map<String, Future<AudioOnlyStreamInfo?>> _inFlightAudioStreams = {};
+
 /// Fetches the best available audio stream for a song.
-Future<AudioOnlyStreamInfo?> fetchBestAudioStream(String? songId) async {
+Future<AudioOnlyStreamInfo?> fetchBestAudioStream(String? songId) {
+  if (songId == null || songId.isEmpty || isLocalSongId(songId)) {
+    return Future.value();
+  }
+
+  final cachedStream = _getSelectedAudioStream(songId);
+  if (cachedStream != null) return Future.value(cachedStream);
+
+  final key = _selectedAudioStreamKey(songId);
+  return _inFlightAudioStreams.putIfAbsent(
+    key,
+    () => _fetchBestAudioStream(songId).whenComplete(() {
+      _inFlightAudioStreams.remove(key);
+    }),
+  );
+}
+
+Future<AudioOnlyStreamInfo?> _fetchBestAudioStream(String songId) async {
   try {
-    if (songId == null || songId.isEmpty || isLocalSongId(songId)) {
-      return null;
-    }
-
-    final cachedStream = _getSelectedAudioStream(songId);
-    if (cachedStream != null) return cachedStream;
-
     final manifest = await _fetchStreamManifest(songId);
     final audioStream = manifest?.audioOnly;
     if (audioStream == null || audioStream.isEmpty) {
@@ -803,14 +800,24 @@ Future<AudioOnlyStreamInfo?> fetchBestAudioStream(String? songId) async {
   }
 }
 
+/// In-flight stream-URL resolves (see [_inFlightAudioStreams]).
+final Map<String, Future<String?>> _inFlightStreamUrls = {};
+
 /// Resolves a playable stream URL for a song (cached when possible).
-Future<String?> fetchSongStreamUrl(String songId, bool isLive) async {
-  if (isLocalSongId(songId)) return null;
+/// Concurrent calls for the same song share one resolve.
+Future<String?> fetchSongStreamUrl(String songId, bool isLive) {
+  if (songId.isEmpty || isLocalSongId(songId)) return Future.value();
+  final key = '${songId}_${audioQualitySetting.value}_$isLive';
+  return _inFlightStreamUrls.putIfAbsent(
+    key,
+    () => _fetchSongStreamUrl(songId, isLive).whenComplete(() {
+      _inFlightStreamUrls.remove(key);
+    }),
+  );
+}
+
+Future<String?> _fetchSongStreamUrl(String songId, bool isLive) async {
   try {
-    if (songId.isEmpty) {
-      logger.log('fetchSongStreamUrl: songId is empty');
-      return null;
-    }
     if (isLive) {
       final streamInfo = await ytClient.videos.streamsClient
           .getHttpLiveStreamUrl(VideoId(songId));
@@ -821,7 +828,7 @@ Future<String?> fetchSongStreamUrl(String songId, bool isLive) async {
     final cacheKey = 'song_${songId}_${audioQualitySetting.value}_url';
 
     // Try to get from cache
-    final cachedUrl = await _getCachedSongUrl(songId, cacheKey, _cacheDuration);
+    final cachedUrl = await _getCachedSongUrl(cacheKey, _cacheDuration);
     if (cachedUrl != null) {
       return cachedUrl;
     }

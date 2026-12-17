@@ -340,10 +340,13 @@ class ProxyManager {
       ytClient = YoutubeExplode(
         httpClient: YoutubeHttpClient(resources.ioClient),
       );
+      // Sequential through a candidate proxy: racing both clients
+      // would double the load on the proxy being validated.
       final manifest = await getManifestWithFallback(
         ytClient,
         songId,
         timeout: Duration(seconds: timeoutSeconds),
+        race: false,
       );
       _workingProxies.add(proxy);
       return manifest;

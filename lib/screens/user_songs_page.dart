@@ -34,6 +34,7 @@ import 'package:musify/utilities/song_filtering.dart';
 import 'package:musify/utilities/sort_utils.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/empty_playlist_state.dart';
 import 'package:musify/widgets/playlist_page/playlist_header.dart';
@@ -87,20 +88,23 @@ class _UserSongsPageState extends State<UserSongsPage> {
     final icon = getIcon(widget.page);
     final isOfflineSongs = title == context.l10n!.offlineSongs;
 
-    return Scaffold(
-      body: Padding(
-        padding: commonSingleChildScrollViewPadding,
-        child: ValueListenableBuilder(
-          valueListenable: widget.page == 'liked'
-              ? userLikedSongsList
-              : widget.page == 'offline'
-              ? userOfflineSongs
-              : userRecentlyPlayed,
-          builder: (_, songsList, __) => _buildCustomScrollView(
-            title,
-            icon,
-            songsList.length,
-            isOfflineSongs,
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Padding(
+          padding: commonSingleChildScrollViewPadding,
+          child: ValueListenableBuilder(
+            valueListenable: widget.page == 'liked'
+                ? userLikedSongsList
+                : widget.page == 'offline'
+                ? userOfflineSongs
+                : userRecentlyPlayed,
+            builder: (_, songsList, __) => _buildCustomScrollView(
+              title,
+              icon,
+              songsList.length,
+              isOfflineSongs,
+            ),
           ),
         ),
       ),

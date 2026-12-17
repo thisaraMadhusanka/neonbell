@@ -31,6 +31,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hive_ce/hive_ce.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
@@ -46,7 +47,6 @@ import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
-import 'package:musify/widgets/bass_spectrum.dart';
 import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
@@ -65,11 +65,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _deezer = DeezerService();
 
-  /// Feed cache with timestamp (10 min TTL); stale entries render
-  /// instantly and refresh in the background.
+  /// Feed cache with timestamp (10 min TTL), mirrored to Hive so a
+  /// cold start renders the last feed instantly; stale entries
+  /// refresh in the background.
   final _feedCache = <String, ({List<NeonBellTrack> tracks, DateTime at})>{};
   final _feedInFlight = <String, Future<List<NeonBellTrack>>>{};
   static const _feedTtl = Duration(minutes: 10);
+
+  /// Top-of-feed resolve prefetch: generation cancels the loop on
+  /// category change; signature avoids re-prefetching the same top 5
+  /// when a stale feed is replaced by an identical fresh one.
+  int _prefetchGeneration = 0;
+  String? _prefetchedSignature;
+  static const _prefetchCount = 5;
 
   PhonkCategory _category = PhonkCategories.all.first;
   List<NeonBellTrack>? _tracks;
@@ -83,6 +91,10 @@ class _HomePageState extends State<HomePage> {
 
   /// Deezer track -> resolved full song (memory; Hive copy below).
   final _resolvedCache = <String, Map>{};
+
+  /// In-flight resolves, so tapping a track that is being prefetched
+  /// shares that search instead of starting a second one.
+  final _resolveInFlight = <String, Future<Map?>>{};
   StreamSubscription<MediaItem?>? _mediaSubscription;
 
   // All-songs (Phonk Only OFF) data, loaded lazily on first use and
@@ -106,6 +118,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _prefetchGeneration++;
     externalRecommendations.removeListener(_refreshRecommendedSongs);
     phonkOnly.removeListener(_onPhonkOnlyChanged);
     unawaited(_mediaSubscription?.cancel());
@@ -113,6 +126,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onPhonkOnlyChanged() {
+    if (!phonkOnly.value) _prefetchGeneration++; // cancel prefetch
     if (mounted) setState(() {});
   }
 
@@ -128,6 +142,7 @@ class _HomePageState extends State<HomePage> {
       try {
         final tracks = await _deezer.categoryFeed(category);
         _feedCache[category.label] = (tracks: tracks, at: DateTime.now());
+        if (tracks.isNotEmpty) _persistFeed(category.label, tracks);
         return tracks;
       } finally {
         unawaited(_feedInFlight.remove(category.label));
@@ -135,9 +150,101 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> _loadCategory(PhonkCategory category) async {
+  // --- Persisted feed cache (Hive 'cache' box) ---------------------
+  // Keys follow the data_manager convention ('<key>' + '<key>_date')
+  // so the existing 30-day cache cleanup also covers feeds.
+
+  String _feedCacheKey(String label) => 'nbFeed_$label';
+
+  void _persistFeed(String label, List<NeonBellTrack> tracks) {
+    unawaited(
+      addOrUpdateData(
+        'cache',
+        _feedCacheKey(label),
+        tracks.map(_trackToMap).toList(),
+      ),
+    );
+  }
+
+  /// Last persisted feed for [label], however old; null if none.
+  ({List<NeonBellTrack> tracks, DateTime at})? _readPersistedFeed(
+    String label,
+  ) {
+    try {
+      final box = Hive.box('cache');
+      final raw = box.get(_feedCacheKey(label));
+      if (raw is! List || raw.isEmpty) return null;
+      final tracks = raw
+          .whereType<Map>()
+          .map(_trackFromMap)
+          .whereType<NeonBellTrack>()
+          .toList();
+      if (tracks.isEmpty) return null;
+      final at = box.get('${_feedCacheKey(label)}_date');
+      return (
+        tracks: tracks,
+        at: at is DateTime ? at : DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    } catch (_) {
+      return null; // unreadable cache just means a fresh fetch
+    }
+  }
+
+  Map<String, dynamic> _trackToMap(NeonBellTrack track) => {
+    'id': track.id,
+    'source': track.source.name,
+    'title': track.title,
+    'artist': track.artist,
+    'artworkUrl': track.artworkUrl,
+    'durationMs': track.duration?.inMilliseconds,
+    'previewUrl': track.previewUrl,
+    'streamUrl': track.streamUrl,
+    'youtubeVideoId': track.youtubeVideoId,
+    'bpm': track.bpm,
+    'isDownloadable': track.isDownloadable,
+    'externalUrl': track.externalUrl,
+  };
+
+  NeonBellTrack? _trackFromMap(Map raw) {
+    final id = raw['id']?.toString() ?? '';
+    final title = raw['title']?.toString() ?? '';
+    if (id.isEmpty || title.isEmpty) return null;
+    final durationMs = raw['durationMs'];
+    final bpm = raw['bpm'];
+    return NeonBellTrack(
+      id: id,
+      source: TrackSource.values.firstWhere(
+        (source) => source.name == raw['source'],
+        orElse: () => TrackSource.deezer,
+      ),
+      title: title,
+      artist: raw['artist']?.toString() ?? '',
+      artworkUrl: raw['artworkUrl']?.toString(),
+      duration: durationMs is num
+          ? Duration(milliseconds: durationMs.round())
+          : null,
+      previewUrl: raw['previewUrl']?.toString(),
+      streamUrl: raw['streamUrl']?.toString(),
+      youtubeVideoId: raw['youtubeVideoId']?.toString(),
+      bpm: bpm is num ? bpm.toDouble() : null,
+      isDownloadable: raw['isDownloadable'] == true,
+      externalUrl: raw['externalUrl']?.toString(),
+    );
+  }
+
+  Future<void> _loadCategory(
+    PhonkCategory category, {
+    bool forceRefresh = false,
+  }) async {
     _category = category;
-    final cached = _feedCache[category.label];
+    _prefetchGeneration++; // cancel any running top-5 prefetch
+    // Memory first, then the persisted feed: either renders instantly,
+    // stale or not, while a refresh runs behind it.
+    var cached = _feedCache[category.label];
+    if (cached == null) {
+      cached = _readPersistedFeed(category.label);
+      if (cached != null) _feedCache[category.label] = cached;
+    }
     final fresh =
         cached != null && DateTime.now().difference(cached.at) < _feedTtl;
     setState(() {
@@ -145,15 +252,23 @@ class _HomePageState extends State<HomePage> {
       _feedLoading = cached == null;
       _feedError = false;
     });
-    if (fresh) return;
+    if (cached != null && cached.tracks.isNotEmpty) {
+      _prefetchTopTracks(category, cached.tracks);
+    }
+    if (fresh && !forceRefresh) {
+      _prefetchOtherCategories();
+      return;
+    }
     try {
       final tracks = await _fetchFeed(category);
       if (!mounted || _category.label != category.label) return;
       setState(() {
-        _tracks = tracks;
         _feedLoading = false;
-        _feedError = tracks.isEmpty;
+        // An empty refresh must not blank a stale feed on screen.
+        if (tracks.isNotEmpty) _tracks = tracks;
+        _feedError = _tracks == null || _tracks!.isEmpty;
       });
+      if (tracks.isNotEmpty) _prefetchTopTracks(category, tracks);
       _prefetchOtherCategories();
     } catch (_) {
       if (!mounted || _category.label != category.label) return;
@@ -162,6 +277,48 @@ class _HomePageState extends State<HomePage> {
         _feedError = _tracks == null || _tracks!.isEmpty;
       });
     }
+  }
+
+  /// Warm the resolve + stream-URL caches for the first
+  /// [_prefetchCount] rows so tapping one starts almost instantly.
+  /// Metadata/manifest only, no audio is downloaded. Runs one track
+  /// at a time with a gap (data-conscious), starts after a short
+  /// delay so the feed itself and an immediate tap win the bandwidth,
+  /// and stops on category change, Phonk Only OFF, or dispose.
+  void _prefetchTopTracks(PhonkCategory category, List<NeonBellTrack> tracks) {
+    if (offlineMode.value) return;
+    final top = tracks.take(_prefetchCount).toList();
+    if (top.isEmpty) return;
+    final signature =
+        '${category.label}|${top.map((track) => track.sourceKey).join(',')}';
+    if (signature == _prefetchedSignature) return;
+    _prefetchedSignature = signature;
+    // Supersede any loop still running for an older top 5.
+    final generation = ++_prefetchGeneration;
+    bool cancelled() =>
+        !mounted ||
+        generation != _prefetchGeneration ||
+        _category.label != category.label ||
+        !phonkOnly.value ||
+        offlineMode.value;
+
+    unawaited(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      for (final track in top) {
+        if (cancelled()) return;
+        try {
+          final song = await _resolveFullSong(track);
+          final ytid = song?['ytid']?.toString() ?? '';
+          if (ytid.isNotEmpty && !cancelled()) {
+            // Warms the 3h stream-URL cache; manifest only.
+            await fetchSongStreamUrl(ytid, song?['isLive'] == true);
+          }
+        } catch (_) {
+          // Prefetch failure is silent; tapping resolves again.
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      }
+    }());
   }
 
   /// Idle-prefetch the other categories (staggered, deduped) so chip
@@ -176,7 +333,12 @@ class _HomePageState extends State<HomePage> {
       final target = category;
       unawaited(
         Future<void>.delayed(Duration(seconds: delay), () async {
-          if (!mounted || _feedCache.containsKey(target.label)) return;
+          final existing = _feedCache[target.label];
+          if (!mounted ||
+              (existing != null &&
+                  DateTime.now().difference(existing.at) < _feedTtl)) {
+            return;
+          }
           try {
             await _fetchFeed(target);
           } catch (_) {
@@ -189,8 +351,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _retry() {
-    _feedCache.remove(_category.label);
-    unawaited(_loadCategory(_category));
+    _prefetchedSignature = null;
+    unawaited(_loadCategory(_category, forceRefresh: true));
   }
 
   @override
@@ -377,10 +539,20 @@ class _HomePageState extends State<HomePage> {
     return 'nbResolve_${hash.toRadixString(16)}';
   }
 
-  Future<Map?> _resolveFullSong(NeonBellTrack track) async {
+  Future<Map?> _resolveFullSong(NeonBellTrack track) {
     final key = _resolveKey(track);
     final memoryHit = _resolvedCache[key];
-    if (memoryHit != null) return memoryHit;
+    if (memoryHit != null) return Future.value(memoryHit);
+    // Share one search between prefetch and a tap on the same track.
+    return _resolveInFlight.putIfAbsent(
+      key,
+      () => _resolveFullSongUncached(track, key).whenComplete(() {
+        _resolveInFlight.remove(key);
+      }),
+    );
+  }
+
+  Future<Map?> _resolveFullSongUncached(NeonBellTrack track, String key) async {
     try {
       final stored = await getData(
         'cache',
@@ -624,12 +796,6 @@ class _NeonBellHeader extends StatelessWidget {
                     color: NeonBellColors.neutral,
                   ),
                 ),
-              ),
-              // Subtle simulated bass spectrum (decorative; see
-              // bass_spectrum.dart honesty note).
-              const SizedBox(
-                width: 130,
-                child: BassSpectrum(height: 30, barCount: 22, opacity: 0.6),
               ),
             ],
           ),

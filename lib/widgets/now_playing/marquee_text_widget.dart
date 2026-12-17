@@ -37,10 +37,21 @@ class MarqueeTextWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Keyed by text: a song change recreates the marquee state, so
+    // the new title starts at its beginning (with the start pause)
+    // instead of inheriting the previous title's scroll offset and
+    // showing clipped. Centred when it fits; scrolls when it does
+    // not. Single line, never ellipsised mid-scroll.
     return MarqueeWidget(
+      key: ValueKey<String>(text),
       backDuration: const Duration(seconds: 1),
+      pauseDuration: const Duration(milliseconds: 1800),
+      alignment: Alignment.center,
       child: Text(
         text,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.visible,
         style: TextStyle(
           fontSize: fontSize,
           fontWeight: fontWeight,

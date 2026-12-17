@@ -39,6 +39,7 @@ import 'package:musify/widgets/bottom_sheet_bar.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/section_header.dart';
 
 Map<SyncCategory, String> syncCategoryLabels(AppLocalizations l10n) => {
@@ -270,30 +271,33 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n!.syncTitle)),
-      body: SingleChildScrollView(
-        padding: commonSingleChildScrollViewPadding,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
-            child: ValueListenableBuilder<bool>(
-              valueListenable: localSyncEnabled,
-              builder: (context, enabled, _) => Column(
-                children: [
-                  _buildThisDevice(context, enabled),
-                  if (enabled) ...[
-                    _buildCategories(context),
-                    ValueListenableBuilder<LocalSyncState>(
-                      valueListenable: _service.state,
-                      builder: (context, state, _) =>
-                          _buildDevices(context, state),
-                    ),
-                  ] else
-                    _buildOffHint(context),
-                  const SizedBox(height: 20),
-                  const MiniPlayerBottomSpace(),
-                ],
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: Text(context.l10n!.syncTitle)),
+        body: SingleChildScrollView(
+          padding: commonSingleChildScrollViewPadding,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: localSyncEnabled,
+                builder: (context, enabled, _) => Column(
+                  children: [
+                    _buildThisDevice(context, enabled),
+                    if (enabled) ...[
+                      _buildCategories(context),
+                      ValueListenableBuilder<LocalSyncState>(
+                        valueListenable: _service.state,
+                        builder: (context, state, _) =>
+                            _buildDevices(context, state),
+                      ),
+                    ] else
+                      _buildOffHint(context),
+                    const SizedBox(height: 20),
+                    const MiniPlayerBottomSpace(),
+                  ],
+                ),
               ),
             ),
           ),

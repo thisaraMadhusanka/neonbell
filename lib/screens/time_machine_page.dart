@@ -35,6 +35,7 @@ import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/recap_share.dart';
 import 'package:musify/widgets/listening_recap_card.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/song_bar.dart';
 
 class TimeMachinePage extends StatefulWidget {
@@ -90,23 +91,26 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
   Widget _buildEmptyState(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n!.timeMachine)),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              FluentIcons.clock_24_regular,
-              size: 42,
-              color: colorScheme.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              context.l10n!.noListeningStats,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ],
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: Text(context.l10n!.timeMachine)),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                FluentIcons.clock_24_regular,
+                size: 42,
+                color: colorScheme.primary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                context.l10n!.noListeningStats,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -122,27 +126,30 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
       showAnnualRecap: showAnnualRecap,
     );
 
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n!.timeMachine)),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
-        scrollCacheExtent: const ScrollCacheExtent.pixels(500),
-        itemCount: sections.length,
-        itemBuilder: (context, index) {
-          final section = sections[index];
-          return switch (section.kind) {
-            _TimeMachineSectionKind.annual => KeyedSubtree(
-              key: const ValueKey('annual-recap'),
-              child: _buildAnnualSection(context),
-            ),
-            _TimeMachineSectionKind.month => KeyedSubtree(
-              key: ValueKey('month-${section.monthKey}'),
-              child: _buildMonthSection(context, section.monthKey!),
-            ),
-            _TimeMachineSectionKind.bottomSpace =>
-              const MiniPlayerBottomSpace(),
-          };
-        },
+    return NeonBellBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(title: Text(context.l10n!.timeMachine)),
+        body: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(500),
+          itemCount: sections.length,
+          itemBuilder: (context, index) {
+            final section = sections[index];
+            return switch (section.kind) {
+              _TimeMachineSectionKind.annual => KeyedSubtree(
+                key: const ValueKey('annual-recap'),
+                child: _buildAnnualSection(context),
+              ),
+              _TimeMachineSectionKind.month => KeyedSubtree(
+                key: ValueKey('month-${section.monthKey}'),
+                child: _buildMonthSection(context, section.monthKey!),
+              ),
+              _TimeMachineSectionKind.bottomSpace =>
+                const MiniPlayerBottomSpace(),
+            };
+          },
+        ),
       ),
     );
   }
