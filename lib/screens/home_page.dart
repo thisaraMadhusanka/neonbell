@@ -73,11 +73,15 @@ class _HomePageState extends State<HomePage> {
   static const _feedTtl = Duration(minutes: 10);
 
   /// Top-of-feed resolve prefetch: generation cancels the loop on
-  /// category change; signature avoids re-prefetching the same top 5
-  /// when a stale feed is replaced by an identical fresh one.
+  /// category change or tap; signature avoids re-prefetching the
+  /// same top 3 when a stale feed is replaced by an identical
+  /// fresh one. Build4: top-5 prefetch (each a manifest sweep)
+  /// competed with the tapped song and fed YouTube rate
+  /// limiting; top-3 with longer gaps keeps the instant-tap
+  /// benefit at a fraction of the request load.
   int _prefetchGeneration = 0;
   String? _prefetchedSignature;
-  static const _prefetchCount = 5;
+  static const _prefetchCount = 3;
 
   PhonkCategory _category = PhonkCategories.all.first;
   List<NeonBellTrack>? _tracks;
@@ -237,7 +241,7 @@ class _HomePageState extends State<HomePage> {
     bool forceRefresh = false,
   }) async {
     _category = category;
-    _prefetchGeneration++; // cancel any running top-5 prefetch
+    _prefetchGeneration++; // cancel any running top-3 prefetch
     // Memory first, then the persisted feed: either renders instantly,
     // stale or not, while a refresh runs behind it.
     var cached = _feedCache[category.label];
@@ -293,7 +297,7 @@ class _HomePageState extends State<HomePage> {
         '${category.label}|${top.map((track) => track.sourceKey).join(',')}';
     if (signature == _prefetchedSignature) return;
     _prefetchedSignature = signature;
-    // Supersede any loop still running for an older top 5.
+    // Supersede any loop still running for an older top 3.
     final generation = ++_prefetchGeneration;
     bool cancelled() =>
         !mounted ||
@@ -303,20 +307,20 @@ class _HomePageState extends State<HomePage> {
         offlineMode.value;
 
     unawaited(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await Future<void>.delayed(const Duration(seconds: 3));
       for (final track in top) {
         if (cancelled()) return;
         try {
           final song = await _resolveFullSong(track);
           final ytid = song?['ytid']?.toString() ?? '';
           if (ytid.isNotEmpty && !cancelled()) {
-            // Warms the 3h stream-URL cache; manifest only.
+            // Warms the 1h stream-URL cache; manifest only.
             await fetchSongStreamUrl(ytid, song?['isLive'] == true);
           }
         } catch (_) {
           // Prefetch failure is silent; tapping resolves again.
         }
-        await Future<void>.delayed(const Duration(milliseconds: 800));
+        await Future<void>.delayed(const Duration(seconds: 2));
       }
     }());
   }
@@ -327,7 +331,7 @@ class _HomePageState extends State<HomePage> {
   void _prefetchOtherCategories() {
     if (_prefetchStarted) return;
     _prefetchStarted = true;
-    var delay = 2;
+    var delay = 4;
     for (final category in PhonkCategories.all) {
       if (category.label == _category.label) continue;
       final target = category;
@@ -346,7 +350,7 @@ class _HomePageState extends State<HomePage> {
           }
         }),
       );
-      delay += 2;
+      delay += 3;
     }
   }
 
@@ -606,8 +610,18 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _playTrack(NeonBellTrack track) async {
     // A newer tap wins: bump the generation and move the spinner to
-    // the newly tapped row; stale resolves are dropped.
+    // the newly tapped row; stale resolves are dropped. (The
+    // generation only ever invalidates older taps — prefetch and
+    // category loads use their own counters and cannot cancel a
+    // tap; the audio handler's transition counter guards the
+    // queue load itself.)
     final generation = ++_playGeneration;
+    // Stop the top-3 prefetch loop: its manifest sweeps must not
+    // compete with the tapped song for bandwidth or YouTube
+    // rate-limit budget. Signature reset lets a later category
+    // load warm the cache again.
+    _prefetchGeneration++;
+    _prefetchedSignature = null;
     setState(() => _resolvingId = track.sourceKey);
     bool stale() => generation != _playGeneration;
     try {
@@ -619,14 +633,19 @@ class _HomePageState extends State<HomePage> {
       }
       if (stale()) return;
       if (best != null) {
-        await audioHandler.playPlaylistSong(
+        final played = await audioHandler.playPlaylistSong(
           playlist: {
             'title': 'NEONBELL ${_category.label}',
             'list': [best],
           },
           songIndex: 0,
         );
-        return;
+        if (played || stale()) return;
+        // Full-song playback failed (e.g. every YouTube client
+        // blocked, build4 log): fall through to the Deezer
+        // preview instead of leaving silence. Previously the
+        // preview only triggered when resolving returned null,
+        // because playPlaylistSong swallowed the failure.
       }
       // Fallback: real Deezer 30s preview through the same handler.
       final preview = track.previewUrl;

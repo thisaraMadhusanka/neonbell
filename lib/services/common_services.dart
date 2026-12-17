@@ -101,11 +101,18 @@ void reloadSongLibraryStateFromStorage() {
 }
 
 // Timeouts and durations used across manifest fetching and cache validation.
-// NEONBELL v6: direct clients race in parallel, so the per-client
-// timeout can be much shorter than the old sequential 30s+30s; the
-// proxy is only tried after both direct clients fail.
-const Duration _manifestClientTimeout = Duration(seconds: 12);
-const Duration _proxyManifestTimeout = Duration(seconds: 20);
+// Build4 fix (log evidence 2026-12-18): per-client timeout back
+// to 20s (v6's 12s raced timeout cut off slow-but-working
+// manifests on mobile data), clients staggered across the full
+// client list with the session winner first (see clients.dart),
+// and the proxy fallback hard-capped: the old 20s cap let it
+// validate dozens of dead proxies per song (155 in the log)
+// while playback hung. No second sweep after a failed sweep —
+// the log ends in RequestLimitExceeded, and repeating ten
+// client requests per song only deepens IP rate limiting; the
+// caller surfaces the failure and home falls back to preview.
+const Duration _manifestClientTimeout = Duration(seconds: 20);
+const Duration _proxyManifestTimeout = Duration(seconds: 8);
 const Duration _cacheValidationDuration = Duration(hours: 1);
 const Duration _urlExpiryMargin = Duration(minutes: 1);
 
@@ -129,21 +136,29 @@ Future<StreamManifest?> _fetchStreamManifest(String songId) async {
       error: error,
       stackTrace: stackTrace,
     );
-    final manifest = await ProxyManager()
-        .getSongManifestViaProxy(songId)
-        .timeout(_proxyManifestTimeout);
+    StreamManifest? manifest;
+    try {
+      manifest = await ProxyManager()
+          .getSongManifestViaProxy(songId)
+          .timeout(_proxyManifestTimeout);
+    } on Object {
+      manifest = null; // proxy cap hit or proxy layer failed
+    }
     if (manifest != null) return manifest;
     Error.throwWithStackTrace(error, stackTrace);
   }
 }
 
-/// Returns a cached song URL if present and not expired.
-///
-/// NEONBELL v6: expiry check only. The old code sent a HEAD request
-/// (up to 3s) before playing any URL cached over an hour ago; the
-/// URL's own `expire` timestamp is authoritative enough, and if a
-/// cached URL does turn out dead, playback error handling already
-/// invalidates the cache and re-resolves (invalidateSongStreamCache).
+/// Returns a cached song URL if present, fresh enough, and not
+/// expired. Callers pass [_cacheValidationDuration] (1h) as
+/// [cacheDuration]: a URL cached longer than that is re-resolved
+/// instead of trusted (v6 removed the old HEAD validation and
+/// trusted URLs for 3h; googlevideo URLs can die well before
+/// their `expire` timestamp when the minting client/IP gets
+/// blocked). Within the hour, expiry check only — no HEAD
+/// request — and if a cached URL does turn out dead, playback
+/// error handling invalidates and re-resolves once
+/// (invalidateSongStreamCache via _retryPlayWithFreshUrl).
 Future<String?> _getCachedSongUrl(
   String cacheKey,
   Duration cacheDuration,
@@ -161,6 +176,7 @@ Future<String?> _getCachedSongUrl(
   if (_isUrlExpired(cachedUrl)) {
     await deleteData('cache', cacheKey);
     await deleteData('cache', '${cacheKey}_date');
+    await deleteData('cache', '${cacheKey}_client');
     return null;
   }
 
@@ -743,6 +759,7 @@ Future<void> invalidateSongStreamCache(String songId) async {
   final cacheKey = 'song_${songId}_${audioQualitySetting.value}_url';
   await deleteData('cache', cacheKey);
   await deleteData('cache', '${cacheKey}_date');
+  await deleteData('cache', '${cacheKey}_client');
 }
 
 /// In-flight stream resolves, so a tap on a song whose stream is
@@ -824,12 +841,26 @@ Future<String?> _fetchSongStreamUrl(String songId, bool isLive) async {
       return streamInfo;
     }
 
-    const _cacheDuration = Duration(hours: 3);
     final cacheKey = 'song_${songId}_${audioQualitySetting.value}_url';
 
-    // Try to get from cache
-    final cachedUrl = await _getCachedSongUrl(cacheKey, _cacheDuration);
+    // Try to get from cache. Older than 1h: re-resolve instead
+    // of trusting it (see _getCachedSongUrl).
+    final cachedUrl = await _getCachedSongUrl(
+      cacheKey,
+      _cacheValidationDuration,
+    );
     if (cachedUrl != null) {
+      // Playback headers must match the client that minted the
+      // URL; that record is in-memory, so restore the persisted
+      // client name (matters after an app restart).
+      try {
+        restoreSongClient(
+          songId,
+          Hive.box('cache').get('${cacheKey}_client')?.toString(),
+        );
+      } catch (_) {
+        // Cache box unavailable; headers use the session winner.
+      }
       return cachedUrl;
     }
 
@@ -843,6 +874,12 @@ Future<String?> _fetchSongStreamUrl(String songId, bool isLive) async {
     final url = selectedStream.url.toString();
 
     unawaited(addOrUpdateData<String>('cache', cacheKey, url));
+    final clientName = songClientName(songId);
+    if (clientName != null) {
+      unawaited(
+        addOrUpdateData<String>('cache', '${cacheKey}_client', clientName),
+      );
+    }
 
     return url;
   } on TimeoutException catch (_) {
@@ -936,7 +973,11 @@ String? _lyricsPrefetchKey;
 /// change, so skipping through the queue fires no requests and the audio
 /// stream resolve always wins the bandwidth first. Repeat emissions for
 /// the same song (duration updates, queue edits) are ignored.
-const _lyricsPrefetchDelay = Duration(milliseconds: 2500);
+/// Build4: 2.5s fired up to 9 parallel lyrics requests while the
+/// song was still resolving/buffering (mediaItem changes before
+/// the stream URL exists); 10s lets playback establish first and
+/// still warms the cache long before a lyrics flip.
+const _lyricsPrefetchDelay = Duration(seconds: 10);
 
 void prefetchSongLyrics(
   String? artist,

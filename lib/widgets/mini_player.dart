@@ -315,7 +315,7 @@ class _Controls extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const _GlassDisc(size: 40),
+                const _GlassDisc(size: 38),
                 IconButton(
                   onPressed: audioHandler.skipToNext,
                   splashColor: Colors.transparent,
@@ -380,7 +380,7 @@ class _PlayButton extends StatelessWidget {
               builder: (context, snapshot) {
                 return CustomPaint(
                   size: const Size.square(_size),
-                  painter: _WavyProgressPainter(
+                  painter: _CircularProgressPainter(
                     progress: _progressOf(snapshot.data),
                     trackColor: Colors.white.withValues(alpha: 0.18),
                     progressColor: DynamicAccent.instance.accent.value,
@@ -389,7 +389,7 @@ class _PlayButton extends StatelessWidget {
               },
             ),
           ),
-          const _GlassDisc(size: 40),
+          const _GlassDisc(size: 38),
           if (isLoading)
             SizedBox.square(
               dimension: 24,
@@ -460,61 +460,50 @@ class _GlassDisc extends StatelessWidget {
   }
 }
 
-class _WavyProgressPainter extends CustomPainter {
-  const _WavyProgressPainter({
+/// Clean, smooth circular progress ring around the glass play disc.
+/// No wave/star edge: a plain round-capped arc (accent) over a faint
+/// white track, starting at the top and sweeping clockwise.
+class _CircularProgressPainter extends CustomPainter {
+  const _CircularProgressPainter({
     required this.progress,
     required this.trackColor,
     required this.progressColor,
   });
 
-  static const double _strokeWidth = 3;
-  static const double _waveAmplitude = 1.5;
-  static const double _waveFrequency = 12;
+  static const double _strokeWidth = 2.5;
   static const double _startAngle = -math.pi / 2;
 
   final double progress;
   final Color trackColor;
   final Color progressColor;
 
-  Path _arc(Size size, double sweep) {
-    final center = size.center(Offset.zero);
-    final baseRadius = (size.width - _strokeWidth) / 2;
-    final steps = (sweep.abs() * 180 / math.pi).round().clamp(4, 720);
-    final path = Path();
-
-    for (var i = 0; i <= steps; i++) {
-      final angle = _startAngle + sweep * i / steps;
-      final r = baseRadius + _waveAmplitude * math.sin(_waveFrequency * angle);
-      final point = center + Offset.fromDirection(angle, r);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
-    return path;
-  }
-
   Paint _paint(Color color) => Paint()
     ..color = color
     ..style = PaintingStyle.stroke
     ..strokeWidth = _strokeWidth
     ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round;
+    ..isAntiAlias = true;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(_arc(size, 2 * math.pi), _paint(trackColor));
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: (size.width - _strokeWidth) / 2,
+    );
+    canvas.drawArc(rect, 0, 2 * math.pi, false, _paint(trackColor));
     if (progress > 0) {
-      canvas.drawPath(
-        _arc(size, 2 * math.pi * progress),
+      canvas.drawArc(
+        rect,
+        _startAngle,
+        2 * math.pi * progress.clamp(0.0, 1.0),
+        false,
         _paint(progressColor),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_WavyProgressPainter old) =>
+  bool shouldRepaint(_CircularProgressPainter old) =>
       old.progress != progress ||
       old.trackColor != trackColor ||
       old.progressColor != progressColor;

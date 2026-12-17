@@ -3,8 +3,17 @@
 // Android only: drives the platform Visualizer FFT (see
 // MainActivity.kt) through platform channels and exposes real
 // bass/mid/high band levels + a kick estimate from the playing
-// audio, attached to just_audio's ExoPlayer audio session id
-// (global output mix, session 0, only until an id is published).
+// audio, attached to just_audio's ExoPlayer audio session id.
+// Session 0 (global output mix) is NEVER used: until a real
+// session id is published the simulated beat drives the visuals.
+//
+// Playback safety (build4 "songs not playing" fix): the sensor
+// must never compete with starting a song. [attach]'s playing
+// stream only reports true once the player is playing AND in
+// the ready (buffered) state, and even then the permission
+// prompt / Visualizer attach wait a further [_startDelay] of
+// continuous playback. Every platform-channel call is
+// timeout-guarded and every failure is silent.
 //
 // Permission flow: RECORD_AUDIO is requested at runtime ONLY on
 // the first play after install (Hive flag), and only while the
@@ -15,10 +24,10 @@
 // four doubles at ~30fps.
 //
 // Fallback: iOS/desktop/web, permission denied, visualizer
-// unavailable, or a zero-signal session (some OEMs return silence
-// for session 0) all leave [BeatSensor.active] false and the
-// simulated multi-band beat in bass_spectrum.dart drives the
-// visuals instead. The user never sees an error for this.
+// unavailable, no real session id yet, or a zero-signal session
+// all leave [BeatSensor.active] false and the simulated
+// multi-band beat in bass_spectrum.dart drives the visuals
+// instead. The user never sees an error for this.
 
 import 'dart:async';
 
@@ -102,12 +111,29 @@ abstract final class BeatSensor {
   static bool get _supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  /// Continuous ready+playing time required before the permission
+  /// prompt or Visualizer attach may happen, so neither can
+  /// interrupt a song that is still loading/buffering.
+  static const Duration _startDelay = Duration(seconds: 4);
+
+  /// Grace period before stopping after playback leaves the
+  /// ready+playing state, so a brief rebuffer does not churn the
+  /// Visualizer (detach/reattach) mid-song. A real pause still
+  /// stops the sensor, just a few seconds later.
+  static const Duration _stopGrace = Duration(seconds: 6);
+
   static bool _attached = false;
+
+  /// True only while playing AND buffered (ready); see [attach].
   static bool _playing = false;
+  static DateTime? _playingSince;
   static int? _sessionId;
+  static int? _activeSessionId;
   static bool _starting = false;
   static int? _failedSessionId;
   static DateTime? _zeroSince;
+  static Timer? _startTimer;
+  static Timer? _stopTimer;
   static StreamSubscription<dynamic>? _eventSubscription;
 
   static bool _hiveBool(String key, {required bool defaultValue}) {
@@ -127,30 +153,58 @@ abstract final class BeatSensor {
   }
 
   /// Wire the sensor to playback. Called once from
-  /// SimulatedBass.ensureStarted with the handler's playing state
-  /// and just_audio's Android audio session id stream.
+  /// SimulatedBass.ensureStarted. [playing] must report true only
+  /// while the player is playing AND buffered (ready) — the raw
+  /// audio_service `playing` flag is also true while a song is
+  /// still loading, and prompting/attaching then can stall the
+  /// very playback the sensor decorates.
   static void attach({
     required Stream<bool> playing,
     required Stream<int?> sessionIds,
+    bool initialPlaying = false,
   }) {
     if (_attached) return;
     _attached = true;
     enabled.value = _hiveBool(_enabledKey, defaultValue: true);
     if (!_supported) return;
+    // Seed the current state: the handler's playback-state
+    // broadcast stream does not replay to late listeners, so
+    // attaching mid-song could otherwise miss "playing" until
+    // the next state change.
+    if (initialPlaying) {
+      _playing = true;
+      _playingSince = DateTime.now();
+      _scheduleStart();
+    }
     playing.distinct().listen((isPlaying) {
       _playing = isPlaying;
       if (isPlaying) {
-        unawaited(_maybeStart());
+        _playingSince ??= DateTime.now();
+        _stopTimer?.cancel();
+        _stopTimer = null;
+        _scheduleStart();
       } else {
-        unawaited(_stop());
+        // Loading/buffering/paused: cancel any pending prompt or
+        // attach immediately. An already-running sensor gets a
+        // grace period so rebuffering does not churn it.
+        _playingSince = null;
+        _startTimer?.cancel();
+        _startTimer = null;
+        if (active.value) {
+          _stopTimer?.cancel();
+          _stopTimer = Timer(_stopGrace, () {
+            if (!_playing) unawaited(_stop());
+          });
+        }
       }
     });
     sessionIds.distinct().listen((id) {
       if (id == _sessionId) return;
       _sessionId = id;
-      // A new session is a fresh chance after a failed/silent one.
+      // A new real session is a fresh chance after a
+      // failed/silent one. Session 0 is never attached to.
       if (id != null && id != 0) _failedSessionId = null;
-      if (_playing && active.value) unawaited(_maybeStart(force: true));
+      if (_playing) _scheduleStart();
     });
   }
 
@@ -158,51 +212,130 @@ abstract final class BeatSensor {
     enabled.value = value;
     _hivePut(_enabledKey, value);
     if (!value) {
+      _startTimer?.cancel();
+      _startTimer = null;
+      _stopTimer?.cancel();
+      _stopTimer = null;
       unawaited(_stop());
-    } else if (_playing) {
-      // Explicit re-enable: allow one fresh permission ask.
+    } else {
+      // Explicit re-enable: allow one fresh permission ask on
+      // the next ready playback, whether or not a song is
+      // playing right now (previously the reset only happened
+      // while playing, so toggling in Settings while paused
+      // never re-asked). The start still waits for
+      // [_startDelay] of ready playback.
       _hivePut(_askedKey, false);
       _failedSessionId = null;
-      unawaited(_maybeStart());
+      if (_playing) _scheduleStart();
     }
   }
 
-  static Future<void> _maybeStart({bool force = false}) async {
+  /// Schedules [_maybeStart] for when playback has been
+  /// continuously ready+playing for [_startDelay]. Safe to call
+  /// repeatedly; only the latest schedule survives.
+  static void _scheduleStart() {
+    if (!_supported || !enabled.value || !_playing) return;
+    final sessionId = _sessionId;
+    if (sessionId != null && sessionId != 0) {
+      if (active.value && _activeSessionId == sessionId) return;
+      if (_failedSessionId == sessionId) return;
+    }
+    // No real session id yet: still schedule, so the one-time
+    // permission prompt appears on first ready play even if the
+    // session-id stream is slow/broken. _maybeStart only
+    // ATTACHES the Visualizer to a real session id.
+    _startTimer?.cancel();
+    final since = _playingSince ?? DateTime.now();
+    final remaining = _startDelay - DateTime.now().difference(since);
+    _startTimer = Timer(
+      remaining.isNegative ? Duration.zero : remaining,
+      () => unawaited(_maybeStart()),
+    );
+  }
+
+  static Future<void> _maybeStart() async {
     if (!_supported || !enabled.value || !_playing || _starting) return;
-    if (active.value && !force) return;
-    final sessionId = _sessionId ?? 0;
-    if (!force && _failedSessionId == sessionId && sessionId != 0) return;
+    final sessionId = _sessionId;
+    if (sessionId != null && sessionId != 0) {
+      if (active.value && _activeSessionId == sessionId) return;
+      if (_failedSessionId == sessionId) return;
+    }
+    // The full ready+playing delay must have elapsed; a timer
+    // scheduled before a pause/skip must not prompt early.
+    final since = _playingSince;
+    if (since == null || DateTime.now().difference(since) < _startDelay) {
+      _scheduleStart();
+      return;
+    }
+    bool stillCurrent() => _playing && enabled.value && _sessionId == sessionId;
     _starting = true;
     try {
-      var granted = await _methods.invokeMethod<bool>('hasPermission') ?? false;
+      var granted =
+          await _methods
+              .invokeMethod<bool>('hasPermission')
+              .timeout(const Duration(seconds: 2)) ??
+          false;
       if (!granted) {
         if (_hiveBool(_askedKey, defaultValue: false)) return;
-        _hivePut(_askedKey, true);
         granted =
-            await _methods.invokeMethod<bool>('requestPermission') ?? false;
+            await _methods
+                .invokeMethod<bool>('requestPermission')
+                .timeout(const Duration(seconds: 120)) ??
+            false;
+        // Mark asked only AFTER the prompt actually returned a
+        // result (grant or denial). Previously the flag was set
+        // before invoking, so a failed/hung/never-shown prompt
+        // burned the one automatic ask forever. A throw/timeout
+        // above leaves the flag unset and the next ready play
+        // asks again; _starting prevents concurrent prompts.
+        _hivePut(_askedKey, true);
         if (!granted) return; // denied: simulated beat, no nagging
       }
       if (!_playing || !enabled.value) return;
+      // Never attach to session 0 (global output mix): on some
+      // OEMs that errors or silences the output path. The
+      // permission prompt above deliberately does not wait for
+      // a session id, but the Visualizer attach does; the
+      // session-id listener reschedules when a real id arrives.
+      if (sessionId == null || sessionId == 0) return;
+      if (!stillCurrent()) return;
       _eventSubscription ??= _events.receiveBroadcastStream().listen(
         _onBands,
         onError: (Object _) => unawaited(_fail()),
       );
       final started =
-          await _methods.invokeMethod<bool>('start', <String, int>{
-            'sessionId': sessionId,
-          }) ??
+          await _methods
+              .invokeMethod<bool>('start', <String, int>{
+                'sessionId': sessionId,
+              })
+              .timeout(const Duration(seconds: 3)) ??
           false;
       if (!started) {
         _failedSessionId = sessionId;
-        active.value = false;
+        if (_activeSessionId == sessionId) {
+          _activeSessionId = null;
+          active.value = false;
+        }
         return;
       }
+      if (!stillCurrent()) {
+        // Playback moved on while attaching; do not leave a
+        // Visualizer running against a stale session.
+        unawaited(_stop());
+        return;
+      }
+      _activeSessionId = sessionId;
       _zeroSince = null;
       active.value = true;
-    } on PlatformException {
-      active.value = false;
-    } on MissingPluginException {
-      active.value = false;
+    } on Object {
+      // PlatformException, MissingPluginException, timeout, or
+      // anything else: silent fallback to the simulated beat.
+      // Playback is never affected by this sensor.
+      _failedSessionId = sessionId;
+      if (_activeSessionId == sessionId) {
+        _activeSessionId = null;
+        active.value = false;
+      }
     } finally {
       _starting = false;
     }
@@ -220,15 +353,20 @@ abstract final class BeatSensor {
       isReal: true,
     );
     bands.value = next;
-    // Zero-signal watchdog: some devices return silence for the
-    // global mix (session 0) or a stale session. If real levels
-    // stay flat while playing, give up on this session and let
-    // the simulated beat take over; a new session id retries.
-    if (_playing && next.peak < 0.01) {
+    // Zero-signal watchdog: some devices return silence for a
+    // stale session. If real levels stay flat while playing,
+    // give up on the attached session and let the simulated
+    // beat take over; a new session id retries. Guarded to the
+    // attached session so stale frames cannot blacklist a newer
+    // session that has not attached yet.
+    if (_playing &&
+        _activeSessionId != null &&
+        _activeSessionId == _sessionId &&
+        next.peak < 0.01) {
       _zeroSince ??= DateTime.now();
       if (DateTime.now().difference(_zeroSince!) >
           const Duration(milliseconds: 3500)) {
-        _failedSessionId = _sessionId ?? 0;
+        _failedSessionId = _activeSessionId;
         unawaited(_stop());
       }
     } else {
@@ -237,21 +375,27 @@ abstract final class BeatSensor {
   }
 
   static Future<void> _fail() async {
-    _failedSessionId = _sessionId ?? 0;
+    _failedSessionId = _activeSessionId ?? _sessionId;
     await _stop();
   }
 
   static Future<void> _stop() async {
+    _startTimer?.cancel();
+    _startTimer = null;
+    _stopTimer?.cancel();
+    _stopTimer = null;
     active.value = false;
+    _activeSessionId = null;
     bands.value = BeatBands.silent;
     _zeroSince = null;
     if (!_supported) return;
     try {
-      await _methods.invokeMethod<void>('stop');
-    } on PlatformException {
-      // Native side already gone; simulated beat covers us.
-    } on MissingPluginException {
-      // Non-Android build without the channel; nothing to stop.
+      await _methods
+          .invokeMethod<void>('stop')
+          .timeout(const Duration(seconds: 2));
+    } on Object {
+      // Native side already gone, timed out, or no channel on
+      // this platform; simulated beat covers us either way.
     }
   }
 

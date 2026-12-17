@@ -199,7 +199,7 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
             ),
           if (!offlineMode.value && !isLocalFile) ...[
             if (!isRadioStation)
-              // Discoverable lyrics pill (icon + label), flips artwork.
+              // Lyrics pill (icon only), flips artwork.
               Tooltip(
                 message: l10n.lyrics,
                 child: Material(
@@ -226,17 +226,6 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
                             size: responsiveIconSize,
                             color: Colors.white,
                           ),
-                          if (screenWidth >= 380) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              l10n.lyrics,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),

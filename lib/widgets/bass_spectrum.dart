@@ -21,6 +21,7 @@
 
 import 'dart:math' as math;
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
@@ -77,9 +78,10 @@ abstract final class SimulatedBass {
     _started = true;
     _ticker = Ticker(_onTick);
     playing.value = handler.playbackState.valueOrNull?.playing ?? false;
-    final playingStream =
-        handler.playbackStateStream.map((state) => state.playing).distinct()
-          ..listen(_onPlayingChanged);
+    handler.playbackStateStream
+        .map((state) => state.playing)
+        .distinct()
+        .listen(_onPlayingChanged);
     // Restart the simulated pulse with the track; seed per track
     // so the variation pattern is consistent for a song.
     // ignore: cascade_invocations
@@ -90,9 +92,24 @@ abstract final class SimulatedBass {
     // Real beat sensor (Android Visualizer). It asks for
     // RECORD_AUDIO only on first play and silently stays inactive
     // everywhere else; the simulated beat below covers the gap.
+    // Playback safety: feed it ready+playing only — the raw
+    // `playing` flag is true while a song is still loading, and
+    // the permission prompt / Visualizer attach must never
+    // compete with starting playback (BeatSensor additionally
+    // waits 4s of continuous ready playback).
     BeatSensor.attach(
-      playing: playingStream,
+      playing: handler.playbackStateStream
+          .map(
+            (state) =>
+                state.playing &&
+                state.processingState == AudioProcessingState.ready,
+          )
+          .distinct(),
       sessionIds: handler.audioPlayer.androidAudioSessionIdStream,
+      initialPlaying:
+          (handler.playbackState.valueOrNull?.playing ?? false) &&
+          handler.playbackState.valueOrNull?.processingState ==
+              AudioProcessingState.ready,
     );
     if (playing.value) _startTicker();
   }

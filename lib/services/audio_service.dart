@@ -1089,7 +1089,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     });
   }
 
-  Future<void> addPlaylistToQueue(
+  /// Returns whether the starting song actually started
+  /// (false when nothing was queued to play or it failed).
+  Future<bool> addPlaylistToQueue(
     List<Map> songs, {
     bool replace = false,
     int? startIndex,
@@ -1171,18 +1173,20 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       _updateQueueMediaItems();
 
       if (targetQueueIndex != null) {
-        await _playFromQueue(targetQueueIndex);
+        return await _playFromQueue(targetQueueIndex);
       } else if (appendedStartQueueIndex != null) {
-        await _playFromQueue(appendedStartQueueIndex);
+        return await _playFromQueue(appendedStartQueueIndex);
       } else if (replace && _queueList.isNotEmpty) {
-        await _playFromQueue(0);
+        return await _playFromQueue(0);
       }
+      return false;
     } catch (e, stackTrace) {
       logger.log(
         'Error adding playlist to queue',
         error: e,
         stackTrace: stackTrace,
       );
+      return false;
     }
   }
 
@@ -1378,16 +1382,19 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     }
   }
 
-  Future<void> _playFromQueue(int index, {bool playWhenReady = true}) async {
+  /// Returns whether the song actually started. Callers that
+  /// only fire-and-forget may ignore it; home uses it to fall
+  /// back to a Deezer preview when full playback fails.
+  Future<bool> _playFromQueue(int index, {bool playWhenReady = true}) async {
     if (index < 0 || index >= _queueList.length) {
       logger.log('Invalid queue index: $index');
-      return;
+      return false;
     }
 
     // If already loading any song, skip the request
     // UNLESS we're in the middle of handling a completion event (allow one load attempt)
     if (_currentLoadingIndex == index && !_completionEventPending) {
-      return;
+      return false;
     }
 
     if (_currentLoadingIndex >= 0 &&
@@ -1397,7 +1404,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     } else if (_currentLoadingIndex >= 0 &&
         _completionEventPending &&
         _completionHandlerLoadStarted) {
-      return;
+      return false;
     }
 
     // Start new transition
@@ -1406,6 +1413,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     _currentLoadingIndex = index;
     _currentLoadingTransitionId = currentTransitionId;
     _queuePlayWhenReady = playWhenReady;
+    var started = false;
 
     try {
       final previousQueueIndex = _currentQueueIndex;
@@ -1435,6 +1443,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       // Only process result if this is still the current transition
       if (currentTransitionId == _currentLoadingTransitionId) {
         if (success) {
+          started = true;
           _consecutiveErrors = 0;
           _preloadUpcomingSongs();
           // Trigger background song addition if auto-play is enabled
@@ -1460,6 +1469,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         _currentLoadingTransitionId = -1;
       }
     }
+    return started;
   }
 
   void _preloadUpcomingSongs() {
@@ -2286,22 +2296,27 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     await addToQueue(song, playNext: true);
   }
 
-  Future<void> playPlaylistSong({
+  /// Returns whether the song actually started, so callers can
+  /// fall back (home: Deezer preview) instead of silence when
+  /// stream resolution fails. Existing callers may ignore it.
+  Future<bool> playPlaylistSong({
     Map<dynamic, dynamic>? playlist,
     required int songIndex,
     bool? shuffle,
   }) async {
     try {
       if (playlist != null && playlist['list'] != null) {
-        await addPlaylistToQueue(
+        return await addPlaylistToQueue(
           List<Map>.from(playlist['list']),
           replace: true,
           startIndex: songIndex,
           shuffle: shuffle,
         );
       }
+      return false;
     } catch (e, stackTrace) {
       logger.log('Error playing playlist', error: e, stackTrace: stackTrace);
+      return false;
     }
   }
 
@@ -2328,6 +2343,14 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       };
 
       _lastError = null;
+      // Invalidate any in-flight queue load and pending
+      // error-skip timer: a preview starting after a failed
+      // full song must not be interrupted 2s later by the
+      // failed song's _handlePlaybackError skip.
+      _songTransitionCounter++;
+      _currentLoadingIndex = -1;
+      _currentLoadingTransitionId = -1;
+      _consecutiveErrors = 0;
       final wasPlayingBeforeSwap = audioPlayer.playing;
       if (audioPlayer.playing) {
         listeningStatsService.recordListeningSessionProgress(

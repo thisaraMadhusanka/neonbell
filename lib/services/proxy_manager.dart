@@ -315,10 +315,13 @@ class ProxyManager {
     int timeoutSeconds,
   ) async {
     try {
+      // Validation only: winner/visionOs + one alternative, not
+      // the full client sweep (see manifestClientsForValidation).
       final manifest = await getManifestWithFallback(
         _defaultYt,
         songId,
         timeout: Duration(seconds: timeoutSeconds),
+        clients: manifestClientsForValidation(),
       );
       return manifest;
     } catch (e) {
@@ -326,27 +329,34 @@ class ProxyManager {
     }
   }
 
+  /// Validates one proxy within [budget] total: two clients
+  /// sequentially, each allowed half the budget.
   Future<StreamManifest?> _validateProxy(
     ProxyInfo proxy,
     String songId,
-    int timeoutSeconds, {
+    Duration budget, {
     bool allowWhenDisabled = false,
   }) async {
     if (!useProxy.value && !allowWhenDisabled) return null;
     _ProxyResources? resources;
     YoutubeExplode? ytClient;
     try {
-      resources = _createProxyResources(proxy, timeoutSeconds: timeoutSeconds);
+      resources = _createProxyResources(
+        proxy,
+        timeoutSeconds: budget.inSeconds + 1,
+      );
       ytClient = YoutubeExplode(
         httpClient: YoutubeHttpClient(resources.ioClient),
       );
-      // Sequential through a candidate proxy: racing both clients
-      // would double the load on the proxy being validated.
+      // Sequential through a candidate proxy, two clients only:
+      // a full sweep per dead proxy is what produced 155
+      // validations in the build4 log while playback hung.
       final manifest = await getManifestWithFallback(
         ytClient,
         songId,
-        timeout: Duration(seconds: timeoutSeconds),
+        timeout: Duration(milliseconds: budget.inMilliseconds ~/ 2),
         race: false,
+        clients: manifestClientsForValidation(),
       );
       _workingProxies.add(proxy);
       return manifest;
@@ -599,21 +609,36 @@ class ProxyManager {
     bool allowWhenDisabled = false,
   }) async {
     if (!useProxy.value && !allowWhenDisabled) return null;
-    StreamManifest? manifest;
-    var attempts = 0;
-    const maxAttempts = 5;
-    do {
-      if (attempts++ >= maxAttempts) break;
+    // Fail fast (build4 log: dozens of dead proxies validated
+    // per song, 5s each, until the outer 20s timeout killed
+    // playback): at most 3 proxies inside an 8s total budget,
+    // then give up and let the caller surface the failure /
+    // preview fallback instead of hanging.
+    const maxAttempts = 3;
+    const totalBudget = Duration(seconds: 8);
+    final deadline = DateTime.now().add(totalBudget);
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= const Duration(milliseconds: 500)) break;
       final proxy = await _getRandomProxy(allowWhenDisabled: allowWhenDisabled);
       if (proxy == null) break;
-      manifest = await _validateProxy(
+      // Share the remaining budget across the attempts left, so
+      // the first dead proxy cannot eat the whole 8s.
+      final budget = Duration(
+        milliseconds:
+            deadline.difference(DateTime.now()).inMilliseconds ~/
+            (maxAttempts - attempt),
+      );
+      if (budget <= const Duration(milliseconds: 500)) break;
+      final manifest = await _validateProxy(
         proxy,
         songId,
-        5,
+        budget,
         allowWhenDisabled: allowWhenDisabled,
       );
-    } while (manifest == null);
-    return manifest;
+      if (manifest != null) return manifest;
+    }
+    return null;
   }
 
   /// Performs an HTTP GET request that respects current proxy settings.
