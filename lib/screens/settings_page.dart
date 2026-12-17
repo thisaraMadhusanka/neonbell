@@ -32,6 +32,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/local_sync_service.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
@@ -117,13 +118,13 @@ class SettingsPage extends StatelessWidget {
                   ? 'ON: home + search show phonk only'
                   : 'OFF: all songs — suggested, recommended, any search',
               borderRadius: commonCustomBarRadiusFirst,
-              backgroundColor: NeonBellColors.card,
-              iconColor: NeonBellColors.primary,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              iconColor: DynamicAccent.instance.accent.value,
               textColor: NeonBellColors.onSurface,
               trailing: Switch(
                 value: value,
                 activeThumbColor: Colors.black,
-                activeTrackColor: NeonBellColors.tertiary,
+                activeTrackColor: DynamicAccent.instance.accent.value,
                 onChanged: (value) {
                   phonkOnly.value = value;
                   addOrUpdateData<bool>('settings', 'phonkOnly', value);

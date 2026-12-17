@@ -27,6 +27,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/position_data.dart';
 import 'package:musify/screens/now_playing_page.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/marquee.dart';
 import 'package:musify/widgets/song_artwork.dart';
 import 'package:rxdart/rxdart.dart';
@@ -48,7 +50,6 @@ class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
   static const double playerHeight = 72;
-  static const double _borderRadius = 20;
   static const double _artworkSize = 52;
   static const double _artworkRadius = 14;
 
@@ -131,7 +132,6 @@ class _MiniPlayerBodyState extends State<_MiniPlayerBody> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final metadata = widget.metadata;
 
     return GestureDetector(
@@ -145,48 +145,41 @@ class _MiniPlayerBodyState extends State<_MiniPlayerBody> {
         scale: _pressed ? 0.98 : 1,
         duration: const Duration(milliseconds: 100),
         curve: Curves.easeInOut,
-        child: Container(
-          height: MiniPlayer.playerHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(MiniPlayer._borderRadius),
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.shadow.withValues(alpha: 0.08),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              _Artwork(metadata: metadata),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  switchInCurve: Curves.easeIn,
-                  switchOutCurve: Curves.easeOut,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [...previous, if (current != null) current],
+        child: DynamicAccentBuilder(
+          builder: (context, accent) => GlassContainer(
+            tint: accent,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: SizedBox(
+              height: MiniPlayer.playerHeight,
+              child: Row(
+                children: [
+                  _Artwork(metadata: metadata),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      switchInCurve: Curves.easeIn,
+                      switchOutCurve: Curves.easeOut,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [...previous, if (current != null) current],
+                      ),
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: _Metadata(
+                        key: ValueKey(metadata.id),
+                        title: metadata.title,
+                        artist: metadata.artist,
+                      ),
+                    ),
                   ),
-                  transitionBuilder: (child, animation) =>
-                      FadeTransition(opacity: animation, child: child),
-                  child: _Metadata(
-                    key: ValueKey(metadata.id),
-                    title: metadata.title,
-                    artist: metadata.artist,
+                  _Controls(
+                    playbackState: widget.playbackState,
+                    fallbackDuration: metadata.duration,
+                    hasNext: widget.hasNext,
                   ),
-                ),
+                ],
               ),
-              _Controls(
-                playbackState: widget.playbackState,
-                fallbackDuration: metadata.duration,
-                hasNext: widget.hasNext,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -255,8 +248,8 @@ class _Metadata extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colorScheme.secondary,
+              style: const TextStyle(
+                color: Colors.white,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.1,
@@ -363,7 +356,7 @@ class _PlayButton extends StatelessWidget {
                   painter: _WavyProgressPainter(
                     progress: _progressOf(snapshot.data),
                     trackColor: colorScheme.surfaceContainerHighest,
-                    progressColor: colorScheme.primary,
+                    progressColor: DynamicAccent.instance.accent.value,
                   ),
                 );
               },
@@ -374,7 +367,9 @@ class _PlayButton extends StatelessWidget {
               dimension: 24,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                valueColor: AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  DynamicAccent.instance.accent.value,
+                ),
               ),
             )
           else
@@ -383,7 +378,11 @@ class _PlayButton extends StatelessWidget {
               splashColor: Colors.transparent,
               highlightColor: Colors.transparent,
               hoverColor: Colors.transparent,
-              icon: Icon(icon, color: colorScheme.primary, size: 22),
+              icon: Icon(
+                icon,
+                color: DynamicAccent.instance.accent.value,
+                size: 22,
+              ),
             ),
         ],
       ),

@@ -27,9 +27,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/flutter_bottom_sheet.dart'
     show closeCurrentBottomSheet;
+import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/mini_player.dart';
 
 class BottomNavigationPage extends StatefulWidget {
@@ -140,23 +142,11 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                   ),
                 ),
                 bottomNavigationBar: !isLargeScreen
-                    ? NavigationBar(
+                    ? _GlassBottomNav(
+                        items: items,
                         selectedIndex: _getCurrentIndex(items, isOfflineMode),
-                        labelBehavior: languageSetting == const Locale('en', '')
-                            ? NavigationDestinationLabelBehavior
-                                  .onlyShowSelected
-                            : NavigationDestinationLabelBehavior.alwaysHide,
-                        onDestinationSelected: (index) =>
-                            _onTabTapped(index, items),
-                        destinations: items
-                            .map(
-                              (item) => NavigationDestination(
-                                icon: Icon(item.icon),
-                                selectedIcon: Icon(item.selectedIcon),
-                                label: item.label,
-                              ),
-                            )
-                            .toList(),
+                        showLabels: languageSetting == const Locale('en', ''),
+                        onSelected: (index) => _onTabTapped(index, items),
                       )
                     : null,
               );
@@ -271,4 +261,108 @@ class _NavigationItem {
   final IconData selectedIcon;
   final String label;
   final int shellIndex;
+}
+
+/// Floating liquid-glass pill navigation (reference-image style):
+/// blurred translucent bar, selected tab in a filled circle of the
+/// current artwork accent colour.
+class _GlassBottomNav extends StatelessWidget {
+  const _GlassBottomNav({
+    required this.items,
+    required this.selectedIndex,
+    required this.showLabels,
+    required this.onSelected,
+  });
+
+  final List<_NavigationItem> items;
+  final int selectedIndex;
+  final bool showLabels;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return DynamicAccentBuilder(
+      builder: (context, accent) {
+        return GlassContainer(
+          radius: 32,
+          tint: accent,
+          margin: EdgeInsets.fromLTRB(16, 4, 16, 10 + bottomInset),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              for (var i = 0; i < items.length; i++)
+                _item(context, items[i], i == selectedIndex, accent, i),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _item(
+    BuildContext context,
+    _NavigationItem item,
+    bool selected,
+    Color accent,
+    int index,
+  ) {
+    final onAccent = accent.computeLuminance() > 0.35
+        ? Colors.black
+        : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSelected(index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(
+            horizontal: selected && showLabels ? 16 : 12,
+            vertical: 9,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.55),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? item.selectedIcon : item.icon,
+                size: 24,
+                color: selected
+                    ? onAccent
+                    : Colors.white.withValues(alpha: 0.75),
+              ),
+              if (selected && showLabels) ...[
+                const SizedBox(width: 7),
+                Text(
+                  item.label,
+                  style: TextStyle(
+                    color: onAccent,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

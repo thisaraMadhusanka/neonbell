@@ -1,0 +1,136 @@
+// Liquid-glass surface for NEONBELL, adapted from the
+// frosted-glass-glow skill recipe to Flutter:
+// backdrop blur 16, white 8-12% fill, 1px white 18% border,
+// radius 20-28, inner top highlight. Blur is the expensive part:
+// keep simultaneous blurred surfaces to nav / mini player /
+// headers / controls (<= ~12 per viewport); long lists should use
+// [GlassContainer.blur] = false (translucent fill only).
+
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+class GlassContainer extends StatelessWidget {
+  const GlassContainer({
+    super.key,
+    required this.child,
+    this.radius = 24,
+    this.blur = true,
+    this.fillAlpha = 0.10,
+    this.borderAlpha = 0.18,
+    this.tint,
+    this.padding,
+    this.margin,
+  });
+
+  final Widget child;
+  final double radius;
+
+  /// Real BackdropFilter blur. Disable inside long scrolling lists.
+  final bool blur;
+  final double fillAlpha;
+  final double borderAlpha;
+
+  /// Optional colour wash (e.g. dynamic artwork accent at low alpha).
+  final Color? tint;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(radius);
+    final fill = Color.alphaBlend(
+      (tint ?? Colors.white).withValues(alpha: tint == null ? fillAlpha : 0.16),
+      Colors.white.withValues(alpha: fillAlpha * 0.6),
+    );
+    final content = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: borderAlpha),
+          width: 1,
+        ),
+        // Inner highlight: bright top edge fading down, the
+        // "liquid" sheen from the reference images.
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.14),
+            Colors.white.withValues(alpha: 0.02),
+            Colors.transparent,
+          ],
+          stops: const [0, 0.35, 1],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
+
+    final clipped = ClipRRect(
+      borderRadius: borderRadius,
+      child: blur
+          ? BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: content,
+            )
+          : content,
+    );
+    return margin == null ? clipped : Padding(padding: margin!, child: clipped);
+  }
+}
+
+/// Circular liquid-glass icon button (now-playing / nav controls).
+class GlassIconButton extends StatelessWidget {
+  const GlassIconButton({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.size = 52,
+    this.iconSize = 24,
+    this.iconColor = Colors.white,
+    this.tint,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final double size;
+  final double iconSize;
+  final Color iconColor;
+  final Color? tint;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = GlassContainer(
+      radius: size / 2,
+      tint: tint,
+      child: SizedBox.square(
+        dimension: size,
+        child: IconButton(
+          onPressed: onPressed,
+          tooltip: tooltip,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          icon: Icon(
+            icon,
+            size: iconSize,
+            color: onPressed == null
+                ? iconColor.withValues(alpha: 0.35)
+                : iconColor,
+          ),
+        ),
+      ),
+    );
+    return button;
+  }
+}

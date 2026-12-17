@@ -28,6 +28,7 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/local_files_service.dart';
 import 'package:musify/services/lyrics/lyrics_models.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/widgets/flip_card.dart';
@@ -62,7 +63,7 @@ class NowPlayingArtwork extends StatelessWidget {
         ? screenWidth * 0.80
         : screenWidth * 0.65;
 
-    const borderRadius = 24.0;
+    final borderRadius = imageSize / 2; // circular artwork
 
     return FlipCard(
       rotateSide: RotateSide.right,
@@ -71,35 +72,42 @@ class NowPlayingArtwork extends StatelessWidget {
           !(metadata.extras?['isLive'] ?? false) &&
           !isLocalSongId(metadata.extras?['ytid']),
       controller: lyricsController,
-      frontWidget: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(borderRadius),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.15),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-              spreadRadius: 2,
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(borderRadius),
-              child: SongArtworkWidget(
-                metadata: metadata,
-                size: imageSize,
-                errorWidgetIconSize: size.width / 8,
-                borderRadius: borderRadius,
+      frontWidget: DynamicAccentBuilder(
+        builder: (context, accent) => DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: accent.withValues(alpha: 0.75), width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.55),
+                blurRadius: 42,
+                spreadRadius: 4,
               ),
-            ),
-            Positioned(
-              right: 10,
-              bottom: 10,
-              child: _AudioQualityBadge(metadata: metadata),
-            ),
-          ],
+              BoxShadow(
+                color: colorScheme.shadow.withValues(alpha: 0.35),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(borderRadius),
+                child: SongArtworkWidget(
+                  metadata: metadata,
+                  size: imageSize,
+                  errorWidgetIconSize: size.width / 8,
+                  borderRadius: borderRadius,
+                ),
+              ),
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: _AudioQualityBadge(metadata: metadata),
+              ),
+            ],
+          ),
         ),
       ),
       backWidget: Container(

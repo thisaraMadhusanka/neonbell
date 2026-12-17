@@ -29,6 +29,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/local_files_service.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/app_utils.dart';
@@ -339,10 +340,10 @@ class PlayerControlButtons extends StatelessWidget {
           padding: buttonPadding,
           style: IconButton.styleFrom(
             backgroundColor: value
-                ? colorScheme.primary
-                : colorScheme.surfaceContainerHighest,
+                ? DynamicAccent.instance.accent.value
+                : Colors.white.withValues(alpha: 0.10),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
           onPressed: () {
@@ -390,10 +391,10 @@ class PlayerControlButtons extends StatelessWidget {
               padding: buttonPadding,
               style: IconButton.styleFrom(
                 backgroundColor: isActive
-                    ? colorScheme.primary
-                    : colorScheme.surfaceContainerHighest,
+                    ? DynamicAccent.instance.accent.value
+                    : Colors.white.withValues(alpha: 0.10),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
               onPressed: () {
@@ -465,16 +466,10 @@ class _PlaybackControlsRow extends StatelessWidget {
                   ),
                   SizedBox(width: buttonSpacing),
                   PlaybackIconButton(
-                    iconColor: colorScheme.onPrimary,
-                    backgroundColor: colorScheme.primary,
+                    iconColor: Colors.white,
+                    backgroundColor: DynamicAccent.instance.accent.value,
                     iconSize: controlIconSize,
                     padding: playPadding,
-                    shape: const StarBorder(
-                      points: 8,
-                      pointRounding: 0.8,
-                      valleyRounding: 0.2,
-                      innerRadiusRatio: 0.6,
-                    ),
                   ),
                   SizedBox(width: buttonSpacing),
                   _PlaybackControlButton(
@@ -539,9 +534,9 @@ class _PlaybackControlButton extends StatelessWidget {
       iconSize: controlIconSize * 0.65,
       onPressed: isEnabled ? onPressed : null,
       style: IconButton.styleFrom(
-        backgroundColor: colorScheme.surfaceContainerHighest,
-        disabledBackgroundColor: colorScheme.surfaceContainerHighest,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: Colors.white.withValues(alpha: 0.10),
+        disabledBackgroundColor: Colors.white.withValues(alpha: 0.10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         padding: buttonPadding,
         minimumSize: Size(minButtonSize, minButtonSize),
       ),

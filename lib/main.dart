@@ -42,6 +42,7 @@ import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/local_files_service.dart';
 import 'package:musify/services/local_sync_service.dart';
 import 'package:musify/services/logger_service.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/playlist_sharing.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
@@ -377,6 +378,9 @@ Future<void> initialisation() async {
       JustAudioMediaKit.ensureInitialized();
       audioHandler = MusifyAudioHandler();
     }
+
+    // NEONBELL: app colour follows the playing song's artwork.
+    DynamicAccent.instance.attach(audioHandler.mediaItem);
 
     audioHandler.onLocalFileUnavailable = () {
       final context = NavigationManager.parentNavigatorKey.currentContext;

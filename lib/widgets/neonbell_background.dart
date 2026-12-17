@@ -1,16 +1,17 @@
+// NEONBELL animated background.
+//
+// The whole app colour follows the currently playing song's
+// artwork (DynamicAccent): soft drifting blobs in the artwork
+// colour + a hue-shifted companion over a darkened version of the
+// same hue, tweening ~800ms on track change. Idle base is neon
+// blue/violet. A dark scrim keeps foreground text AA-readable.
+
 import 'dart:math' as math;
 
-import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/main.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 
-/// Spotify-like animated neon gradient background for NEONBELL.
-///
-/// Two soft neon blobs (magenta / violet, with a volt hint) drift slowly
-/// over the near-black base. The hue mix shifts per currently playing
-/// track (hash of title + artist), so the background colour changes with
-/// the song. A dark scrim keeps text contrast AA on the dark base.
 class NeonBellBackground extends StatefulWidget {
   const NeonBellBackground({super.key, required this.child});
 
@@ -39,95 +40,95 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
     super.dispose();
   }
 
-  /// Deterministic 0..1 seed from the playing track, 0 when idle.
-  double _seedFor(MediaItem? item) {
-    if (item == null) return 0;
-    final key = '${item.title}|${item.artist ?? ''}';
-    var hash = 0;
-    for (final unit in key.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
-    }
-    return (hash % 1000) / 1000.0;
+  Color _shiftHue(Color color, double degrees) {
+    final hsl = HSLColor.fromColor(color);
+    final hue = (hsl.hue + degrees) % 360;
+    return hsl.withHue(hue < 0 ? hue + 360 : hue).toColor();
   }
 
-  Color _shift(Color color, double seed, double amount) {
+  Color _darken(Color color, double lightness) {
     final hsl = HSLColor.fromColor(color);
-    final hue = (hsl.hue + (seed - 0.5) * 2 * amount) % 360;
-    return hsl.withHue(hue < 0 ? hue + 360 : hue).toColor();
+    return hsl
+        .withLightness(lightness)
+        .withSaturation((hsl.saturation * 0.85).clamp(0.25, 0.9))
+        .toColor();
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<MediaItem?>(
-      stream: audioHandler.mediaItem,
-      builder: (context, snapshot) {
-        final seed = _seedFor(snapshot.data);
-        return TweenAnimationBuilder<double>(
-          tween: Tween<double>(end: seed),
-          duration: const Duration(milliseconds: 1200),
-          curve: Curves.easeInOut,
-          builder: (context, animatedSeed, _) {
-            final magenta = _shift(NeonBellColors.primary, animatedSeed, 45);
-            final violet = _shift(NeonBellColors.secondary, animatedSeed, 60);
-            final volt = _shift(NeonBellColors.tertiary, animatedSeed, 25);
-            return AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final t = _controller.value * math.pi * 2;
-                return DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: NeonBellColors.surface,
+    return DynamicAccentBuilder(
+      builder: (context, accent) {
+        final companion = _shiftHue(accent, 42);
+        final deep = _darken(accent, 0.07);
+        return AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final t = _controller.value * math.pi * 2;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color.alphaBlend(
+                      accent.withValues(alpha: 0.28),
+                      NeonBellColors.surface,
+                    ),
+                    deep,
+                    NeonBellColors.surface,
+                  ],
+                  stops: const [0, 0.55, 1],
+                ),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _blob(
+                    alignment: Alignment(
+                      -0.9 + 0.35 * math.sin(t),
+                      -1.0 + 0.25 * math.cos(t),
+                    ),
+                    color: accent,
+                    alpha: 0.45,
                   ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _blob(
-                        alignment: Alignment(
-                          -0.9 + 0.35 * math.sin(t),
-                          -1.0 + 0.25 * math.cos(t),
-                        ),
-                        color: magenta,
-                        alpha: 0.42,
-                      ),
-                      _blob(
-                        alignment: Alignment(
-                          1.0 + 0.3 * math.cos(t * 0.8),
-                          -0.35 + 0.35 * math.sin(t * 0.8),
-                        ),
-                        color: violet,
-                        alpha: 0.38,
-                      ),
-                      _blob(
-                        alignment: Alignment(
-                          0.55 * math.sin(t * 0.6 + 2),
-                          1.05 + 0.2 * math.cos(t * 0.6),
-                        ),
-                        color: volt,
-                        alpha: 0.14,
-                      ),
-                      // Scrim: keeps foreground text AA-readable.
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0x3307060B),
-                              Color(0xB307060B),
-                              Color(0xF207060B),
-                            ],
-                            stops: [0, 0.55, 1],
-                          ),
-                        ),
-                      ),
-                      child!,
-                    ],
+                  _blob(
+                    alignment: Alignment(
+                      1.0 + 0.3 * math.cos(t * 0.8),
+                      -0.35 + 0.35 * math.sin(t * 0.8),
+                    ),
+                    color: companion,
+                    alpha: 0.38,
                   ),
-                );
-              },
-              child: widget.child,
+                  _blob(
+                    alignment: Alignment(
+                      0.55 * math.sin(t * 0.6 + 2),
+                      1.05 + 0.2 * math.cos(t * 0.6),
+                    ),
+                    color: accent,
+                    alpha: 0.16,
+                  ),
+                  // Scrim: keeps foreground text AA-readable even
+                  // over bright artwork colours.
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x2607060B),
+                          Color(0x9907060B),
+                          Color(0xE607060B),
+                        ],
+                        stops: [0, 0.55, 1],
+                      ),
+                    ),
+                  ),
+                  child!,
+                ],
+              ),
             );
           },
+          child: widget.child,
         );
       },
     );

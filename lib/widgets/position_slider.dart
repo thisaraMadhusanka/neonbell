@@ -19,9 +19,12 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/position_data.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/utilities/formatter.dart';
 
 PositionData _positionData = PositionData(
@@ -73,23 +76,23 @@ class _PositionSliderState extends State<PositionSlider> {
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Slider(
-              value: currentValue.clamp(0.0, maxDuration),
-              onChanged: (value) {
+            _WaveformSeekBar(
+              progress: maxDuration <= 0
+                  ? 0
+                  : (currentValue / maxDuration).clamp(0.0, 1.0),
+              seed: _currentMediaId?.hashCode ?? 0,
+              onSeekFraction: (fraction) {
                 setState(() {
                   _isDragging = true;
-                  _dragValue = value;
+                  _dragValue = fraction * maxDuration;
                 });
               },
-              onChangeEnd: (value) {
-                audioHandler.seek(Duration(seconds: value.toInt()));
-                setState(() {
-                  _isDragging = false;
-                });
+              onSeekEnd: (fraction) {
+                audioHandler.seek(
+                  Duration(seconds: (fraction * maxDuration).round()),
+                );
+                setState(() => _isDragging = false);
               },
-              max: maxDuration,
-              semanticFormatterCallback: (value) =>
-                  formatDuration(value.toInt()),
             ),
             _buildPositionRow(context, _positionData),
           ],
@@ -114,6 +117,76 @@ class _PositionSliderState extends State<PositionSlider> {
           Text(positionText, style: _textStyle),
           Text(durationText, style: _textStyle),
         ],
+      ),
+    );
+  }
+}
+
+/// Waveform-style progress: deterministic bars (seeded by track id,
+/// not real audio analysis), played portion in the artwork accent,
+/// tap or drag to seek.
+class _WaveformSeekBar extends StatelessWidget {
+  const _WaveformSeekBar({
+    required this.progress,
+    required this.seed,
+    required this.onSeekFraction,
+    required this.onSeekEnd,
+  });
+
+  final double progress;
+  final int seed;
+  final ValueChanged<double> onSeekFraction;
+  final ValueChanged<double> onSeekEnd;
+
+  static const int _barCount = 48;
+
+  double _fraction(Offset local, double width) =>
+      width <= 0 ? 0 : (local.dx / width).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final random = math.Random(seed);
+    final heights = List<double>.generate(_barCount, (i) {
+      final wave = 0.45 + 0.35 * math.sin(i * 0.55) + random.nextDouble() * 0.3;
+      return wave.clamp(0.18, 1.0);
+    });
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => onSeekEnd(_fraction(d.localPosition, width)),
+            onHorizontalDragUpdate: (d) =>
+                onSeekFraction(_fraction(d.localPosition, width)),
+            onHorizontalDragEnd: (_) => onSeekEnd(progress),
+            child: SizedBox(
+              height: 44,
+              child: DynamicAccentBuilder(
+                builder: (context, accent) => Row(
+                  children: [
+                    for (var i = 0; i < _barCount; i++) ...[
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          height: 6 + heights[i] * 30,
+                          decoration: BoxDecoration(
+                            color: (i + 0.5) / _barCount <= progress
+                                ? accent
+                                : Colors.white.withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                      if (i != _barCount - 1) const SizedBox(width: 2.5),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

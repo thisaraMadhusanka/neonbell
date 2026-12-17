@@ -23,6 +23,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 
 /// Play and shuffle whatever the page is about, shared by the playlist and the
 /// artist pages. While [isLoading] the songs are still being read, so both
@@ -43,7 +44,10 @@ class PlaylistActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final accent = DynamicAccent.instance.accent.value;
+    final onAccent = accent.computeLuminance() > 0.35
+        ? Colors.black
+        : Colors.white;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -51,6 +55,14 @@ class PlaylistActionButtons extends StatelessWidget {
         children: [
           Expanded(
             child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
               icon: isLoading
                   ? const _Spinner()
                   : const Icon(FluentIcons.play_24_filled),
@@ -62,8 +74,14 @@ class PlaylistActionButtons extends StatelessWidget {
           Expanded(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: colorScheme.secondaryContainer,
-                foregroundColor: colorScheme.onSecondaryContainer,
+                // Liquid-glass shuffle button.
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: isLoading
                   ? const _Spinner()

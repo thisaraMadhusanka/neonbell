@@ -53,10 +53,16 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           ? null
           : AudioPipeline(androidAudioEffects: [androidEqualizer]),
       audioLoadConfiguration: const AudioLoadConfiguration(
+        // NEONBELL smooth playback: buffer further ahead and
+        // require a healthier cushion after a stall, trading a
+        // slightly slower start for far fewer mid-song cut-outs
+        // ('kadi kadi') on weak mobile data.
         androidLoadControl: AndroidLoadControl(
-          maxBufferDuration: Duration(seconds: 60),
-          bufferForPlaybackDuration: Duration(milliseconds: 500),
-          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
+          minBufferDuration: Duration(seconds: 30),
+          maxBufferDuration: Duration(seconds: 120),
+          bufferForPlaybackDuration: Duration(milliseconds: 1200),
+          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 6),
+          backBufferDuration: Duration(seconds: 30),
         ),
       ),
     );
@@ -2171,7 +2177,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
       _updatePlaybackState();
 
-      Future.delayed(const Duration(seconds: 2), _preloadUpcomingSongs);
+      Future.delayed(const Duration(milliseconds: 600), _preloadUpcomingSongs);
 
       return true;
     } catch (e, stackTrace) {

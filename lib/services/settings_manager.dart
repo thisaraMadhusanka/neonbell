@@ -72,7 +72,7 @@ final useProxy = ValueNotifier<bool>(
 );
 
 final audioQualitySetting = ValueNotifier<String>(
-  Hive.box('settings').get('audioQuality', defaultValue: 'high'),
+  Hive.box('settings').get('audioQuality', defaultValue: 'medium'),
 );
 
 final showAudioQualityBadge = ValueNotifier<bool>(
@@ -187,7 +187,7 @@ void reloadSettingsFromStorage() {
   showLocalFiles.value = _readShowLocalFiles(settings);
   audioQualitySetting.value = settings.get(
     'audioQuality',
-    defaultValue: 'high',
+    defaultValue: 'medium',
   );
   showAudioQualityBadge.value = settings.get(
     'showAudioQualityBadge',

@@ -34,6 +34,7 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/neonbell/deezer_service.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/neonbell/neonbell_track.dart';
 import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
@@ -142,38 +143,42 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildCategoryChips() {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        itemCount: PhonkCategories.all.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final category = PhonkCategories.all[index];
-          final selected = category.label == _category.label;
-          return ChoiceChip(
-            label: Text(category.label),
-            selected: selected,
-            showCheckmark: false,
-            labelStyle: TextStyle(
-              color: selected ? Colors.black : NeonBellColors.onSurface,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-            selectedColor: NeonBellColors.tertiary,
-            backgroundColor: NeonBellColors.card.withValues(alpha: 0.75),
-            side: BorderSide(
-              color: selected
-                  ? NeonBellColors.tertiary
-                  : NeonBellColors.primary.withValues(alpha: 0.45),
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
-            ),
-            onSelected: (_) => setState(() => _category = category),
-          );
-        },
+    return DynamicAccentBuilder(
+      builder: (context, accent) => SizedBox(
+        height: 44,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          itemCount: PhonkCategories.all.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final category = PhonkCategories.all[index];
+            final selected = category.label == _category.label;
+            return ChoiceChip(
+              label: Text(category.label),
+              selected: selected,
+              showCheckmark: false,
+              labelStyle: TextStyle(
+                color: selected
+                    ? (accent.computeLuminance() > 0.35
+                          ? Colors.black
+                          : Colors.white)
+                    : NeonBellColors.onSurface,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+              selectedColor: accent,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              side: BorderSide(
+                color: selected ? accent : Colors.white.withValues(alpha: 0.18),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              onSelected: (_) => setState(() => _category = category),
+            );
+          },
+        ),
       ),
     );
   }
@@ -425,24 +430,20 @@ class _NeonBellHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ShaderMask(
-            shaderCallback: (bounds) => const LinearGradient(
-              colors: [
-                NeonBellColors.primary,
-                NeonBellColors.secondary,
-                NeonBellColors.tertiary,
-              ],
-            ).createShader(bounds),
-            child: const Text(
-              'NEONBELL',
-              style: TextStyle(
-                fontFamily: 'paytoneOne',
-                fontSize: 40,
-                letterSpacing: 1.5,
-                color: Colors.white,
-                shadows: [
-                  Shadow(color: NeonBellColors.primary, blurRadius: 22),
-                ],
+          DynamicAccentBuilder(
+            builder: (context, accent) => ShaderMask(
+              shaderCallback: (bounds) => LinearGradient(
+                colors: [accent, NeonBellColors.secondary, Colors.white],
+              ).createShader(bounds),
+              child: Text(
+                'NEONBELL',
+                style: TextStyle(
+                  fontFamily: 'paytoneOne',
+                  fontSize: 40,
+                  letterSpacing: 1.5,
+                  color: Colors.white,
+                  shadows: [Shadow(color: accent, blurRadius: 22)],
+                ),
               ),
             ),
           ),
@@ -487,110 +488,118 @@ class _TrackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Material(
-        color: NeonBellColors.card.withValues(alpha: isCurrent ? 0.92 : 0.62),
-        borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(NeonBellShape.radiusSm),
-                  child: track.artworkUrl == null
-                      ? Container(
-                          width: 54,
-                          height: 54,
-                          color: NeonBellColors.sheet,
-                          child: const Icon(
-                            FluentIcons.music_note_2_24_filled,
-                            color: NeonBellColors.primary,
-                          ),
-                        )
-                      : CachedNetworkImage(
-                          width: 54,
-                          height: 54,
-                          fit: BoxFit.cover,
-                          imageUrl: track.artworkUrl!,
-                          placeholder: (_, _) => Container(
+    return ValueListenableBuilder<Color>(
+      valueListenable: DynamicAccent.instance.accent,
+      builder: (context, accent, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Material(
+          color: Colors.white.withValues(alpha: isCurrent ? 0.14 : 0.07),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
+            side: BorderSide(
+              color: isCurrent
+                  ? accent.withValues(alpha: 0.65)
+                  : Colors.white.withValues(alpha: 0.14),
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(NeonBellShape.radiusSm),
+                    child: track.artworkUrl == null
+                        ? Container(
                             width: 54,
                             height: 54,
                             color: NeonBellColors.sheet,
-                          ),
-                          errorWidget: (_, _, _) => Container(
-                            width: 54,
-                            height: 54,
-                            color: NeonBellColors.sheet,
-                            child: const Icon(
+                            child: Icon(
                               FluentIcons.music_note_2_24_filled,
-                              color: NeonBellColors.primary,
+                              color: accent,
+                            ),
+                          )
+                        : CachedNetworkImage(
+                            width: 54,
+                            height: 54,
+                            fit: BoxFit.cover,
+                            imageUrl: track.artworkUrl!,
+                            placeholder: (_, _) => Container(
+                              width: 54,
+                              height: 54,
+                              color: NeonBellColors.sheet,
+                            ),
+                            errorWidget: (_, _, _) => Container(
+                              width: 54,
+                              height: 54,
+                              color: NeonBellColors.sheet,
+                              child: Icon(
+                                FluentIcons.music_note_2_24_filled,
+                                color: accent,
+                              ),
                             ),
                           ),
-                        ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isCurrent
-                              ? NeonBellColors.tertiary
-                              : NeonBellColors.onSurface,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: NeonBellColors.neutral,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
                   ),
-                ),
-                Text(
-                  _durationLabel,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    color: NeonBellColors.neutral,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                if (isResolving)
-                  const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      color: NeonBellColors.tertiary,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isCurrent
+                                ? accent
+                                : NeonBellColors.onSurface,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          track.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: NeonBellColors.neutral,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
-                  )
-                else
-                  Icon(
-                    isCurrent
-                        ? FluentIcons.speaker_2_24_filled
-                        : FluentIcons.play_circle_24_filled,
-                    color: isCurrent
-                        ? NeonBellColors.tertiary
-                        : NeonBellColors.primary,
-                    size: 30,
                   ),
-              ],
+                  Text(
+                    _durationLabel,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                      color: NeonBellColors.neutral,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  if (isResolving)
+                    SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: accent,
+                      ),
+                    )
+                  else
+                    Icon(
+                      isCurrent
+                          ? FluentIcons.speaker_2_24_filled
+                          : FluentIcons.play_circle_24_filled,
+                      color: isCurrent ? accent : accent,
+                      size: 30,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

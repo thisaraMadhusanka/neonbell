@@ -1,132 +1,68 @@
 <div align="center">
-<img src="https://github.com/gokadzev/Musify/raw/master/.github/assets/Musify-banner.png" width="100%">
 
-# Musify
+# 🔔 NEONBELL
 
-Unlock the full potential of music: Stream effortlessly with one app!
+**Phonk only. Cowbell loud.**
 
-[![Stars](https://img.shields.io/github/stars/gokadzev/Musify?style=flat-square&color=D3BEAB)](https://github.com/gokadzev/Musify/stargazers)
-[![Forks](https://img.shields.io/github/forks/gokadzev/Musify?style=flat-square&color=D3BEAB)](https://github.com/gokadzev/Musify/fork)
-[![Downloads](https://img.shields.io/github/downloads/gokadzev/Musify/total?style=flat-square&color=D3BEAB)](https://github.com/gokadzev/Musify/releases)
-[![GitHub release](https://img.shields.io/github/v/release/gokadzev/Musify?color=D3BEAB)](https://github.com/gokadzev/Musify/releases)
-[![License](https://img.shields.io/github/license/gokadzev/Musify?color=D3BEAB)](LICENSE)
+A neon phonk music player for Android, Windows and Linux.
 
----
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/thisaraMadhusanka/neonbell?color=FF3FD0)](https://github.com/thisaraMadhusanka/neonbell/releases)
 
-<a href="https://ko-fi.com/gokadzev" target="_blank" title="ko-fi">
-  <img src="https://github.com/user-attachments/assets/1c204507-d124-4b34-878b-96c39c9bb3f8"  alt="ko-fi badge" style="width: 150px;">
-</a>
-
-
+</div>
 
 ---
+
+## What is NEONBELL?
+
+NEONBELL is a phonk-specialised music player. The home screen is built
+around phonk categories — Trending, Brazilian, Drift, Gym, Chill, Slowed,
+Hardtekk, Future and Memphis — with live song feeds, no song database to
+maintain. A **Phonk Only** toggle in Settings switches between phonk-only
+mode and all-songs mode (suggested playlists, recommendations and normal
+search). Favourites live right on the home screen.
+
+The interface is a liquid-glass neon design whose colour follows the
+artwork of the song that is playing.
 
 ## Features
 
-<center>
-
-Online song search with suggestions <br/>
-Offline listening support <br/>
-Import & export your data and never lose it <br/>
-Optional local-network sync between your devices <br/>
-Add custom playlists with link <br/>
-Listening Recaps <br/>
-Spotify playlist import <br/>
-Radio stations <br/>
-Optimized sound experience <br/>
-SponsorBlock support <br/>
-Lyrics support <br/>
-No ads <br/>
-No subscriptions <br/>
-Built-in updater <br/>
-Built-in equalizer with presets <br/>
-21 supported languages <br/>
-Material UI & accent colors & dynamic colors (Android 12+) <br/>
-
-</center>
-
-
----
-
-## Screenshots
-
-| ![Screenshot 1](https://raw.githubusercontent.com/gokadzev/Musify/master/fastlane/metadata/android/en-US/images/phoneScreenshots/01.jpg) | ![Screenshot 2](https://raw.githubusercontent.com/gokadzev/Musify/master/fastlane/metadata/android/en-US/images/phoneScreenshots/02.jpg) | ![Screenshot 3](https://raw.githubusercontent.com/gokadzev/Musify/master/fastlane/metadata/android/en-US/images/phoneScreenshots/03.jpg) | ![Screenshot 4](https://raw.githubusercontent.com/gokadzev/Musify/master/fastlane/metadata/android/en-US/images/phoneScreenshots/04.jpg) |
-|----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-
----
-
-## Supported platforms
-
-| Platform | Status |
-|----------|--------|
-| Android  | ✅ Supported |
-| Linux    | ✅  Supported |
-| Windows    | ✅  Supported |
-| IOS    | ❌ Unsupported |
-
----
+- 🎧 Phonk category home with live feeds (Deezer catalog, official APIs)
+- 🔀 **Phonk Only** toggle — phonk-only or all songs, switch instantly
+- ❤️ Favourites section on the home screen
+- 🫧 Liquid-glass UI, floating glass navigation, glass mini player
+- 🎨 Dynamic colour — the whole app takes the playing song's artwork colour
+- 🌊 Animated neon gradient background, per-song colour shift
+- 🔍 Phonk-scoped search (normal search when Phonk Only is off)
+- 📱 Android · 🪟 Windows · 🐧 Linux from one Flutter codebase
+- 💾 Local favourites, playlists and history (Hive)
 
 ## Download
 
+Grab the latest build from
+[**Releases**](https://github.com/thisaraMadhusanka/neonbell/releases):
+`NEONBELL-android.apk`, `NEONBELL-windows-x64.zip` or
+`NEONBELL-linux-x64.tar.gz`. Every push to `master` builds and publishes
+a new release automatically.
 
-[<img src="https://github.com/gokadzev/Musify/raw/master/.github/assets/get-it-on-github.png" alt="Get it on Github" height="80">](https://github.com/gokadzev/Musify/releases/latest)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on Fdroid" height="80">](https://f-droid.org/packages/com.gokadzev.musify.fdroid)
+## Build from source
 
-
----
-
-## Contributors
-
-Special thanks to all contributors for their time and effort.
-
-<a href="https://github.com/gokadzev/Musify/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=gokadzev/Musify" alt="Contributors"/>
-</a>
-
-
----
-
-## Contribute
-
-Contributions are always welcome. Please read our [contributing guidelines](https://github.com/gokadzev/Musify/blob/master/CONTRIBUTING.md) before contributing.
-
----
-
-## F.A.Q
-
-You can see frequently asked questions and their answers [here](https://github.com/gokadzev/Musify/discussions/728).
-
----
-
-## Credits
-
-[Musify](https://github.com/Harsh-23/Musify) - Original inspiration for the concept and name. It is now completely reimplemented with new design and branding.
-
-
----
-
-## License
-
-```
-Copyright © 2026 Valeri Gokadze
-
-Musify is free software licensed under GPL v3.0. You may use, modify, and distribute
-this software freely, but must keep the source code open and publicly available, retain
-all copyright notices, disclose all changes made, and use the same GPL v3.0 license.
-
-Prohibited: Closed-source distributions or commercial redistribution of modified versions.
+```bash
+flutter pub get
+flutter run                 # phone / desktop
+flutter build apk --debug --flavor github
+flutter build windows --release
+flutter build linux --release
 ```
 
-See the [GNU General Public License](https://github.com/gokadzev/Musify/blob/master/LICENSE) for full details.
+Optional: a YouTube Data API key can be supplied at build time with
+`--dart-define=YOUTUBE_API_KEY=...` (never commit a key).
 
----
+## Credits & licence
 
-## Disclaimer
+NEONBELL is a fork of [**Musify**](https://github.com/gokadzev/Musify)
+by Valeri Gokadze, specialised for phonk with a new identity, home,
+search scoping and glass UI. Huge thanks to the Musify project.
 
-```
-Musify and its contributors do not host, own, or distribute any copyrighted audio content.
-The app provides access to content through plugins and external sources. All trademarks, songs, audio files, and related content remain the property of their respective owners and are protected by applicable copyright laws.
-Included plugins are provided for interoperability and educational purposes only. Users are solely responsible for ensuring that their use of the app complies with local laws, copyright regulations, and the terms of service of the respective content providers.
-The developers of Musify do not encourage or endorse copyright infringement and assume no liability for misuse of the software or third-party plugins.
-```
----
+Licensed under the **GNU General Public License v3.0** — see
+[LICENSE](LICENSE). NEONBELL is not affiliated with Musify.
