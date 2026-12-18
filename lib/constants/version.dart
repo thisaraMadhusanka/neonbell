@@ -7,7 +7,7 @@
 /// The GitHub release for this version is named `NEONBELL v1.1.0` and
 /// tagged `v1.1.0+<build>` (see [neonbellBuild]); the workflow reads
 /// this constant, so bump it here and the release naming follows.
-const appVersion = '1.1.3';
+const appVersion = '1.1.4';
 
 /// User-facing version label, e.g. `v1.1.0`.
 const appVersionLabel = 'v$appVersion';

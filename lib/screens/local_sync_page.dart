@@ -292,6 +292,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,

@@ -86,6 +86,7 @@ class SettingsPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -134,7 +135,7 @@ class SettingsPage extends StatelessWidget {
                     : 'OFF: all songs — suggested, recommended, any search',
                 borderRadius: commonCustomBarRadiusFirst,
                 backgroundColor: Colors.white.withValues(alpha: 0.08),
-                iconColor: accent,
+                iconColor: Colors.white,
                 textColor: NeonBellColors.onSurface,
                 trailing: Switch(
                   inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
@@ -176,7 +177,7 @@ class SettingsPage extends StatelessWidget {
                           'country (Phonk OFF home)'
                     : 'Auto: detecting from IP…',
                 backgroundColor: Colors.white.withValues(alpha: 0.08),
-                iconColor: accent,
+                iconColor: Colors.white,
                 textColor: NeonBellColors.onSurface,
                 onTap: () => _showCountryPicker(context),
               ),
@@ -191,7 +192,7 @@ class SettingsPage extends StatelessWidget {
                 'NEONBELL $appVersionLabel — updates from '
                 'our GitHub releases',
             backgroundColor: Colors.white.withValues(alpha: 0.08),
-            iconColor: accent,
+            iconColor: Colors.white,
             textColor: NeonBellColors.onSurface,
             onTap: () => checkAppUpdates(manual: true, context: context),
           ),
@@ -261,7 +262,7 @@ class SettingsPage extends StatelessWidget {
                     ? 'ON: app colour follows the playing song artwork'
                     : 'OFF: your chosen accent colour below',
                 backgroundColor: Colors.white.withValues(alpha: 0.08),
-                iconColor: accent,
+                iconColor: Colors.white,
                 textColor: NeonBellColors.onSurface,
                 trailing: Switch(
                   inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
@@ -293,7 +294,7 @@ class SettingsPage extends StatelessWidget {
                     ? 'ON: background light follows the real beat'
                     : 'OFF: simulated beat light',
                 backgroundColor: Colors.white.withValues(alpha: 0.08),
-                iconColor: accent,
+                iconColor: Colors.white,
                 textColor: NeonBellColors.onSurface,
                 trailing: Switch(
                   inactiveTrackColor: Colors.white.withValues(alpha: 0.08),

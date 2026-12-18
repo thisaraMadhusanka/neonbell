@@ -1040,11 +1040,20 @@ Future<bool> makeSongOffline(dynamic song) async {
       audioCodec = audioManifest.audioCodec;
 
       final stream = ytClient.videos.streamsClient.get(audioManifest);
-      fileStream = audioFile.openWrite();
+      // Download to a .part file first: an interrupted download
+      // must never leave a corrupt file at the final path that
+      // playback then treats as a valid offline song.
+      final partFile = File('${audioFile.path}.part');
+      fileStream = partFile.openWrite();
       await stream.pipe(fileStream);
       await fileStream.flush();
       await fileStream.close();
       fileStream = null;
+      if (!await partFile.exists() || await partFile.length() == 0) {
+        throw StateError('Downloaded audio file is empty');
+      }
+      if (await audioFile.exists()) await audioFile.delete();
+      await partFile.rename(audioFile.path);
     } catch (e, stackTrace) {
       logger.log(
         'Error downloading audio file',
@@ -1054,8 +1063,9 @@ Future<bool> makeSongOffline(dynamic song) async {
       try {
         await fileStream?.close();
       } catch (_) {}
-      if (await audioFile.exists()) {
-        await audioFile.delete();
+      final partFile = File('${audioFile.path}.part');
+      if (await partFile.exists()) {
+        await partFile.delete();
       }
       return false;
     }

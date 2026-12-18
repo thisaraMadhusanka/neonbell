@@ -198,6 +198,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,

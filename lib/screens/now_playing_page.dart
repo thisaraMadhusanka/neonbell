@@ -67,7 +67,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               final metadata = snapshot.data!;
               return Column(
                 children: [
-                  _buildAppBar(context),
+                  _buildAppBar(context, metadata),
                   Expanded(
                     child: isLargeScreen
                         ? _DesktopLayout(
@@ -95,7 +95,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     );
   }
 
-  Widget _buildAppBar(BuildContext context) {
+  Widget _buildAppBar(BuildContext context, MediaItem metadata) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
@@ -106,6 +106,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             iconSize: 26,
             tooltip: 'Close player',
             onPressed: () => Navigator.pop(context),
+          ),
+          const Spacer(),
+          PlayerMoreMenu(
+            metadata: metadata,
+            lyricsController: _lyricsController,
           ),
         ],
       ),

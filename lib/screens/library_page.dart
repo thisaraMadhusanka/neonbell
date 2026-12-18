@@ -120,6 +120,7 @@ class _LibraryPageState extends State<LibraryPage> {
         final colorScheme = Theme.of(context).colorScheme;
         return Scaffold(
           backgroundColor: Colors.transparent,
+          extendBodyBehindAppBar: true,
           appBar: AppBar(
             surfaceTintColor: Colors.transparent,
             scrolledUnderElevation: 0,
@@ -183,6 +184,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,

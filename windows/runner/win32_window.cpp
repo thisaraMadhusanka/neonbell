@@ -422,4 +422,10 @@ void Win32Window::UpdateTheme(HWND const window) {
     DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
                           &enable_dark_mode, sizeof(enable_dark_mode));
   }
+  // NEONBELL v1.1.4: rounded window corners on Windows 11
+  // (DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2).
+  // Windows 10 ignores the attribute (no-op, stays square).
+  const DWORD corner_preference = 2;
+  DwmSetWindowAttribute(window, static_cast<DWMWINDOWATTRIBUTE>(33),
+                        &corner_preference, sizeof(corner_preference));
 }

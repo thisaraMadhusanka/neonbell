@@ -21,10 +21,10 @@
 
 import 'package:audio_service/audio_service.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
+import 'package:musify/screens/equalizer_page.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/local_files_service.dart';
 import 'package:musify/services/playlist_download_service.dart';
@@ -37,6 +37,7 @@ import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/playlist_dialogs.dart';
 import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/queue_list_view.dart';
+import 'package:share_plus/share_plus.dart';
 
 class BottomActionsRow extends StatefulWidget {
   const BottomActionsRow({
@@ -144,7 +145,6 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final l10n = context.l10n!;
 
     final screenWidth = MediaQuery.sizeOf(context).width;
     final responsiveIconSize = screenWidth < 360
@@ -156,103 +156,42 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
       builder: (context, snapshot) {
         final queue = snapshot.data ?? [];
 
+        // v1.1.4 (frosted-glass-glow skill: white 8% fill, 18% rim,
+        // legible without glow): only four clear white labelled
+        // actions in the liquid-glass pill. Sleep/EQ/Share/Lyrics
+        // live in the top-right ⋮ menu (PlayerMoreMenu).
         final actions = <Widget>[
           if (!isRadioStation && !isLocalFile)
-            _buildActionButton(
-              context: context,
-              icon: FluentIcons.cloud_arrow_down_24_regular,
-              activeIcon: FluentIcons.cloud_off_24_filled,
-              colorScheme: colorScheme,
+            _labelled(
+              context,
+              icon: FluentIcons.arrow_download_24_regular,
+              activeIcon: FluentIcons.arrow_download_24_filled,
+              label: 'Download',
               size: responsiveIconSize,
               statusNotifier: _songOfflineStatus,
               onPressed: audioId == null
                   ? null
                   : () => _toggleOffline(
+                      context,
                       _songOfflineStatus,
                       audioId,
                       widget.metadata,
                     ),
-              tooltip: l10n.makeOffline,
             ),
-          _buildSleepTimerButton(context, colorScheme, responsiveIconSize),
-          // Equalizer entry (Android + desktop; iOS has no backend).
-          if (isAndroidPlatform || isDesktopPlatform)
-            _buildSimpleActionButton(
-              context: context,
-              icon: FluentIcons.data_histogram_24_regular,
-              colorScheme: colorScheme,
-              size: responsiveIconSize,
-              onPressed: () => context.push('/settings/equalizer'),
-              tooltip: l10n.equalizer,
-            ),
-          if (!offlineMode.value && !isRadioStation && !isLocalFile)
-            _buildSimpleActionButton(
-              context: context,
-              icon: FluentIcons.album_add_24_regular,
-              colorScheme: colorScheme,
-              size: responsiveIconSize,
-              onPressed: () => showAddToPlaylistDialog(
-                context,
-                song: mediaItemToMap(widget.metadata),
-              ),
-              tooltip: l10n.addToPlaylist,
-            ),
-          if (queue.isNotEmpty && !isRadioStation && !widget.isLargeScreen)
-            _buildSimpleActionButton(
-              context: context,
-              icon: FluentIcons.apps_list_24_filled,
-              colorScheme: colorScheme,
-              size: responsiveIconSize,
-              onPressed: () => showCustomBottomSheet(
-                context,
-                const QueueWidget(isBottomSheet: true),
-              ),
-              tooltip: l10n.queue,
-            ),
-          if (!offlineMode.value && !isLocalFile) ...[
-            if (!isRadioStation)
-              // Lyrics: square squircle glass, icon only,
-              // same footprint as the other action buttons.
-              Tooltip(
-                message: l10n.lyrics,
-                child: Material(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: InkWell(
-                    onTap: () => widget.lyricsController.flipcard(),
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      width: responsiveIconSize + 20,
-                      height: responsiveIconSize + 20,
-                      child: Icon(
-                        FluentIcons.text_quote_24_filled,
-                        size: responsiveIconSize,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            _buildActionButton(
-              context: context,
+          if (!offlineMode.value && !isLocalFile)
+            _labelled(
+              context,
               icon: FluentIcons.heart_24_regular,
               activeIcon: FluentIcons.heart_24_filled,
-              colorScheme: colorScheme,
+              label: 'Like',
               size: responsiveIconSize,
               statusNotifier: _songLikeStatus,
               activeColor: colorScheme.primary,
               onPressed: () async {
                 final id = audioId;
                 if (id == null) return;
-
                 final originalValue = _songLikeStatus.value;
                 _songLikeStatus.value = !originalValue;
-
                 try {
                   if (isRadioStation) {
                     if (originalValue) {
@@ -268,20 +207,38 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
                     );
                   }
                 } catch (e) {
-                  _songLikeStatus.value = originalValue; // revert on failure
+                  _songLikeStatus.value = originalValue;
                   logger.log('Error toggling like status', error: e);
                 }
               },
-              tooltip: l10n.likedSongs,
             ),
-          ],
+          if (!offlineMode.value && !isRadioStation && !isLocalFile)
+            _labelled(
+              context,
+              icon: FluentIcons.add_24_regular,
+              label: 'Add',
+              size: responsiveIconSize,
+              onPressed: () => showAddToPlaylistDialog(
+                context,
+                song: mediaItemToMap(widget.metadata),
+              ),
+            ),
+          if (queue.isNotEmpty && !isRadioStation)
+            _labelled(
+              context,
+              icon: FluentIcons.apps_list_24_regular,
+              label: 'Queue',
+              size: responsiveIconSize,
+              onPressed: () => showCustomBottomSheet(
+                context,
+                const QueueWidget(isBottomSheet: true),
+              ),
+            ),
         ];
 
-        // Real liquid glass for this floating action bar (one of the
-        // capped BackdropFilter surfaces: nav, mini player, this).
         return GlassContainer(
           radius: 26,
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: actions,
@@ -291,113 +248,51 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
     );
   }
 
-  Widget _buildActionButton({
-    required BuildContext context,
+  Widget _labelled(
+    BuildContext context, {
     required IconData icon,
-    required IconData activeIcon,
-    required ColorScheme colorScheme,
+    IconData? activeIcon,
+    required String label,
     required double size,
-    required ValueNotifier<bool> statusNotifier,
-    required VoidCallback? onPressed,
+    ValueNotifier<bool>? statusNotifier,
     Color? activeColor,
-    String? tooltip,
+    required VoidCallback? onPressed,
   }) {
+    Widget build(bool isActive) => InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isActive && activeIcon != null ? activeIcon : icon,
+              size: size,
+              color: isActive && activeColor != null
+                  ? activeColor
+                  : Colors.white,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (statusNotifier == null) return build(false);
     return ValueListenableBuilder<bool>(
       valueListenable: statusNotifier,
-      builder: (_, isActive, __) {
-        return IconButton(
-          icon: Icon(
-            isActive ? activeIcon : icon,
-            color: isActive
-                ? (activeColor ?? colorScheme.primary)
-                : colorScheme.onSurfaceVariant,
-          ),
-          iconSize: size,
-          tooltip: tooltip,
-          style: IconButton.styleFrom(
-            backgroundColor: isActive
-                ? (activeColor ?? colorScheme.primary).withValues(alpha: 0.15)
-                : Colors.transparent,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          onPressed: onPressed,
-        );
-      },
+      builder: (_, isActive, __) => build(isActive),
     );
   }
 
-  Widget _buildSimpleActionButton({
-    required BuildContext context,
-    required IconData icon,
-    required ColorScheme colorScheme,
-    required double size,
-    required VoidCallback onPressed,
-    String? tooltip,
-  }) {
-    return IconButton(
-      icon: Icon(icon, color: colorScheme.onSurfaceVariant),
-      iconSize: size,
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      onPressed: onPressed,
-    );
-  }
-
-  Widget _buildSleepTimerButton(
-    BuildContext context,
-    ColorScheme colorScheme,
-    double size,
-  ) {
-    return ValueListenableBuilder<Duration?>(
-      valueListenable: sleepTimerNotifier,
-      builder: (_, value, __) {
-        final isActive = value != null;
-        return IconButton(
-          icon: Icon(
-            isActive
-                ? FluentIcons.timer_24_filled
-                : FluentIcons.timer_24_regular,
-            color: isActive
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant,
-          ),
-          iconSize: size,
-          tooltip: context.l10n!.sleepTimer,
-          style: IconButton.styleFrom(
-            backgroundColor: isActive
-                ? colorScheme.primary.withValues(alpha: 0.15)
-                : Colors.transparent,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          onPressed: () {
-            if (isActive) {
-              audioHandler.cancelSleepTimer();
-              sleepTimerNotifier.value = null;
-              showToast(
-                context,
-                context.l10n!.sleepTimerCancelled,
-                duration: const Duration(seconds: 1, milliseconds: 500),
-              );
-            } else {
-              _showSleepTimerDialog(context);
-            }
-          },
-        );
-      },
-    );
-  }
 }
 
 Future<void> _toggleOffline(
+  BuildContext context,
   ValueNotifier<bool> status,
   String? audioId,
   MediaItem metadata,
@@ -418,6 +313,14 @@ Future<void> _toggleOffline(
     }
     if (!success) {
       status.value = originalValue;
+      if (context.mounted) {
+        showToast(context, 'Download failed — check connection and retry');
+      }
+    } else if (context.mounted) {
+      showToast(
+        context,
+        originalValue ? 'Removed from offline' : 'Downloaded for offline',
+      );
     }
   } catch (e) {
     status.value = originalValue;
@@ -650,4 +553,115 @@ Widget _buildTimeSelector({
       ],
     ),
   );
+}
+
+/// Top-right ⋮ glass menu: Sleep timer, Equalizer, Share, Lyrics.
+class PlayerMoreMenu extends StatelessWidget {
+  const PlayerMoreMenu({
+    super.key,
+    required this.metadata,
+    required this.lyricsController,
+  });
+  final MediaItem metadata;
+  final dynamic lyricsController;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLive = metadata.extras?['isLive'] == true;
+    return PopupMenuButton<String>(
+      tooltip: 'More',
+      color: const Color(0xE61A1626),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      icon: Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: 0.08),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        ),
+        child: const Icon(
+          FluentIcons.more_vertical_24_regular,
+          color: Colors.white,
+          size: 26,
+        ),
+      ),
+      onSelected: (value) async {
+        switch (value) {
+          case 'sleep':
+            if (sleepTimerNotifier.value != null) {
+              audioHandler.cancelSleepTimer();
+              sleepTimerNotifier.value = null;
+              showToast(context, context.l10n!.sleepTimerCancelled);
+            } else {
+              _showSleepTimerDialog(context);
+            }
+          case 'equalizer':
+            // Direct Navigator push: go_router push from the
+            // Navigator-pushed player landed behind it (EQ "not
+            // working"). This opens on top, mobile + desktop.
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const EqualizerPage(),
+              ),
+            );
+          case 'share':
+            final ytid = metadata.extras?['ytid']?.toString();
+            final link = (ytid != null && ytid.isNotEmpty && !isLive)
+                ? '\nhttps://www.youtube.com/watch?v=$ytid'
+                : '';
+            await SharePlus.instance.share(
+              ShareParams(
+                text: '${metadata.title} — ${metadata.artist ?? ''}$link',
+                subject: metadata.title,
+              ),
+            );
+          case 'lyrics':
+            lyricsController.flipcard();
+        }
+      },
+      itemBuilder: (context) => [
+        _item('sleep', FluentIcons.timer_24_regular, context.l10n!.sleepTimer),
+        if (isAndroidPlatform || isDesktopPlatform)
+          _item(
+            'equalizer',
+            FluentIcons.data_histogram_24_regular,
+            context.l10n!.equalizer,
+          ),
+        _item('share', FluentIcons.share_24_regular, 'Share'),
+        if (!isLive)
+          _item(
+            'lyrics',
+            FluentIcons.text_quote_24_regular,
+            context.l10n!.lyrics,
+          ),
+      ],
+    );
+  }
+
+  PopupMenuItem<String> _item(String value, IconData icon, String label) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              color: Colors.white.withValues(alpha: 0.08),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.18),
+              ),
+            ),
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Text(label, style: const TextStyle(color: Colors.white)),
+        ],
+      ),
+    );
+  }
 }
