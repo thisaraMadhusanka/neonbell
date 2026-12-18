@@ -12,6 +12,8 @@ UI whose colour follows the song that is playing.
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/thisaraMadhusanka/neonbell?color=FF2A5F)](https://github.com/thisaraMadhusanka/neonbell/releases)
 [![Stars](https://img.shields.io/github/stars/thisaraMadhusanka/neonbell?color=FF3FD0)](https://github.com/thisaraMadhusanka/neonbell/stargazers)
+[![Downloads](https://img.shields.io/github/downloads/thisaraMadhusanka/neonbell/total?color=3B5BFF)](https://github.com/thisaraMadhusanka/neonbell/releases)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux-07060B)
 
 **Current version: v1.1.0**
 
@@ -23,10 +25,12 @@ UI whose colour follows the song that is playing.
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/screenshots/home.jpg" width="300" alt="NEONBELL home — suggested playlists and recommendations for your country" />
-  <img src="docs/screenshots/now-playing.jpg" width="300" alt="NEONBELL now playing — artwork colour drives the whole UI" />
-</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.jpg" width="300" alt="NEONBELL home" /><br /><sub><b>Home</b> — suggested playlists &amp; recommendations for your country</sub></td>
+    <td align="center"><img src="docs/screenshots/now-playing.jpg" width="300" alt="NEONBELL now playing" /><br /><sub><b>Now playing</b> — artwork colour drives the whole glass UI</sub></td>
+  </tr>
+</table>
 
 ## What is NEONBELL?
 
@@ -94,7 +98,7 @@ debug key when neither exists — see [docs/SECURITY.md](docs/SECURITY.md).
 NEONBELL is free and open source. If it made your drive louder:
 
 - ⭐ **Star this repo** and share it with a phonk fan — it genuinely helps
-- ☕ **Buy me a coffee:** <!-- TODO: replace YOUR_USERNAME with the real Buy Me a Coffee username --> https://www.buymeacoffee.com/thisaramadhusanka
+- ☕ **Buy me a coffee:** https://www.buymeacoffee.com/thisaramadhusanka
 
 ## Credits & licence
 
