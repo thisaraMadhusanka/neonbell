@@ -128,6 +128,7 @@ class _NeonBellWindowsTitleBarState extends State<NeonBellWindowsTitleBar>
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2.4,
+                        decoration: TextDecoration.none,
                       ),
                     ),
                   ],
@@ -189,8 +190,9 @@ class _TitleBarButtonState extends State<_TitleBarButton> {
         : Colors.white.withValues(alpha: 0.16);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-      child: Tooltip(
-        message: widget.tooltip,
+      child: Semantics(
+        button: true,
+        label: widget.tooltip,
         child: MouseRegion(
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
@@ -201,7 +203,8 @@ class _TitleBarButtonState extends State<_TitleBarButton> {
               side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
             ),
             child: InkWell(
-              onTap: widget.onPressed,
+              onTapDown: (_) => widget.onPressed(),
+              onTap: () {},
               borderRadius: BorderRadius.circular(10),
               child: SizedBox(
                 width: 44,

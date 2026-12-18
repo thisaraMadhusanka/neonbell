@@ -49,10 +49,11 @@ bool FlutterWindow::OnCreate() {
           SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
           result->Success();
         } else if (method == "minimize") {
-          ShowWindow(hwnd, SW_MINIMIZE);
+          PostMessage(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
           result->Success();
         } else if (method == "toggleMaximize") {
-          ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+          PostMessage(hwnd, WM_SYSCOMMAND,
+                      IsZoomed(hwnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
           result->Success();
         } else if (method == "close") {
           PostMessage(hwnd, WM_CLOSE, 0, 0);
@@ -92,7 +93,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return 0;
   }
   // Frameless sizing must not be swallowed by the Flutter engine.
-  if (message == WM_NCCALCSIZE || message == WM_NCHITTEST) {
+  if (message == WM_NCCALCSIZE || message == WM_NCHITTEST ||
+        message == WM_GETMINMAXINFO) {
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
   if (message == WM_SIZE && window_channel_ &&

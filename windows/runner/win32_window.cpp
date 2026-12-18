@@ -276,6 +276,16 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
     }
 
+    case WM_GETMINMAXINFO: {
+      // Small, mobile-like minimum size (DPI-scaled logical px).
+      auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      UINT dpi = GetDpiForWindow(hwnd);
+      if (dpi == 0) dpi = 96;
+      info->ptMinTrackSize.x = MulDiv(380, static_cast<int>(dpi), 96);
+      info->ptMinTrackSize.y = MulDiv(560, static_cast<int>(dpi), 96);
+      return 0;
+    }
+
     case WM_NCHITTEST: {
       const POINT point = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
       return BorderHitTest(hwnd, point);
