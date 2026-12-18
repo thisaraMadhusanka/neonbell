@@ -1,3 +1,6 @@
+# NEONBELL release workflow — paste over .github/workflows/neonbell-release.yml
+# Change vs current: injects NEONBELL_BUILD=run_number (same number as
+# release tag build-N) so in-app update check compares correctly.
 name: NEONBELL Release
 
 on:
@@ -32,7 +35,7 @@ jobs:
           channel: 'stable'
       - run: flutter pub get
       - run: flutter analyze .
-      - run: flutter build apk --debug --flavor github
+      - run: flutter build apk --debug --flavor github --dart-define=NEONBELL_BUILD=${{ github.run_number }}
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-github-debug.apk NEONBELL-android.apk
       - uses: actions/upload-artifact@v4
@@ -67,7 +70,7 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - run: flutter pub get
-      - run: flutter build ${{ matrix.platform }} --release
+      - run: flutter build ${{ matrix.platform }} --release --dart-define=NEONBELL_BUILD=${{ github.run_number }}
       - name: Archive Linux bundle
         if: runner.os == 'Linux'
         run: tar -czf NEONBELL-linux-x64.tar.gz -C build/linux/x64/release/bundle .
