@@ -166,7 +166,7 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
         );
   final rimColor = isLight
       ? Colors.black.withValues(alpha: 0.12)
-      : Colors.white.withValues(alpha: 0.22);
+      : Colors.white.withValues(alpha: 0.18);
   final insetFill = isLight
       ? Colors.white.withValues(alpha: 0.45)
       : Colors.white.withValues(alpha: 0.07);
@@ -222,7 +222,9 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
         color: isLight ? effectiveColorScheme.onSurface : Colors.white,
         letterSpacing: -0.5,
       ),
-      toolbarHeight: 64,
+      // Title band: ~30px above and ~30px below the 30px title,
+      // content loads below it (no overlap, background full).
+      toolbarHeight: 96,
       iconTheme: IconThemeData(
         color: effectiveColorScheme.onSurfaceVariant,
         size: 24,
@@ -279,7 +281,7 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
           ),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -298,7 +300,7 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
               : Colors.white.withValues(alpha: 0.30),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -398,6 +400,11 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       modalElevation: 0,
+      clipBehavior: Clip.antiAlias,
+      // Same handle the custom glass sheet draws (44x5), so modal
+      // sheets that opt into a drag handle match it exactly.
+      dragHandleColor: effectiveColorScheme.onSurface.withValues(alpha: 0.35),
+      dragHandleSize: const Size(44, 5),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(NeonBellGlass.radiusSheet),
@@ -428,13 +435,31 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
           width: 1.4,
         ),
       ),
-      contentPadding: const EdgeInsets.fromLTRB(18, 14, 20, 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     dialogTheme: base.dialogTheme.copyWith(
       backgroundColor: glassFill,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: glassShape(NeonBellGlass.radiusDialog),
+      clipBehavior: Clip.antiAlias,
+      // Same scale as GlassDialog: 24 inset, 24 below the actions.
+      // (AlertDialog title/content padding is not themeable; the
+      // framework defaults are already 24 / 16, and call sites that
+      // overrode them now pass the scale explicitly.)
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
+      iconColor: accentForeground,
+      titleTextStyle: TextStyle(
+        color: effectiveColorScheme.onSurface,
+        fontWeight: FontWeight.w600,
+        fontSize: 20,
+      ),
+      contentTextStyle: TextStyle(
+        color: effectiveColorScheme.onSurfaceVariant,
+        fontSize: 15,
+      ),
     ),
     navigationBarTheme: base.navigationBarTheme.copyWith(
       backgroundColor: bgColor,
@@ -497,6 +522,15 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       elevation: 8,
       shadowColor: Colors.black.withValues(alpha: 0.35),
       shape: glassShape(NeonBellGlass.radiusMenu),
+      // 8 around the menu + the item's own 12 = 20 content inset;
+      // first/last items get the same 8 as the sides instead of
+      // sitting flush against the rounded corners.
+      menuPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(color: effectiveColorScheme.onSurface, fontSize: 15),
+      ),
+      iconColor: accentForeground,
+      iconSize: 22,
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
@@ -507,6 +541,7 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
           Colors.black.withValues(alpha: 0.35),
         ),
         shape: WidgetStatePropertyAll(glassShape(NeonBellGlass.radiusMenu)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
       ),
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
@@ -515,6 +550,7 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(8),
         shape: WidgetStatePropertyAll(glassShape(NeonBellGlass.radiusMenu)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
       ),
     ),
     tooltipTheme: TooltipThemeData(

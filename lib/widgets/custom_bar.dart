@@ -65,8 +65,8 @@ class CustomBar extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.white.withValues(alpha: 0.11),
-            Colors.white.withValues(alpha: 0.05),
+            Colors.white.withValues(alpha: 0.10),
+            Colors.white.withValues(alpha: 0.06),
           ],
         ),
       ),

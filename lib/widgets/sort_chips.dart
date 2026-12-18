@@ -57,7 +57,7 @@ class SortChips<T extends Enum> extends StatelessWidget {
       builder: (controller) => SingleChildScrollView(
         controller: controller,
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.zero,
         child: Row(
           children: sortTypes.map((type) {
             final isSelected = currentSortType == type;

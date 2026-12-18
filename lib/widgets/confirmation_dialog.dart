@@ -44,12 +44,14 @@ class ConfirmationDialog extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return GlassDialog(
-      icon: Icon(
-        isDangerous
+      // Same glass icon badge as the other dialogs (was a bare
+      // 32px icon, so confirmation headers sat at a different
+      // height/gap than create/edit/rename).
+      icon: GlassDialogIcon(
+        icon: isDangerous
             ? FluentIcons.warning_24_regular
             : FluentIcons.question_circle_24_regular,
         color: isDangerous ? colorScheme.error : colorScheme.primary,
-        size: 32,
       ),
       title: Text(
         context.l10n!.confirmation,

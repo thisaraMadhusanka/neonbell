@@ -34,6 +34,7 @@ import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlist_sharing.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
@@ -197,7 +198,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Padding(
-          padding: commonSingleChildScrollViewPadding,
+          padding: EdgeInsets.symmetric(
+            horizontal: NeonBellSpacing.pageMargin(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           child: _isInitializingPlaylist
               ? SizedBox(
                   height: MediaQuery.sizeOf(context).height - 100,
@@ -277,14 +282,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
               .toList();
           if (visibleSongs.isEmpty) return const SizedBox.shrink();
 
-          return Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: RecommendedSongsSection(
-              title: context.l10n!.recommendedSongs,
-              songs: visibleSongs,
-              listKeyPrefix: 'playlist_recommended',
-              onAddSong: _handleAddRecommendedSong,
-            ),
+          return RecommendedSongsSection(
+            title: context.l10n!.recommendedSongs,
+            songs: visibleSongs,
+            listKeyPrefix: 'playlist_recommended',
+            onAddSong: _handleAddRecommendedSong,
           );
         },
       ),
@@ -358,7 +360,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 5,
+            spacing: 8,
             children: [
               if (widget.playlistId != null &&
                   !isUserCreated &&
@@ -399,7 +401,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
           ),
         ],
         if (songsLength > 0) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SearchBarSection(
             controller: _searchController,
             focusNode: _searchFocusNode,
@@ -407,7 +409,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
             labelText: context.l10n!.search,
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
       ],
     );
   }

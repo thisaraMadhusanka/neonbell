@@ -99,7 +99,7 @@ class PlaylistBar extends StatelessWidget {
     Map<dynamic, dynamic>? updatedPlaylist;
     return Material(
       // Fake glass row: translucent fill + hairline, no blur in lists.
-      color: Colors.white.withValues(alpha: 0.07),
+      color: Colors.white.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
@@ -108,7 +108,7 @@ class PlaylistBar extends StatelessWidget {
       child: InkWell(
         onTap: onPressed ?? _getDefaultOnPressed(context, updatedPlaylist),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           child: Row(
             children: [
               if (isFolder)
@@ -377,12 +377,11 @@ class PlaylistBar extends StatelessWidget {
       builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
         return AlertDialog(
-          backgroundColor: Colors.white.withValues(alpha: 0.10),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-          ),
+          // Themed glass dialog; explicit scale paddings
+          // (content 24/16, actions 24, button gap 12).
+          contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
           icon: Container(
             width: 56,
             height: 56,
@@ -405,7 +404,6 @@ class PlaylistBar extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
-          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           content: SizedBox(
             width: double.maxFinite,
             child: ValueListenableBuilder<List>(
@@ -446,7 +444,7 @@ class PlaylistBar extends StatelessWidget {
 
                 return ListView(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: EdgeInsets.zero,
                   children: [
                     if (hasLibrary)
                       DialogItem(
@@ -486,7 +484,6 @@ class PlaylistBar extends StatelessWidget {
               },
             ),
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           actions: [
             SizedBox(
               width: double.infinity,
@@ -679,12 +676,11 @@ class PlaylistBar extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white.withValues(alpha: 0.10),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-        ),
+        // Themed glass dialog; explicit scale paddings
+        // (content 24/16, actions 24, button gap 12).
+        contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
         icon: Icon(
           FluentIcons.folder_24_regular,
           color: colorScheme.primary,

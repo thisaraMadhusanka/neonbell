@@ -7,8 +7,9 @@
 //    measured bass/mid/high/kick from the Android Visualizer FFT
 //    of the playing audio. See beat_sensor.dart for the
 //    permission flow and fallbacks.
-// 2. SIMULATED (iOS/desktop/web, permission denied, or sensor
-//    unavailable): a deterministic procedural multi-band beat —
+// 2. SIMULATED (sensor enabled but iOS/desktop/web, permission
+//    denied, or sensor unavailable): a deterministic procedural
+//    multi-band beat —
 //    kick on the beat (bass), cowbell offbeat + groove (mid),
 //    hat pattern (high) at ~140 BPM with seeded per-beat
 //    variation. This does NOT read the audio signal; it is
@@ -17,7 +18,9 @@
 // Both sources pass through the same fast-attack / slow-release
 // smoothing, so the background shake light and artwork glow feel
 // identical whichever source is live. Levels move only while
-// playing and decay to still after pause.
+// playing AND the Beat light sensor setting is ON; turning it
+// OFF decays every level to still (static background/glow, no
+// simulated fallback), and turning it back ON resumes live.
 
 import 'dart:math' as math;
 
@@ -78,6 +81,10 @@ abstract final class SimulatedBass {
     }
     _started = true;
     _ticker = Ticker(_onTick);
+    // Live toggle: OFF must decay to static even mid-song, ON
+    // must resume the pulse without waiting for a track change
+    // (the ticker stops once settled, so restart it here).
+    BeatSensor.enabled.addListener(_onBeatEnabledChanged);
     playing.value = handler.playbackState.valueOrNull?.playing ?? false;
     handler.playbackStateStream
         .map((state) => state.playing)
@@ -92,7 +99,8 @@ abstract final class SimulatedBass {
     });
     // Real beat sensor (Android Visualizer). It asks for
     // RECORD_AUDIO only on first play and silently stays inactive
-    // everywhere else; the simulated beat below covers the gap.
+    // everywhere else; while the setting is ON the simulated
+    // beat below covers the gap, while OFF nothing pulses.
     // Playback safety: feed it playing+buffering/ready (buffering
     // flaps on slow networks must not reset the start timer) — the raw
     // `playing` flag is true while a song is still loading, and
@@ -117,6 +125,12 @@ abstract final class SimulatedBass {
               AudioProcessingState.loading,
     );
     if (playing.value) _startTicker();
+  }
+
+  static void _onBeatEnabledChanged() {
+    // Either direction needs frames: decay to still when
+    // switched off, pulse again when switched on mid-song.
+    _startTicker();
   }
 
   static void _onPlayingChanged(bool isPlaying) {
@@ -175,7 +189,9 @@ abstract final class SimulatedBass {
     if (dt <= 0 || dt > 0.25) return;
 
     final BeatBands target;
-    if (!playing.value) {
+    if (!playing.value || !BeatSensor.enabled.value) {
+      // Paused, or Beat light sensor OFF: no real and no
+      // simulated pulse — levels decay to a static frame.
       target = BeatBands.silent;
     } else if (BeatSensor.active.value) {
       target = BeatSensor.bands.value;
@@ -209,7 +225,8 @@ abstract final class SimulatedBass {
       level.value = nextLevel.clamp(0.0, 1.0);
     }
 
-    if (!playing.value && _smoothed.peak < 0.01) {
+    if ((!playing.value || !BeatSensor.enabled.value) &&
+        _smoothed.peak < 0.01) {
       _smoothed = BeatBands.silent;
       bands.value = BeatBands.silent;
       level.value = 0;

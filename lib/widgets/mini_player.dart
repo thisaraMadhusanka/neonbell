@@ -162,7 +162,9 @@ class _MiniPlayerBodyState extends State<_MiniPlayerBody> {
         child: DynamicAccentBuilder(
           builder: (context, accent) => GlassContainer(
             tint: accent,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            radius: 20,
+            fillAlpha: 0.08,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(
               height: MiniPlayer.playerHeight,
               child: Row(
@@ -209,7 +211,7 @@ class _Artwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.only(right: 14),
       child: Hero(
         tag: 'now_playing_artwork',
         child: DecoratedBox(

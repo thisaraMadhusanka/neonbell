@@ -52,7 +52,6 @@ import 'package:musify/utilities/url_launcher.dart';
 import 'package:musify/widgets/bottom_sheet_bar.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
-import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/section_header.dart';
@@ -84,18 +83,21 @@ class SettingsPage extends StatelessWidget {
       ],
     );
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        title: Text(context.l10n!.settings),
+    return NeonBellBackground(
+      child: Scaffold(
         backgroundColor: Colors.transparent,
-      ),
-      body: NeonBellBackground(
-        child: SingleChildScrollView(
-          padding: commonSingleChildScrollViewPadding,
+        appBar: AppBar(
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.settings),
+          backgroundColor: Colors.transparent,
+        ),
+        body: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: NeonBellSpacing.pageMargin(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           child: isDesktopPlatform
               ? Center(
                   child: ConstrainedBox(
@@ -292,7 +294,7 @@ class SettingsPage extends StatelessWidget {
                 FluentIcons.pulse_24_regular,
                 description: value
                     ? 'ON: background light follows the real beat'
-                    : 'OFF: simulated beat light',
+                    : 'OFF: static background, no beat light',
                 backgroundColor: Colors.white.withValues(alpha: 0.08),
                 iconColor: Colors.white,
                 textColor: NeonBellColors.onSurface,
@@ -714,7 +716,7 @@ class SettingsPage extends StatelessWidget {
         ),
         Card(
           surfaceTintColor: Colors.transparent,
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: EdgeInsets.zero,
           elevation: 0,
           color: colorScheme.primary.withValues(alpha: 0.16),
           shape: RoundedRectangleBorder(
@@ -726,7 +728,7 @@ class SettingsPage extends StatelessWidget {
               Uri.parse('https://github.com/thisaraMadhusanka/neonbell'),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(
                 children: [
                   FourSidedCookieShape(
@@ -858,49 +860,47 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      GlassContainer(
-        radius: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: GridView.builder(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 5,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-          ),
-          shrinkWrap: true,
-          physics: const BouncingScrollPhysics(),
-          itemCount: availableColors.length,
-          itemBuilder: (context, index) {
-            final color = availableColors[index];
-            final isSelected = color == primaryColorSetting;
-
-            return GestureDetector(
-              onTap: () => _selectAccentColor(context, color),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.18),
-                    width: isSelected ? 3 : 1,
-                  ),
-                ),
-                child: isSelected
-                    ? Icon(
-                        FluentIcons.checkmark_20_filled,
-                        color: color.computeLuminance() > 0.5
-                            ? Colors.black
-                            : Colors.white,
-                        size: 24,
-                      )
-                    : null,
-              ),
-            );
-          },
+      // No inner GlassContainer: the sheet shell is the glass panel
+      // and owns the 20 inset (stacked panels made this 28).
+      GridView.builder(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 5,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
         ),
+        shrinkWrap: true,
+        physics: const BouncingScrollPhysics(),
+        itemCount: availableColors.length,
+        itemBuilder: (context, index) {
+          final color = availableColors[index];
+          final isSelected = color == primaryColorSetting;
+
+          return GestureDetector(
+            onTap: () => _selectAccentColor(context, color),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.18),
+                  width: isSelected ? 3 : 1,
+                ),
+              ),
+              child: isSelected
+                  ? Icon(
+                      FluentIcons.checkmark_20_filled,
+                      color: color.computeLuminance() > 0.5
+                          ? Colors.black
+                          : Colors.white,
+                      size: 24,
+                    )
+                  : null,
+            ),
+          );
+        },
       ),
     );
   }
@@ -948,7 +948,7 @@ class SettingsPage extends StatelessWidget {
         title: 'Country',
         height: 460,
         content: ListView.builder(
-          padding: commonListViewBottomPadding,
+          padding: EdgeInsets.zero,
           itemCount: itemCount,
           itemBuilder: (context, index) => buildCountryBar(index),
         ),
@@ -958,16 +958,13 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      GlassContainer(
-        radius: 24,
-        padding: const EdgeInsets.all(8),
-        child: ListView.builder(
-          shrinkWrap: true,
-          physics: const BouncingScrollPhysics(),
-          padding: commonListViewBottomPadding,
-          itemCount: itemCount,
-          itemBuilder: (context, index) => buildCountryBar(index),
-        ),
+      ListView.builder(
+        shrinkWrap: true,
+        physics: const BouncingScrollPhysics(),
+        // Rows carry 4px vertical padding; sheet owns the inset.
+        padding: EdgeInsets.zero,
+        itemCount: itemCount,
+        itemBuilder: (context, index) => buildCountryBar(index),
       ),
     );
   }
@@ -1001,7 +998,7 @@ class SettingsPage extends StatelessWidget {
         title: context.l10n!.language,
         height: 460,
         content: ListView.builder(
-          padding: commonListViewBottomPadding,
+          padding: EdgeInsets.zero,
           itemCount: availableLanguages.length,
           itemBuilder: (context, index) => buildLanguageBar(index),
         ),
@@ -1011,16 +1008,13 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      GlassContainer(
-        radius: 24,
-        padding: const EdgeInsets.all(8),
-        child: ListView.builder(
-          shrinkWrap: true,
-          physics: const BouncingScrollPhysics(),
-          padding: commonListViewBottomPadding,
-          itemCount: availableLanguages.length,
-          itemBuilder: (context, index) => buildLanguageBar(index),
-        ),
+      ListView.builder(
+        shrinkWrap: true,
+        physics: const BouncingScrollPhysics(),
+        // Rows carry 4px vertical padding; sheet owns the inset.
+        padding: EdgeInsets.zero,
+        itemCount: availableLanguages.length,
+        itemBuilder: (context, index) => buildLanguageBar(index),
       ),
     );
   }
@@ -1071,16 +1065,13 @@ class SettingsPage extends StatelessWidget {
 
     showCustomBottomSheet(
       context,
-      GlassContainer(
-        radius: 24,
-        padding: const EdgeInsets.all(8),
-        child: ListView.builder(
-          shrinkWrap: true,
-          physics: const BouncingScrollPhysics(),
-          padding: commonListViewBottomPadding,
-          itemCount: availableQualities.length,
-          itemBuilder: (context, index) => buildQualityBar(index),
-        ),
+      ListView.builder(
+        shrinkWrap: true,
+        physics: const BouncingScrollPhysics(),
+        // Rows carry 4px vertical padding; sheet owns the inset.
+        padding: EdgeInsets.zero,
+        itemCount: availableQualities.length,
+        itemBuilder: (context, index) => buildQualityBar(index),
       ),
     );
   }
@@ -1094,22 +1085,20 @@ class SettingsPage extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        // Themed glass dialog (fill/rim/radius from dialogTheme);
+        // the white-10% override here had no blur and washed out.
+        // Content inset 20 + row's own 4 = 24, aligned with title.
         return AlertDialog(
-          backgroundColor: Colors.white.withValues(alpha: 0.10),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-          ),
           title: Text(title),
-          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
           content: SizedBox(width: 420, height: height, child: content),
           actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.06),
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            OutlinedButton(
+              style: NeonBellGlass.outlinedStyle(
+                Theme.of(dialogContext).colorScheme,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(

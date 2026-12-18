@@ -30,7 +30,6 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
-import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
 
 class QueueWidget extends StatefulWidget {
@@ -107,21 +106,16 @@ class _QueueWidgetState extends State<QueueWidget> {
     final currentIndex = audioHandler.currentQueueIndex;
 
     if (widget.isBottomSheet) {
-      // Real liquid glass for the floating queue sheet: blurred,
-      // accent-tinted panel (rows inside stay fake glass).
-      return DynamicAccentBuilder(
-        builder: (context, accent) => GlassContainer(
-          radius: 24,
-          tint: accent,
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHeader(context, colorScheme, textTheme, compact: true),
-              _buildBottomSheetContent(context, colorScheme, currentIndex),
-            ],
-          ),
-        ),
+      // The sheet shell (showCustomBottomSheet) is the blurred
+      // glass panel and owns the 20 inset; a second GlassContainer
+      // here stacked insets so header (22/20) and rows (20) sat at
+      // different distances from the edge.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildHeader(context, colorScheme, textTheme, compact: true),
+          _buildBottomSheetContent(context, colorScheme, currentIndex),
+        ],
       );
     }
 
@@ -182,7 +176,7 @@ class _QueueWidgetState extends State<QueueWidget> {
   }) {
     return Padding(
       padding: compact
-          ? const EdgeInsets.only(left: 10, right: 8, bottom: 12)
+          ? const EdgeInsets.only(bottom: 12)
           : const EdgeInsets.fromLTRB(8, 8, 8, 16),
       child: Row(
         children: [
@@ -389,7 +383,11 @@ class _QueueWidgetState extends State<QueueWidget> {
     return ReorderableListView.builder(
       scrollController: _scrollController,
       buildDefaultDragHandles: false,
-      padding: const EdgeInsets.only(top: 4, bottom: 24, left: 8, right: 8),
+      // In the sheet the shell owns the side inset and bottom
+      // padding; in the desktop panel keep the 8/24 list padding.
+      padding: closeOnTap
+          ? const EdgeInsets.only(top: 4, bottom: 4)
+          : const EdgeInsets.only(top: 4, bottom: 24, left: 8, right: 8),
       itemCount: _queue.length,
       onReorderItem: (oldIndex, newIndex) {
         final movingId =
@@ -496,11 +494,11 @@ class QueueTile extends StatelessWidget {
         colorScheme: colorScheme,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Material(
           color: isCurrentSong
               ? DynamicAccent.instance.accent.value.withValues(alpha: 0.16)
-              : Colors.white.withValues(alpha: 0.07),
+              : Colors.white.withValues(alpha: 0.08),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(

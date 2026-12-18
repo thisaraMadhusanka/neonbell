@@ -59,51 +59,48 @@ class PlaylistActionButtons extends StatelessWidget {
         ? Colors.black
         : Colors.white;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                // Solid accent stays (play affordance), glass rim added.
-                backgroundColor: accent,
-                foregroundColor: onAccent,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              // Solid accent stays (play affordance), glass rim added.
+              backgroundColor: accent,
+              foregroundColor: onAccent,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
               ),
-              icon: isLoading
-                  ? const _Spinner()
-                  : const Icon(FluentIcons.play_24_filled),
-              label: Text(context.l10n!.play),
-              onPressed: isLoading ? null : onPlay,
+              padding: const EdgeInsets.symmetric(vertical: 14),
             ),
+            icon: isLoading
+                ? const _Spinner()
+                : const Icon(FluentIcons.play_24_filled),
+            label: Text(context.l10n!.play),
+            onPressed: isLoading ? null : onPlay,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                // Liquid-glass shuffle button.
-                backgroundColor: Colors.white.withValues(alpha: 0.10),
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              // Liquid-glass shuffle button.
+              backgroundColor: Colors.white.withValues(alpha: 0.10),
+              foregroundColor: Colors.white,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
               ),
-              icon: isLoading
-                  ? const _Spinner()
-                  : const Icon(FluentIcons.arrow_shuffle_24_filled),
-              label: Text(context.l10n!.shuffle),
-              onPressed: isLoading ? null : onShuffle,
+              padding: const EdgeInsets.symmetric(vertical: 14),
             ),
+            icon: isLoading
+                ? const _Spinner()
+                : const Icon(FluentIcons.arrow_shuffle_24_filled),
+            label: Text(context.l10n!.shuffle),
+            onPressed: isLoading ? null : onShuffle,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -31,6 +31,7 @@ import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
@@ -118,17 +119,16 @@ class _LibraryPageState extends State<LibraryPage> {
           !hasOfflineSongs &&
           !showLocalFiles.value) {
         final colorScheme = Theme.of(context).colorScheme;
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: true,
-          appBar: AppBar(
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-            title: Text(context.l10n!.library),
+        return NeonBellBackground(
+          child: Scaffold(
             backgroundColor: Colors.transparent,
-          ),
-          body: NeonBellBackground(
-            child: Center(
+            appBar: AppBar(
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              title: Text(context.l10n!.library),
+              backgroundColor: Colors.transparent,
+            ),
+            body: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
@@ -182,18 +182,21 @@ class _LibraryPageState extends State<LibraryPage> {
       }
     }
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        title: Text(context.l10n!.library),
+    return NeonBellBackground(
+      child: Scaffold(
         backgroundColor: Colors.transparent,
-      ),
-      body: NeonBellBackground(
-        child: Padding(
-          padding: commonSingleChildScrollViewPadding,
+        appBar: AppBar(
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.library),
+          backgroundColor: Colors.transparent,
+        ),
+        body: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: NeonBellSpacing.pageMargin(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           child: CustomScrollView(
             slivers: [
               ..._buildPinnedSlivers(),
@@ -639,12 +642,11 @@ class _LibraryPageState extends State<LibraryPage> {
       final colorScheme = Theme.of(context).colorScheme;
 
       return AlertDialog(
-        backgroundColor: Colors.white.withValues(alpha: 0.10),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-        ),
+        // Themed glass dialog; explicit scale paddings
+        // (content 24/16, actions 24, button gap 12).
+        contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
         icon: Container(
           width: 56,
           height: 56,

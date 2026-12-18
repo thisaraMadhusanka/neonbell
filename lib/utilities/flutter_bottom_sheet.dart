@@ -54,8 +54,32 @@ Widget _glassSheet(BuildContext context, Widget child) {
             right: BorderSide(color: rim),
           ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        // One content inset for every sheet (20). Callers must not
+        // add their own outer panel/padding on top of this: stacked
+        // insets (12 shell + 8 panel + 4 row) were what made picker
+        // and queue rows sit at uneven distances from the edge.
+        padding: const EdgeInsets.symmetric(horizontal: NeonBellGlass.padSheet),
         child: child,
+      ),
+    ),
+  );
+}
+
+/// Drag handle shared by the persistent and modal glass sheets:
+/// 12 above, 12 below, matching the themed modal handle (44x5).
+Widget _sheetHandle(BuildContext context) {
+  final colorScheme = Theme.of(context).colorScheme;
+  return Padding(
+    padding: const EdgeInsets.only(top: 12, bottom: 12),
+    child: GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Container(
+        width: 44,
+        height: 5,
+        decoration: BoxDecoration(
+          color: colorScheme.onSurface.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(999),
+        ),
       ),
     ),
   );
@@ -66,7 +90,6 @@ PersistentBottomSheetController? showCustomBottomSheet(
   Widget content,
 ) {
   final size = MediaQuery.sizeOf(context);
-  final colorScheme = Theme.of(context).colorScheme;
 
   final controller = showBottomSheet(
     enableDrag: true,
@@ -80,34 +103,30 @@ PersistentBottomSheetController? showCustomBottomSheet(
     ),
     builder: (context) => _glassSheet(
       context,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 8),
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: colorScheme.onSurface.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+      SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _sheetHandle(context),
+            // No outer SingleChildScrollView: callers bring their own
+            // scrolling list/grid, and wrapping it in a second
+            // same-axis scroll view clipped the queue and stacked
+            // bottom padding (16 shell + 8 panel + 8 list + 2 row).
+            // The cap is 80% so header + list fit without clipping;
+            // long picker lists scroll inside it.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 560,
+                maxHeight: size.height * 0.80,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: content,
               ),
             ),
-          ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: size.width * 0.92,
-              maxHeight: size.height * 0.65,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: content,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -139,9 +158,18 @@ Future<T?> showGlassModalBottomSheet<T>(BuildContext context, Widget content) {
       context,
       SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 16),
-          child: content,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _sheetHandle(context),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: content,
+              ),
+            ),
+          ],
         ),
       ),
     ),

@@ -51,19 +51,19 @@ class CustomSearchBar extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: SearchBar(
         controller: controller,
         focusNode: focusNode,
         hintText: labelText,
         elevation: const WidgetStatePropertyAll(0),
         backgroundColor: WidgetStatePropertyAll(
-          Colors.white.withValues(alpha: 0.09),
+          Colors.white.withValues(alpha: 0.08),
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
           ),
         ),
         padding: const WidgetStatePropertyAll(

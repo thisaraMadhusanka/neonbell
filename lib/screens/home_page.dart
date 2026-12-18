@@ -47,6 +47,7 @@ import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
+import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/glass_container.dart';
@@ -395,8 +396,12 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final playlistHeight = MediaQuery.sizeOf(context).height * 0.25 / 1.1;
     final width = MediaQuery.sizeOf(context).width;
-    // Centered max-width column on desktop; phones unchanged.
-    final sidePadding = math.max<double>(10, (width - 880) / 2);
+    // 16 page margin on phones, 24 desktop-ish; centered
+    // max-width column beyond that.
+    final sidePadding = math.max<double>(
+      NeonBellSpacing.pageMargin(width),
+      (width - 880) / 2,
+    );
     final isPhonkOnly = phonkOnly.value;
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -453,7 +458,7 @@ class _HomePageState extends State<HomePage> {
           builder: (controller) => ListView.separated(
             controller: controller,
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             itemCount: PhonkCategories.all.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, index) {
@@ -894,7 +899,7 @@ class _HomePageState extends State<HomePage> {
                 itemBuilder: (context, index) {
                   final playlist = playlists[index];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.only(right: 12),
                     child: GestureDetector(
                       onTap: () =>
                           context.push('/home/playlist/${playlist['ytid']}'),
@@ -945,14 +950,17 @@ class _HomePageState extends State<HomePage> {
                   SongBar(
                     shownSongs[index],
                     true,
+                    borderRadius: getItemBorderRadius(index, shownSongs.length),
                     isFromLikedSongs: true,
                     onPlay: () => audioHandler.playPlaylistSong(
                       playlist: {'title': 'Favorites', 'list': songs},
                       songIndex: index,
                     ),
                   ),
-                if (playlists.isNotEmpty)
+                if (playlists.isNotEmpty) ...[
+                  if (shownSongs.isNotEmpty) const SizedBox(height: 12),
                   _buildPlaylistCubes(playlists, playlistHeight),
+                ],
               ],
             );
           },
@@ -970,7 +978,7 @@ class _NeonBellHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 18, 10, 6),
+      padding: const EdgeInsets.fromLTRB(0, 24, 0, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1041,22 +1049,22 @@ class _TrackRow extends StatelessWidget {
     return ValueListenableBuilder<Color>(
       valueListenable: DynamicAccent.instance.accent,
       builder: (context, accent, _) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Material(
-          color: Colors.white.withValues(alpha: isCurrent ? 0.14 : 0.07),
+          color: Colors.white.withValues(alpha: isCurrent ? 0.14 : 0.08),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
+            borderRadius: BorderRadius.circular(16),
             side: BorderSide(
               color: isCurrent
                   ? accent.withValues(alpha: 0.65)
-                  : Colors.white.withValues(alpha: 0.14),
+                  : Colors.white.withValues(alpha: 0.18),
             ),
           ),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(NeonBellShape.radiusMd),
+            borderRadius: BorderRadius.circular(16),
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   ClipRRect(
@@ -1121,7 +1129,7 @@ class _TrackRow extends StatelessWidget {
                             ),
                           ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

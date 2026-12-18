@@ -32,8 +32,8 @@ class DialogItem extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.leading,
-    this.padding = const EdgeInsets.symmetric(vertical: 6),
-    this.iconRightPadding = 12,
+    this.padding = const EdgeInsets.symmetric(vertical: 4),
+    this.iconRightPadding = 16,
     this.iconSize = 22,
     this.iconContainerSize = 44,
     this.fontSize = 15,
@@ -61,11 +61,7 @@ class DialogItem extends StatelessWidget {
       child: Material(
         // Inset glass row inside the blurred dialog/sheet.
         color: NeonBellGlass.insetFill(colorScheme),
-        shape: NeonBellGlass.shape(
-          colorScheme,
-          NeonBellGlass.radiusRow,
-          rimAlpha: 0.16,
-        ),
+        shape: NeonBellGlass.shape(colorScheme, NeonBellGlass.radiusRow),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -86,10 +82,7 @@ class DialogItem extends StatelessWidget {
                         color: iconBgColor.withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: NeonBellGlass.rimColor(
-                            colorScheme,
-                            alpha: 0.18,
-                          ),
+                          color: NeonBellGlass.rimColor(colorScheme),
                         ),
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
@@ -106,6 +99,8 @@ class DialogItem extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: colorScheme.onSurface,
                       fontWeight: FontWeight.w600,

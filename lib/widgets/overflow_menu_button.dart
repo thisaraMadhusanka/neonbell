@@ -45,12 +45,11 @@ class OverflowMenuButton<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    // No colour/shape override: the themed popup menu (glass fill,
+    // radius 20, rim 18%, 8 menu padding) applies, matching the
+    // player menu instead of a one-off radius-16 menu.
     return PopupMenuButton<T>(
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-      ),
       borderRadius: borderRadius ?? BorderRadius.circular(12),
       padding: EdgeInsets.zero,
       onSelected: onSelected,

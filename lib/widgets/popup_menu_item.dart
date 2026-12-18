@@ -30,17 +30,26 @@ PopupMenuItem<T> buildPopupMenuItem<T>({
   Color? iconColor,
   TextStyle? labelStyle,
   double iconSize = 24,
-  double spacing = 8,
+  double spacing = 12,
 }) {
   return PopupMenuItem<T>(
     value: value,
+    // 12 here + 8 menuPadding from the theme = 20 content inset,
+    // the same edge as dialog/sheet content.
+    padding: const EdgeInsets.symmetric(horizontal: 12),
     child: Row(
       children: [
         Icon(icon, color: iconColor ?? colorScheme.primary, size: iconSize),
         SizedBox(width: spacing),
-        Text(
-          label,
-          style: labelStyle ?? TextStyle(color: colorScheme.onSurface),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style:
+                labelStyle ??
+                TextStyle(color: colorScheme.onSurface, fontSize: 15),
+          ),
         ),
       ],
     ),

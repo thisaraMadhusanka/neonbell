@@ -288,7 +288,6 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
       builder: (_, isActive, __) => build(isActive),
     );
   }
-
 }
 
 Future<void> _toggleOffline(
@@ -359,7 +358,7 @@ void _showSleepTimerDialog(BuildContext context) {
                     fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 _buildTimeSelector(
                   context: context,
                   label: context.l10n!.hours,
@@ -370,7 +369,7 @@ void _showSleepTimerDialog(BuildContext context) {
                   },
                   onIncrement: () => setState(() => hours++),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 _buildTimeSelector(
                   context: context,
                   label: context.l10n!.minutes,
@@ -383,7 +382,7 @@ void _showSleepTimerDialog(BuildContext context) {
                     if (minutes < 59) setState(() => minutes++);
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -392,7 +391,7 @@ void _showSleepTimerDialog(BuildContext context) {
                     ...[15, 30, 45, 60].map((mins) {
                       return ActionChip(
                         label: Text('$mins min'),
-                        backgroundColor: Colors.white.withValues(alpha: 0.10),
+                        backgroundColor: Colors.white.withValues(alpha: 0.08),
                         labelStyle: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -413,7 +412,7 @@ void _showSleepTimerDialog(BuildContext context) {
                     }),
                     ActionChip(
                       label: Text(context.l10n!.endOfSong),
-                      backgroundColor: Colors.white.withValues(alpha: 0.10),
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
                       labelStyle: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontSize: 12,
@@ -442,7 +441,7 @@ void _showSleepTimerDialog(BuildContext context) {
               ],
             ),
             actions: [
-              TextButton(
+              OutlinedButton(
                 onPressed: () => Navigator.pop(context),
                 style: NeonBellGlass.outlinedStyle(colorScheme),
                 child: Text(context.l10n!.cancel),
@@ -483,7 +482,7 @@ Widget _buildTimeSelector({
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
       color: Colors.white.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(NeonBellGlass.radiusRow),
       border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
       gradient: LinearGradient(
         begin: Alignment.topCenter,
@@ -568,13 +567,11 @@ class PlayerMoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLive = metadata.extras?['isLive'] == true;
+    // Themed popup menu (glass fill, radius 20, rim 18%, 8 menu
+    // padding) instead of a hard-coded opaque fill, so it matches
+    // every other menu and follows the artwork accent.
     return PopupMenuButton<String>(
       tooltip: 'More',
-      color: const Color(0xE61A1626),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-      ),
       icon: Container(
         width: 46,
         height: 46,
@@ -604,9 +601,7 @@ class PlayerMoreMenu extends StatelessWidget {
             // Navigator-pushed player landed behind it (EQ "not
             // working"). This opens on top, mobile + desktop.
             await Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const EqualizerPage(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const EqualizerPage()),
             );
           case 'share':
             final ytid = metadata.extras?['ytid']?.toString();
@@ -645,21 +640,28 @@ class PlayerMoreMenu extends StatelessWidget {
   PopupMenuItem<String> _item(String value, IconData icon, String label) {
     return PopupMenuItem<String>(
       value: value,
+      // 12 here + 8 themed menuPadding = 20 content inset.
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(7),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               color: Colors.white.withValues(alpha: 0.08),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.18),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
             ),
             child: Icon(icon, color: Colors.white, size: 20),
           ),
           const SizedBox(width: 12),
-          Text(label, style: const TextStyle(color: Colors.white)),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+            ),
+          ),
         ],
       ),
     );

@@ -213,7 +213,6 @@ class _ArtistPageState extends State<ArtistPage> {
       loadingWidget: NeonBellBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: true,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
@@ -226,7 +225,6 @@ class _ArtistPageState extends State<ArtistPage> {
       builder: (context, _) => NeonBellBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: true,
           body: Padding(
             padding: commonSingleChildScrollViewPadding,
             child: CustomScrollView(
@@ -309,7 +307,6 @@ class _ArtistPageState extends State<ArtistPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,

@@ -101,31 +101,23 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                     background: _buildHeader(context, playlists.length),
                   ),
                   actions: [
+                    // Themed popup menu (glass, radius 20, rim 18%).
                     PopupMenuButton<String>(
                       surfaceTintColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.18),
-                        ),
-                      ),
-                      color: Colors.white.withValues(alpha: 0.12),
                       itemBuilder: (context) => [
                         buildPopupMenuItem<String>(
                           value: 'add',
                           icon: FluentIcons.add_24_regular,
                           label: context.l10n!.addPlaylist,
                           colorScheme: Theme.of(context).colorScheme,
-                          iconSize: 18,
-                          spacing: 10,
+                          iconSize: 22,
                         ),
                         buildPopupMenuItem<String>(
                           value: 'rename',
                           icon: FluentIcons.edit_24_regular,
                           label: context.l10n!.editFolder,
                           colorScheme: Theme.of(context).colorScheme,
-                          iconSize: 18,
-                          spacing: 10,
+                          iconSize: 22,
                         ),
                         buildPopupMenuItem<String>(
                           value: 'delete',
@@ -136,8 +128,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                           labelStyle: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
-                          iconSize: 18,
-                          spacing: 10,
+                          iconSize: 22,
                         ),
                       ],
                       onSelected: (value) {
@@ -294,12 +285,11 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
       builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
         return AlertDialog(
-          backgroundColor: Colors.white.withValues(alpha: 0.10),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-          ),
+          // Themed glass dialog; explicit scale paddings
+          // (content 24/16, actions 24, button gap 12).
+          contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
           icon: Container(
             width: 56,
             height: 56,
@@ -324,21 +314,19 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             width: double.maxFinite,
             child: ListView.builder(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               itemCount: candidates.length,
               itemBuilder: (context, index) {
                 final playlist = candidates[index];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: DialogItem(
-                    icon: FluentIcons.text_bullet_list_24_filled,
-                    iconColor: colorScheme.primary,
-                    iconBgColor: Colors.white.withValues(alpha: 0.10),
-                    label: playlist['title'] ?? '',
-                    onTap: () {
-                      Navigator.pop(context);
-                      movePlaylistToFolder(playlist, widget.folderId, context);
-                    },
-                  ),
+                return DialogItem(
+                  icon: FluentIcons.text_bullet_list_24_filled,
+                  iconColor: colorScheme.primary,
+                  iconBgColor: Colors.white.withValues(alpha: 0.10),
+                  label: playlist['title'] ?? '',
+                  onTap: () {
+                    Navigator.pop(context);
+                    movePlaylistToFolder(playlist, widget.folderId, context);
+                  },
                 );
               },
             ),
@@ -375,12 +363,11 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white.withValues(alpha: 0.10),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-        ),
+        // Themed glass dialog; explicit scale paddings
+        // (content 24/16, actions 24, button gap 12).
+        contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
         icon: Icon(
           FluentIcons.folder_24_regular,
           color: colorScheme.primary,

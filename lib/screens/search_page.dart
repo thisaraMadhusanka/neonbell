@@ -36,6 +36,7 @@ import 'package:musify/services/neonbell/phonk_filter.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/artist_bar.dart';
@@ -330,18 +331,21 @@ class _SearchPageState extends State<SearchPage> {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final showQueries = _suggestions.isNotEmpty || _activeQuery.isEmpty;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        title: Text(context.l10n!.search),
+    return NeonBellBackground(
+      child: Scaffold(
         backgroundColor: Colors.transparent,
-      ),
-      body: NeonBellBackground(
-        child: SingleChildScrollView(
-          padding: commonSingleChildScrollViewPadding,
+        appBar: AppBar(
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: Text(context.l10n!.search),
+          backgroundColor: Colors.transparent,
+        ),
+        body: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: NeonBellSpacing.pageMargin(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           child: Column(
             children: [
               CustomSearchBar(

@@ -23,11 +23,13 @@
 // the native side computes band levels on-device and streams
 // four doubles at ~30fps.
 //
-// Fallback: iOS/desktop/web, permission denied, visualizer
-// unavailable, no real session id yet, or a zero-signal session
-// all leave [BeatSensor.active] false and the simulated
-// multi-band beat in bass_spectrum.dart drives the visuals
-// instead. The user never sees an error for this.
+// Fallback (setting ON only): iOS/desktop/web, permission
+// denied, visualizer unavailable, no real session id yet, or a
+// zero-signal session all leave [BeatSensor.active] false and
+// the simulated multi-band beat in bass_spectrum.dart drives
+// the visuals instead. Setting OFF means no beat light at all:
+// bass_spectrum decays to still and the background is static.
+// The user never sees an error for this.
 
 import 'dart:async';
 
@@ -94,13 +96,16 @@ abstract final class BeatSensor {
   static const String _legacyAskedKey = 'beatSensorPermissionAsked';
 
   /// User setting, default ON. Persisted in the Hive settings
-  /// box. Turning it off stops the visualizer immediately;
-  /// turning it on re-runs the permission/start flow (the one
-  /// explicit way to re-ask after a denial).
+  /// box. Turning it off stops the visualizer immediately AND
+  /// silences the simulated fallback (consumers in
+  /// bass_spectrum/neonbell_background listen to this and decay
+  /// to a static frame); turning it on re-runs the
+  /// permission/start flow (the one explicit way to re-ask
+  /// after a denial) and resumes the pulse live.
   static final ValueNotifier<bool> enabled = ValueNotifier<bool>(true);
 
-  /// True while real band levels are flowing. Consumers fall back
-  /// to the simulated beat whenever this is false.
+  /// True while real band levels are flowing. Consumers fall
+  /// back to the simulated beat only while [enabled] is true.
   static final ValueNotifier<bool> active = ValueNotifier<bool>(false);
 
   /// Latest measured bands (raw, unsmoothed; smoothing lives in

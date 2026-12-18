@@ -22,7 +22,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/screens/user_songs_page.dart';
@@ -94,7 +93,6 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
@@ -135,7 +133,6 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
@@ -297,12 +294,9 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
   }) {
     final visibleSongs = songs.take(limit).toList();
 
+    // Themed glass sheet (fill/rim/radius 28 from bottomSheetTheme);
+    // white-10% here had no blur and washed out over artwork.
     showModalBottomSheet(
-      backgroundColor: Colors.white.withValues(alpha: 0.10),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-      ),
       clipBehavior: Clip.antiAlias,
       context: context,
       isScrollControlled: true,
@@ -317,12 +311,12 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
           builder: (context, scrollController) => SafeArea(
             child: ListView.builder(
               controller: scrollController,
-              padding: commonListViewBottomPadding,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
               itemCount: visibleSongs.length + 1,
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                     child: Text(
                       title,
                       style: Theme.of(context).textTheme.titleLarge

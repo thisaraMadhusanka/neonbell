@@ -56,7 +56,7 @@ class PlaylistHeader extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, showTitle ? 20 : 0, 24, 8),
+      padding: EdgeInsets.fromLTRB(0, showTitle ? 20 : 0, 0, 0),
       child: Column(
         children: [
           if (showTitle) ...[
@@ -120,7 +120,7 @@ class PlaylistHeader extends StatelessWidget {
           ),
           if (description != null && description!.trim().isNotEmpty)
             _Description(description!.trim()),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
         ],
       ),
     );

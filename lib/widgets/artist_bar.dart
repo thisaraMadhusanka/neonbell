@@ -47,7 +47,7 @@ class ArtistBar extends StatelessWidget {
 
     return Material(
       // Fake glass row: translucent fill + hairline, no blur in lists.
-      color: Colors.white.withValues(alpha: 0.07),
+      color: Colors.white.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
@@ -56,7 +56,7 @@ class ArtistBar extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           child: Row(
             children: [
               _ArtistArtwork(image: image),

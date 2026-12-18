@@ -47,7 +47,7 @@ class BottomSheetBar extends StatelessWidget {
     final fgColor = colorScheme.onSurface;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Material(
         color: bgColor,
         shape: RoundedRectangleBorder(
@@ -58,7 +58,7 @@ class BottomSheetBar extends StatelessWidget {
                     Colors.white.withValues(alpha: 0.28),
                     colorScheme.primary.withValues(alpha: 0.60),
                   )
-                : NeonBellGlass.rimColor(colorScheme, alpha: 0.16),
+                : NeonBellGlass.rimColor(colorScheme),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -80,12 +80,12 @@ class BottomSheetBar extends StatelessWidget {
                           : NeonBellGlass.insetFill(colorScheme, alpha: 0.10),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: NeonBellGlass.rimColor(colorScheme, alpha: 0.16),
+                        color: NeonBellGlass.rimColor(colorScheme),
                       ),
                     ),
                     child: Icon(icon, size: 20, color: fgColor),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                 ],
                 Expanded(
                   child: Text(

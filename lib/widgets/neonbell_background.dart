@@ -15,8 +15,9 @@
 //
 // Spectrum shake light, multi-band and multi-colour: band levels
 // come from the real Android Visualizer sensor when available,
-// else the simulated multi-band beat (see bass_spectrum.dart /
-// beat_sensor.dart). Band -> colour mapping, all hues from the
+// else (setting ON only) the simulated multi-band beat (see
+// bass_spectrum.dart / beat_sensor.dart). Beat light sensor OFF
+// = one static frame, no pulse, live on toggle. Band -> colour mapping, all hues from the
 // cover palette so the composition stays single-family:
 //   bass/kick -> accent (gradient[0]): main beam + pale core +
 //     bottom wash; drives brightness, width swell and shake.
@@ -48,6 +49,7 @@ import 'dart:ui' show BlurStyle, MaskFilter, PointMode;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/neonbell/beat_sensor.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/bass_spectrum.dart';
@@ -80,7 +82,10 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
       : _from.lerpTo(_to, Curves.easeInOut.transform(_transition));
 
   bool get _settled =>
-      !SimulatedBass.playing.value &&
+      // Paused OR beat light OFF: once the level has decayed
+      // and any colour transition finished, the frame is
+      // static and the ticker can stop even mid-song.
+      (!SimulatedBass.playing.value || !BeatSensor.enabled.value) &&
       _transition >= 1 &&
       SimulatedBass.level.value <= 0.01;
 
@@ -92,6 +97,7 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
     _ticker = createTicker(_onTick);
     DynamicAccent.instance.palette.addListener(_onPaletteChanged);
     SimulatedBass.playing.addListener(_onPlayingChanged);
+    BeatSensor.enabled.addListener(_onBeatEnabledChanged);
   }
 
   @override
@@ -108,6 +114,7 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
   void dispose() {
     DynamicAccent.instance.palette.removeListener(_onPaletteChanged);
     SimulatedBass.playing.removeListener(_onPlayingChanged);
+    BeatSensor.enabled.removeListener(_onBeatEnabledChanged);
     _ticker.dispose();
     _repaint.dispose();
     super.dispose();
@@ -129,6 +136,13 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
   }
 
   void _onPlayingChanged() => _syncTicker();
+
+  void _onBeatEnabledChanged() {
+    // OFF: keep repainting while the level decays, then settle
+    // static. ON mid-song: restart the pulse immediately.
+    _syncTicker();
+    _pingRepaint();
+  }
 
   void _syncTicker() {
     // Keep ticking after pause until the bass level has decayed

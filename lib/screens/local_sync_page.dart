@@ -153,12 +153,11 @@ void showIncomingPairingDialog({BuildContext? inContext}) {
         final theme = Theme.of(dialogContext);
         final l10n = dialogContext.l10n!;
         return AlertDialog(
-          backgroundColor: Colors.white.withValues(alpha: 0.10),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-          ),
+          // Themed glass dialog; explicit scale paddings
+          // (content 24/16, actions 24, button gap 12).
+          contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
           icon: Icon(
             _deviceIcon(request.clientName),
             color: theme.colorScheme.primary,
@@ -292,7 +291,6 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,

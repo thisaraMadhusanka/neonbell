@@ -23,6 +23,23 @@ abstract final class NeonBellType {
   static const mono = 'Space Mono'; // BPM / duration / labels
 }
 
+/// Main-page spacing scale (v1.1.5 audit): 16 page margin on
+/// phones, 24 once the layout is desktop-ish (>=600, the same
+/// breakpoint that switches to the navigation rail), section
+/// gaps 20-24, card gaps 12-16, even list-row padding.
+abstract final class NeonBellSpacing {
+  static const pageMarginMobile = 16.0;
+  static const pageMarginDesktop = 24.0;
+  static const sectionGapTop = 20.0;
+  static const sectionTitleBottom = 12.0;
+  static const cardGap = 12.0;
+  static const rowPaddingHorizontal = 12.0;
+  static const rowPaddingVertical = 10.0;
+
+  static double pageMargin(double width) =>
+      width >= 600 ? pageMarginDesktop : pageMarginMobile;
+}
+
 abstract final class NeonBellShape {
   static const radiusSm = 8.0;
   static const radiusMd = 14.0;
@@ -48,6 +65,17 @@ abstract final class NeonBellGlass {
   static const radiusCard = 20.0;
   static const radiusInput = 16.0;
   static const radiusRow = 18.0;
+
+  /// Shared dialog / sheet / menu spacing scale: content inset
+  /// 20-24, title-to-content 12-16, gap between actions 8-12.
+  /// Every floating surface uses these instead of ad-hoc values so
+  /// title, content rows and actions line up on the same edge.
+  static const padContent = 24.0; // dialog title/content/actions inset
+  static const padSheet = 20.0; // bottom-sheet content inset
+  static const gapTitleContent = 16.0;
+  static const gapContentActions = 16.0;
+  static const gapActions = 12.0; // between action buttons
+  static const gapRows = 8.0; // between picker/dialog rows (4+4)
 
   static bool _isDark(ColorScheme scheme) =>
       scheme.brightness == Brightness.dark;
@@ -77,18 +105,18 @@ abstract final class NeonBellGlass {
   static Color accentFill(ColorScheme scheme, {double alpha = 0.42}) =>
       scheme.primary.withValues(alpha: _isDark(scheme) ? alpha : 0.90);
 
-  static Color rimColor(ColorScheme scheme, {double alpha = 0.22}) =>
+  static Color rimColor(ColorScheme scheme, {double alpha = 0.18}) =>
       _isDark(scheme)
       ? Colors.white.withValues(alpha: alpha)
       : Colors.black.withValues(alpha: alpha * 0.55);
 
-  static BorderSide rimSide(ColorScheme scheme, {double alpha = 0.22}) =>
+  static BorderSide rimSide(ColorScheme scheme, {double alpha = 0.18}) =>
       BorderSide(color: rimColor(scheme, alpha: alpha));
 
   static RoundedRectangleBorder shape(
     ColorScheme scheme,
     double radius, {
-    double rimAlpha = 0.22,
+    double rimAlpha = 0.18,
   }) => RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(radius),
     side: rimSide(scheme, alpha: rimAlpha),
@@ -153,7 +181,7 @@ abstract final class NeonBellGlass {
         ),
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
     );
   }
 
@@ -164,7 +192,7 @@ abstract final class NeonBellGlass {
       foregroundColor: scheme.onSurface,
       side: rimSide(scheme, alpha: 0.30),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
     );
   }
 
@@ -186,8 +214,9 @@ abstract final class NeonBellGlass {
       prefixIcon: prefixIcon,
       filled: true,
       fillColor: insetFill(scheme),
-      border: border(rimColor(scheme, alpha: 0.18)),
-      enabledBorder: border(rimColor(scheme, alpha: 0.18)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: border(rimColor(scheme)),
+      enabledBorder: border(rimColor(scheme)),
       focusedBorder: border(scheme.primary.withValues(alpha: 0.85), 1.4),
     );
   }
@@ -263,12 +292,18 @@ class GlassDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(NeonBellGlass.radiusDialog);
+    final hasActions = actions != null && actions!.isNotEmpty;
+    // One inset (24) for icon/title/content/actions so every edge
+    // lines up; title-to-content 16, content-to-actions 16, action
+    // buttons 12 apart, 24 below the actions (was 20, with a 24
+    // content bottom stacking into a 24 gap above the buttons).
+    const inset = NeonBellGlass.padContent;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       child: ClipRRect(
         borderRadius: radius,
@@ -291,16 +326,23 @@ class GlassDialog extends StatelessWidget {
                       children: [
                         if (icon != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 24, bottom: 16),
+                            padding: const EdgeInsets.only(
+                              top: inset,
+                              bottom: 12,
+                            ),
                             child: Center(child: icon),
                           ),
                         if (title != null)
                           Padding(
                             padding: EdgeInsets.fromLTRB(
-                              24,
-                              icon == null ? 24 : 0,
-                              24,
-                              content == null ? 20 : 0,
+                              inset,
+                              icon == null ? inset : 0,
+                              inset,
+                              content == null
+                                  ? (hasActions
+                                        ? NeonBellGlass.gapContentActions
+                                        : inset)
+                                  : 0,
                             ),
                             child: DefaultTextStyle(
                               style:
@@ -318,7 +360,16 @@ class GlassDialog extends StatelessWidget {
                           ),
                         if (content != null)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                            padding: EdgeInsets.fromLTRB(
+                              inset,
+                              title == null && icon == null
+                                  ? inset
+                                  : NeonBellGlass.gapTitleContent,
+                              inset,
+                              hasActions
+                                  ? NeonBellGlass.gapContentActions
+                                  : inset,
+                            ),
                             child: DefaultTextStyle(
                               style: TextStyle(color: scheme.onSurfaceVariant),
                               child: content!,
@@ -328,12 +379,12 @@ class GlassDialog extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (actions != null && actions!.isNotEmpty)
+                if (hasActions)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                    padding: const EdgeInsets.fromLTRB(inset, 0, inset, inset),
                     child: OverflowBar(
-                      spacing: 8,
-                      overflowSpacing: 8,
+                      spacing: NeonBellGlass.gapActions,
+                      overflowSpacing: NeonBellGlass.gapActions,
                       alignment: actionsAlignment,
                       children: actions!,
                     ),

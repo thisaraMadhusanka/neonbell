@@ -101,29 +101,27 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
           fontWeight: FontWeight.w600,
         ),
       ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _titleController,
-              decoration: NeonBellGlass.inputDecoration(
-                colorScheme,
-                labelText: context.l10n!.name,
-              ),
-              style: TextStyle(color: colorScheme.onSurface),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _titleController,
+            decoration: NeonBellGlass.inputDecoration(
+              colorScheme,
+              labelText: context.l10n!.name,
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _artistController,
-              decoration: NeonBellGlass.inputDecoration(
-                colorScheme,
-                labelText: context.l10n!.artist,
-              ),
-              style: TextStyle(color: colorScheme.onSurface),
+            style: TextStyle(color: colorScheme.onSurface),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _artistController,
+            decoration: NeonBellGlass.inputDecoration(
+              colorScheme,
+              labelText: context.l10n!.artist,
             ),
-          ],
-        ),
+            style: TextStyle(color: colorScheme.onSurface),
+          ),
+        ],
       ),
       actionsAlignment: MainAxisAlignment.center,
       actions: <Widget>[

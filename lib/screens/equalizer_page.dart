@@ -21,7 +21,6 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/audio_service.dart' show EqualizerBands;
@@ -194,16 +193,53 @@ class _EqualizerPageState extends State<EqualizerPage> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    // One content column for every width: 16px margins on
+    // phones, 20px on larger screens, capped at 880px and
+    // centred on desktop (same cap as Settings) so cards,
+    // presets and sliders never stretch edge to edge or clip.
+    // The back/reset buttons align to the same column edges.
+    final width = MediaQuery.sizeOf(context).width;
+    final contentInset = width > 920
+        ? (width - 880) / 2
+        : (width < 600 ? 16.0 : 20.0);
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
 
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
+        // The title band owns its space: body content always
+        // starts below it, never underneath the title/back.
+        // ignore: avoid_redundant_argument_values
+        extendBodyBehindAppBar: false,
         appBar: AppBar(
-          backgroundColor: Colors.transparent,
+          // Frosted-glass title band (white 8% fill, 18% rim)
+          // so scrolled content reads as passing under glass,
+          // not colliding with the title.
+          backgroundColor: Colors.white.withValues(alpha: 0.08),
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
+          elevation: 0,
+          centerTitle: true,
+          shape: Border(
+            bottom: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          leadingWidth: contentInset + 48,
+          leading: canPop
+              ? Padding(
+                  padding: EdgeInsets.only(left: contentInset),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: const Icon(FluentIcons.arrow_left_24_regular),
+                      tooltip: MaterialLocalizations.of(context)
+                          .backButtonTooltip,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                )
+              : null,
           title: Text(context.l10n!.equalizer),
+          actionsPadding: EdgeInsets.only(right: contentInset),
           actions: [
             IconButton(
               icon: const Icon(FluentIcons.arrow_clockwise_24_filled),
@@ -225,7 +261,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
             : _bands == null
             ? Center(
                 child: Padding(
-                  padding: commonSingleChildScrollViewPadding,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: contentInset,
+                    vertical: 16,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -263,10 +302,16 @@ class _EqualizerPageState extends State<EqualizerPage> {
                 ),
               )
             : ListView(
-                padding: commonSingleChildScrollViewPadding,
+                padding: EdgeInsets.fromLTRB(
+                  contentInset,
+                  16,
+                  contentInset,
+                  16,
+                ),
                 children: [
                   // Enable/Disable Section
                   Card.filled(
+                    margin: EdgeInsets.zero,
                     color: Colors.white.withValues(alpha: 0.08),
                     elevation: 0,
                     surfaceTintColor: Colors.transparent,
@@ -277,10 +322,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                       ),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
+                      padding: const EdgeInsets.all(16),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -324,11 +366,11 @@ class _EqualizerPageState extends State<EqualizerPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
                   // Presets Section
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: EdgeInsets.zero,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -338,8 +380,8 @@ class _EqualizerPageState extends State<EqualizerPage> {
                         ),
                         const SizedBox(height: 12),
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: 12,
+                          runSpacing: 12,
                           children: _presetIds.map((presetId) {
                             final isActive = _activePreset == presetId;
                             return FilledButton(
@@ -369,7 +411,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
 
                   // Bands Section
                   DecoratedBox(
@@ -393,7 +435,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Column(
                             children: List.generate(_bands!.frequencies.length, (
                               index,
@@ -410,6 +452,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                   bottom: isLast ? 16 : 12,
                                 ),
                                 child: Card.filled(
+                                  margin: EdgeInsets.zero,
                                   elevation: 0,
                                   surfaceTintColor: Colors.transparent,
                                   shape: RoundedRectangleBorder(
@@ -420,7 +463,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                       ),
                                     ),
                                   ),
-                                  color: Colors.white.withValues(alpha: 0.10),
+                                  color: Colors.white.withValues(alpha: 0.08),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,

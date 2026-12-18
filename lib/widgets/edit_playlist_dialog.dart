@@ -72,43 +72,43 @@ class _EditPlaylistDialogState extends State<EditPlaylistDialog> {
           fontWeight: FontWeight.w600,
         ),
       ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
+      // GlassDialog scrolls its content; a nested same-axis
+      // SingleChildScrollView here only fought it for gestures.
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          TextField(
+            controller: _titleController,
+            decoration: NeonBellGlass.inputDecoration(
+              colorScheme,
+              labelText: context.l10n!.customPlaylistName,
+              prefixIcon: Icon(
+                FluentIcons.text_field_20_regular,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (_imageBase64 == null) ...[
+            const SizedBox(height: 12),
             TextField(
-              controller: _titleController,
+              controller: _imageUrlController,
               decoration: NeonBellGlass.inputDecoration(
                 colorScheme,
-                labelText: context.l10n!.customPlaylistName,
+                labelText: context.l10n!.customPlaylistImgUrl,
                 prefixIcon: Icon(
-                  FluentIcons.text_field_20_regular,
+                  FluentIcons.image_20_regular,
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
+              onChanged: (_) => setState(() => _imageBase64 = null),
             ),
-            if (_imageBase64 == null) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _imageUrlController,
-                decoration: NeonBellGlass.inputDecoration(
-                  colorScheme,
-                  labelText: context.l10n!.customPlaylistImgUrl,
-                  prefixIcon: Icon(
-                    FluentIcons.image_20_regular,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                onChanged: (_) => setState(() => _imageBase64 = null),
-              ),
-            ],
-            const SizedBox(height: 12),
-            if (_imageUrlController.text.isEmpty || _imageBase64 != null) ...[
-              buildImagePickerRow(context, _pickImage, _imageBase64 != null),
-              _imagePreview(),
-            ],
           ],
-        ),
+          const SizedBox(height: 12),
+          if (_imageUrlController.text.isEmpty || _imageBase64 != null) ...[
+            buildImagePickerRow(context, _pickImage, _imageBase64 != null),
+            _imagePreview(),
+          ],
+        ],
       ),
       actions: <Widget>[
         OutlinedButton(

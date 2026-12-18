@@ -33,7 +33,9 @@ class SectionTitle extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      // More space above a heading than below it: 20 section gap,
+      // 12 down to the section content.
+      padding: const EdgeInsets.only(top: 20, bottom: 12),
       child: Row(
         children: [
           if (icon != null) ...[

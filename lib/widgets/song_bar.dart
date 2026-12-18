@@ -91,6 +91,7 @@ List<PopupMenuEntry<String>> _buildSongMenuItems({
     if (!offlineMode.value)
       PopupMenuItem<String>(
         value: 'like',
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: ValueListenableBuilder<bool>(
           valueListenable: songLikeStatus,
           builder: (_, value, __) {
@@ -100,10 +101,17 @@ List<PopupMenuEntry<String>> _buildSongMenuItems({
                   _SongBarState.likeStatusToIconMapper[value],
                   color: colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  value ? removeFromLikedSongsText : addToLikedSongsText,
-                  style: TextStyle(color: colorScheme.onSurface),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    value ? removeFromLikedSongsText : addToLikedSongsText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontSize: 15,
+                    ),
+                  ),
                 ),
               ],
             );
@@ -141,6 +149,7 @@ List<PopupMenuEntry<String>> _buildSongMenuItems({
     if (!offlineMode.value || songOfflineStatus.value)
       PopupMenuItem<String>(
         value: 'offline',
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: ValueListenableBuilder<bool>(
           valueListenable: songOfflineStatus,
           builder: (_, value, __) {
@@ -152,10 +161,17 @@ List<PopupMenuEntry<String>> _buildSongMenuItems({
                       : FluentIcons.cloud_arrow_down_24_regular,
                   color: colorScheme.primary,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  value ? removeOfflineText : makeOfflineText,
-                  style: TextStyle(color: colorScheme.onSurface),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    value ? removeOfflineText : makeOfflineText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontSize: 15,
+                    ),
+                  ),
                 ),
               ],
             );
@@ -435,7 +451,7 @@ class _SongBarState extends State<SongBar> {
 
     return Material(
       // Fake glass row: translucent fill + hairline, no blur in lists.
-      color: widget.backgroundColor ?? Colors.white.withValues(alpha: 0.07),
+      color: widget.backgroundColor ?? Colors.white.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
         borderRadius: widget.borderRadius,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),

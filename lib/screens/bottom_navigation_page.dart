@@ -131,12 +131,14 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                                   ),
                                   child: widget.child,
                                 ),
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                    horizontal: NeonBellSpacing.pageMargin(
+                                      MediaQuery.sizeOf(context).width,
+                                    ),
                                     vertical: 8,
                                   ),
-                                  child: MiniPlayer(),
+                                  child: const MiniPlayer(),
                                 ),
                               ],
                             );
