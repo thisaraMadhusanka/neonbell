@@ -28,7 +28,7 @@ UI whose colour follows the song that is playing.
 <table align="center">
   <tr>
     <td align="center"><img src="docs/screenshots/home.jpg" width="300" alt="NEONBELL home" /><br /><sub><b>Home</b> — suggested playlists &amp; recommendations for your country</sub></td>
-    <td align="center"><img src="docs/screenshots/now-playing.jpg" width="300" alt="NEONBELL now playing" /><br /><sub><b>Now playing</b> — artwork colour drives the whole glass UI</sub></td>
+    <td align="center"><img src="docs/screenshots/now-playing.jpg" width="520" alt="NEONBELL now playing" /><br /><sub><b>Now playing</b> — artwork colour drives the whole glass UI</sub></td>
   </tr>
 </table>
 
