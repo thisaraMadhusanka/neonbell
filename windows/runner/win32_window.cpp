@@ -190,7 +190,7 @@ bool Win32Window::Create(const std::wstring& title,
   double scale_factor = dpi / 96.0;
 
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+      window_class, title.c_str(), WS_OVERLAPPEDWINDOW | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -289,6 +289,23 @@ Win32Window::MessageHandler(HWND hwnd,
     case WM_NCHITTEST: {
       const POINT point = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
       return BorderHitTest(hwnd, point);
+    }
+
+    case WM_SYSCOMMAND: {
+      const WPARAM command = wparam & 0xFFF0;
+      if (command == SC_MINIMIZE) {
+        ShowWindow(hwnd, SW_MINIMIZE);
+        return 0;
+      }
+      if (command == SC_MAXIMIZE) {
+        ShowWindow(hwnd, SW_MAXIMIZE);
+        return 0;
+      }
+      if (command == SC_RESTORE) {
+        ShowWindow(hwnd, SW_RESTORE);
+        return 0;
+      }
+      return DefWindowProc(hwnd, message, wparam, lparam);
     }
 
     case WM_DESTROY:

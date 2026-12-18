@@ -807,6 +807,8 @@ class _HomePageState extends State<HomePage> {
     final name = _countryName;
     return AsyncLoader<List<dynamic>>(
       future: _suggestedPlaylistsFuture!,
+      // Single home spinner: recommended section shows it.
+      loadingWidget: const SizedBox.shrink(),
       builder: (context, playlists) {
         if (playlists.isEmpty) return const SizedBox.shrink();
         return Column(

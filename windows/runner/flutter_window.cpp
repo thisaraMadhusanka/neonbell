@@ -49,11 +49,13 @@ bool FlutterWindow::OnCreate() {
           SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
           result->Success();
         } else if (method == "minimize") {
-          PostMessage(hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+          // Direct API, not WM_SYSCOMMAND: posted syscommands were
+          // swallowed before DefWindowProc (close via WM_CLOSE
+          // worked, minimize/maximize did not).
+          ShowWindow(hwnd, SW_MINIMIZE);
           result->Success();
         } else if (method == "toggleMaximize") {
-          PostMessage(hwnd, WM_SYSCOMMAND,
-                      IsZoomed(hwnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
+          ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
           result->Success();
         } else if (method == "close") {
           PostMessage(hwnd, WM_CLOSE, 0, 0);
