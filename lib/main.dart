@@ -205,8 +205,11 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
     }
 
     if (!isFdroidBuild) {
-      if (shouldWeCheckUpdates.value == true) {
-        if (!isUpdateChecked && kReleaseMode) {
+      // NEONBELL: update checks ON by default (own repo only).
+      // NOTE: no kReleaseMode gate — our APK is a debug build,
+      // so gating on release mode meant checks never ran.
+      if (shouldWeCheckUpdates.value != false) {
+        if (!isUpdateChecked) {
           SchedulerBinding.instance.addPostFrameCallback((_) {
             if (!offlineMode.value) {
               checkAppUpdates();
@@ -215,18 +218,11 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
           });
         }
       } else {
-        if (shouldWeCheckUpdates.value == null) {
-          // show dialog that asks user if they want to enable update checks
-          SchedulerBinding.instance.addPostFrameCallback((_) {
-            showUpdateCheckDialog(NavigationManager().context);
-          });
-        } else {
-          SchedulerBinding.instance.addPostFrameCallback((_) async {
-            if (!offlineMode.value) {
-              await fetchAnnouncementOnly();
-            }
-          });
-        }
+        SchedulerBinding.instance.addPostFrameCallback((_) async {
+          if (!offlineMode.value) {
+            await fetchAnnouncementOnly();
+          }
+        });
       }
     }
   }

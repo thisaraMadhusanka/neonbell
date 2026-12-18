@@ -8,6 +8,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -118,6 +123,52 @@ class MainActivity : AudioServiceActivity() {
         } catch (_: Throwable) {
           // Result already replied; nothing more to do.
         }
+      }
+    }
+
+    // NEONBELL in-app updater: install downloaded release APK.
+    MethodChannel(messenger, "neonbell/updater").setMethodCallHandler { call, result ->
+      try {
+        when (call.method) {
+          "canInstall" -> result.success(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+              packageManager.canRequestPackageInstalls(),
+          )
+          "openInstallSettings" -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+              startActivity(
+                Intent(
+                  Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                  Uri.parse("package:$packageName"),
+                ),
+              )
+            }
+            result.success(null)
+          }
+          "installApk" -> {
+            val path = call.argument<String>("path")
+            val file = if (path.isNullOrEmpty()) null else File(path)
+            if (file == null || !file.exists()) {
+              result.success(false)
+            } else {
+              val uri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                file,
+              )
+              val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              }
+              startActivity(intent)
+              result.success(true)
+            }
+          }
+          else -> result.notImplemented()
+        }
+      } catch (t: Throwable) {
+        try { result.success(false) } catch (_: Throwable) {}
       }
     }
 

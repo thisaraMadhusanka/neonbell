@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- App support dir (path_provider) holds downloaded update APK -->
+    <files-path name="neonbell_updates" path="." />
+    <cache-path name="neonbell_cache" path="." />
+</paths>

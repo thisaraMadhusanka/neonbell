@@ -24,6 +24,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
+import 'package:musify/constants/version.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/screens/local_sync_page.dart';
@@ -181,6 +182,19 @@ class SettingsPage extends StatelessWidget {
               ),
             );
           },
+        ),
+        DynamicAccentBuilder(
+          builder: (context, accent) => CustomBar(
+            'Check for updates',
+            FluentIcons.arrow_sync_circle_24_regular,
+            description:
+                'NEONBELL build $neonbellBuild — updates from '
+                'our GitHub releases',
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            iconColor: accent,
+            textColor: NeonBellColors.onSurface,
+            onTap: () => checkAppUpdates(manual: true, context: context),
+          ),
         ),
         CustomBar(
           context.l10n!.accentColor,
