@@ -33,10 +33,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Regenerate NEONBELL icon assets
-        shell: bash
+        # No shell override and no base64 CLI: the Windows job failed
+        # in this step under Git Bash (run #10, 18 Dec 2026). Default
+        # shell per OS (bash on Linux, PowerShell on Windows) plus a
+        # Python decode runs the same on every platform.
         run: |
-          base64 --decode tools/icon/neonbell-icon.png.b64 > tools/icon/neonbell-icon.png
           python -m pip install --quiet pillow
+          python -c "import base64, pathlib; pathlib.Path('tools/icon/neonbell-icon.png').write_bytes(base64.b64decode(pathlib.Path('tools/icon/neonbell-icon.png.b64').read_bytes()))"
           python tools/generate_icons.py
       - uses: actions/setup-java@v5
         with:
@@ -107,10 +110,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Regenerate NEONBELL icon assets
-        shell: bash
+        # No shell override and no base64 CLI: the Windows job failed
+        # in this step under Git Bash (run #10, 18 Dec 2026). Default
+        # shell per OS (bash on Linux, PowerShell on Windows) plus a
+        # Python decode runs the same on every platform.
         run: |
-          base64 --decode tools/icon/neonbell-icon.png.b64 > tools/icon/neonbell-icon.png
           python -m pip install --quiet pillow
+          python -c "import base64, pathlib; pathlib.Path('tools/icon/neonbell-icon.png').write_bytes(base64.b64decode(pathlib.Path('tools/icon/neonbell-icon.png.b64').read_bytes()))"
           python tools/generate_icons.py
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
