@@ -201,7 +201,14 @@ class CountryService {
       final data = jsonDecode(res.body);
       final results = (data as Map?)?['feed']?['results'];
       if (results is! List) return const [];
-      return results.whereType<Map>().map((item) {
+      final items = results.whereType<Map>().toList();
+      // Apple chart feed has no durations; one batched iTunes lookup
+      // (free, no auth) fills trackTimeMillis for all chart songs.
+      final durations = await _appleDurations(
+        cc,
+        items.map((i) => i['id']?.toString()).whereType<String>().toList(),
+      );
+      return items.map((item) {
         final artwork = item['artworkUrl100']?.toString();
         return NeonBellTrack(
           id: 'apple_${item['id']}',
@@ -211,11 +218,44 @@ class CountryService {
           // 100px thumb is small for rows/now playing; Apple CDN
           // serves larger sizes by swapping the dimension segment.
           artworkUrl: artwork?.replaceAll('100x100', '500x500'),
+          duration: durations[item['id']?.toString()],
           externalUrl: item['url']?.toString(),
         );
       }).toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  Future<Map<String, Duration>> _appleDurations(
+    String cc,
+    List<String> ids,
+  ) async {
+    if (ids.isEmpty) return const {};
+    try {
+      final res = await http
+          .get(
+            Uri.parse(
+              'https://itunes.apple.com/lookup?id=${ids.join(',')}'
+              '&country=${cc.toLowerCase()}&entity=song',
+            ),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return const {};
+      final data = jsonDecode(res.body);
+      final results = (data as Map?)?['results'];
+      if (results is! List) return const {};
+      return {
+        for (final item in results.whereType<Map>())
+          if (item['trackId'] != null &&
+              item['trackTimeMillis'] is num &&
+              (item['trackTimeMillis'] as num) > 0)
+            '${item['trackId']}': Duration(
+              milliseconds: (item['trackTimeMillis'] as num).round(),
+            ),
+      };
+    } catch (_) {
+      return const {};
     }
   }
 

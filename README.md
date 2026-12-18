@@ -15,7 +15,7 @@ UI whose colour follows the song that is playing.
 [![Downloads](https://img.shields.io/github/downloads/thisaraMadhusanka/neonbell/total?color=3B5BFF)](https://github.com/thisaraMadhusanka/neonbell/releases)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Linux-07060B)
 
-**Current version: v1.1.2**
+**Current version: v1.1.3**
 
 [Download](#download) · [Features](#features) · [Screenshots](#screenshots) · [Build from source](#build-from-source) · [Support](#support)
 
@@ -62,7 +62,7 @@ light pulses with the beat.
 
 ## Download
 
-Grab **v1.1.2** from
+Grab **v1.1.3** from
 [**Releases**](https://github.com/thisaraMadhusanka/neonbell/releases):
 
 | Platform | File |

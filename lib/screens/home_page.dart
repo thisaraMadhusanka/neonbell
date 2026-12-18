@@ -1030,7 +1030,7 @@ class _TrackRow extends StatelessWidget {
 
   String get _durationLabel {
     final duration = track.duration;
-    if (duration == null) return '--:--';
+    if (duration == null || duration == Duration.zero) return '';
     final minutes = duration.inMinutes;
     final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
@@ -1151,14 +1151,15 @@ class _TrackRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Text(
-                    _durationLabel,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      color: NeonBellColors.neutral,
+                  if (_durationLabel.isNotEmpty)
+                    Text(
+                      _durationLabel,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        color: NeonBellColors.neutral,
+                      ),
                     ),
-                  ),
                   const SizedBox(width: 10),
                   if (isResolving)
                     SizedBox(

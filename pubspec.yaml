@@ -5,7 +5,7 @@ repository: https://github.com/gokadzev/Musify
 issue_tracker: https://github.com/gokadzev/Musify/issues
 
 publish_to: 'none'
-version: 1.1.2+195 # keep in sync with appVersion in lib/constants/version.dart
+version: 1.1.3+196 # keep in sync with appVersion in lib/constants/version.dart
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
