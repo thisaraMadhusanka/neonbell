@@ -1714,8 +1714,15 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   }
 
   void _preloadUpcomingSongs() {
-    // Don't attempt to preload while offline mode is enabled or no current song
-    if (offlineMode.value || _currentQueueIndex < 0) return;
+    // Don't attempt to preload while offline mode is enabled or no current song,
+    // and never during a YouTube cooldown (rate-limit, 403 or
+    // repeated empty manifests): preloads were half the request
+    // storm in the empty-stream log.
+    if (offlineMode.value ||
+        _currentQueueIndex < 0 ||
+        youtubeRateLimitCooldownActive) {
+      return;
+    }
 
     Future.microtask(() async {
       try {
@@ -2351,7 +2358,14 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       final results = await fetchSongsList(
         artist.isEmpty ? title : '$artist $title',
       );
-      for (final result in results.take(5)) {
+      // If the original song's clients all answered empty, a
+      // client/IP block is suspected: try at most two
+      // alternatives (the second all-empty answer starts the
+      // cooldown, checked each round) instead of burning five
+      // full client sweeps into a blocked IP.
+      for (final result
+          in results.take(youtubeEmptyManifestSuspected ? 2 : 5)) {
+        if (youtubeRateLimitCooldownActive) break;
         if (result is! Map) continue;
         final altId = result['ytid']?.toString();
         if (altId == null || altId.isEmpty || altId == originalId) {

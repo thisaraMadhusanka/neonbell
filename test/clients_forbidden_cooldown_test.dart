@@ -32,6 +32,47 @@ void main() {
     });
   });
 
+  group('isYoutubeEmptyManifestError', () {
+    test('detects empty/unplayable manifest answers', () {
+      expect(
+        isYoutubeEmptyManifestError(
+          VideoUnavailableException(
+            'Video "x" does not contain any playable streams.',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        isYoutubeEmptyManifestError(
+          VideoUnplayableException.unplayable(
+            VideoId('KAca7KQ9p-A'),
+            reason: 'This video is unavailable',
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('ignores purchase, live and other failures', () {
+      expect(
+        isYoutubeEmptyManifestError(
+          VideoRequiresPurchaseException(VideoId('KAca7KQ9p-A')),
+        ),
+        isFalse,
+      );
+      expect(
+        isYoutubeEmptyManifestError(
+          VideoUnplayableException.liveStream(VideoId('KAca7KQ9p-A')),
+        ),
+        isFalse,
+      );
+      expect(
+        isYoutubeEmptyManifestError(FatalFailureException('refused', 403)),
+        isFalse,
+      );
+    });
+  });
+
   // Last: this starts the shared cooldown for the process.
   test('403 cooldown blocks manifest requests without network', () async {
     expect(youtubeRateLimitCooldownActive, isFalse);

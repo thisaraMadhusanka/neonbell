@@ -62,6 +62,45 @@ const _maxClientsPerManifest = 3;
 /// being refused, so stop like a rate limit instead of sweeping.
 const _forbiddenClientsBeforeCooldown = 2;
 
+/// Consecutive songs whose every tried client answered with an
+/// empty/unplayable manifest before that is treated like a 403
+/// block and the cooldown starts. One such song can genuinely
+/// be removed/region-locked (the alternative-upload retry gets
+/// its chance); two in a row — the 2026-12-18 22:45 log, where
+/// every song came back "does not contain any playable
+/// streams" — means YouTube is stripping streams for this
+/// IP/client set, and retrying song after song only hammers it.
+const _emptyManifestSongsBeforeCooldown = 2;
+int _consecutiveEmptyManifestSongs = 0;
+
+/// True once a song's clients all answered empty: the next
+/// failure is probably a client/IP block, so callers should
+/// keep alternative-upload attempts to a minimum.
+bool get youtubeEmptyManifestSuspected =>
+    _consecutiveEmptyManifestSongs > 0;
+
+/// True when [error] means the client answered but with no
+/// playable streams (empty manifest / "video unavailable" /
+/// "unplayable"). One client answering this can be a
+/// client-specific strip (visionOs is known to return empty
+/// for some videos other clients serve), so the client is
+/// demoted and rotation continues; purchase/live answers are
+/// genuine per-video states, not client blocks.
+bool isYoutubeEmptyManifestError(Object error) =>
+    error is VideoUnplayableException &&
+    error is! VideoRequiresPurchaseException &&
+    !error.message.contains('ongoing live stream');
+
+class _SweepStats {
+  int errors = 0;
+  int emptyErrors = 0;
+  bool get allEmpty => errors > 0 && errors == emptyErrors;
+  void record(Object error) {
+    errors++;
+    if (isYoutubeEmptyManifestError(error)) emptyErrors++;
+  }
+}
+
 /// Last client that successfully served a manifest this
 /// session. When YouTube is blocking some clients but not
 /// others, the winner is almost always the right first try for
@@ -142,6 +181,7 @@ void _forgetForbiddenClient(YoutubeApiClient client) {
 }
 
 void _noteManifestSuccess(YoutubeApiClient client, String songId) {
+  _consecutiveEmptyManifestSongs = 0;
   _forbiddenClients.remove(client);
   _sessionWinnerClient = client;
   _manifestSucceededThisSession = true;
@@ -220,6 +260,63 @@ Future<StreamManifest> getManifestWithFallback(
   bool race = true,
   List<YoutubeApiClient>? clients,
 }) async {
+  final stats = _SweepStats();
+  try {
+    return await _getManifestSweep(
+      yt,
+      songId,
+      timeout: timeout,
+      race: race,
+      clients: clients,
+      stats: stats,
+    );
+  } catch (e) {
+    // Every client in the first batch answered empty/unplayable:
+    // those clients were demoted during the sweep, so a second
+    // batch rotates to the NEXT clients in the list (safari,
+    // mweb, androidVr...) instead of stopping at the first
+    // three. Only for the normal sweep — proxy validation
+    // (explicit clients) must not burn extra requests.
+    if (clients == null && race && stats.allEmpty) {
+      final retryStats = _SweepStats();
+      try {
+        return await _getManifestSweep(
+          yt,
+          songId,
+          timeout: timeout,
+          race: race,
+          stats: retryStats,
+        );
+      } catch (retryError) {
+        if (retryStats.allEmpty) _noteEmptyManifestSong();
+        rethrow;
+      }
+    }
+    if (clients == null && stats.allEmpty) _noteEmptyManifestSong();
+    rethrow;
+  }
+}
+
+/// A song exhausted its clients with only empty/unplayable
+/// answers. The first one may be a genuinely dead upload
+/// (alternative-upload retry still allowed); the second in a
+/// row is a client/IP block, so start the 403-style cooldown
+/// and stop the retry/skip/preload storm.
+void _noteEmptyManifestSong() {
+  if (++_consecutiveEmptyManifestSongs >=
+      _emptyManifestSongsBeforeCooldown) {
+    noteYoutubeForbidden();
+  }
+}
+
+Future<StreamManifest> _getManifestSweep(
+  YoutubeExplode yt,
+  String songId, {
+  required Duration timeout,
+  required bool race,
+  List<YoutubeApiClient>? clients,
+  required _SweepStats stats,
+}) async {
   if (youtubeRateLimitCooldownActive) {
     throw RequestLimitExceededException(
       'YouTube rate-limit cooldown: '
@@ -239,9 +336,15 @@ Future<StreamManifest> getManifestWithFallback(
         _noteManifestSuccess(client, songId);
         return manifest;
       } catch (e, s) {
+        stats.record(e);
         if (e is RequestLimitExceededException) {
           noteYoutubeRateLimit();
           rethrow;
+        }
+        if (isYoutubeEmptyManifestError(e)) {
+          // Client answered with no streams: demote it so the
+          // next song/batch starts from a different client.
+          _forgetForbiddenClient(client);
         }
         if (isYoutubeForbiddenError(e)) {
           // Forget this client; one rotation to a different
@@ -274,6 +377,12 @@ Future<StreamManifest> getManifestWithFallback(
     noteYoutubeRateLimit();
     rethrow;
   } catch (e) {
+    stats.record(e);
+    if (isYoutubeEmptyManifestError(e)) {
+      // Empty manifest from this client: demote it (never the
+      // session winner again until it succeeds) and rotate.
+      _forgetForbiddenClient(sweep.first);
+    }
     if (sweep.length == 1) {
       if (isYoutubeForbiddenError(e)) {
         _forgetForbiddenClient(sweep.first);
@@ -332,6 +441,10 @@ Future<StreamManifest> getManifestWithFallback(
         }
       } catch (e, s) {
         finished++;
+        stats.record(e);
+        if (isYoutubeEmptyManifestError(e)) {
+          _forgetForbiddenClient(client);
+        }
         lastError = e;
         lastStack = s;
         if (completer.isCompleted) return;
