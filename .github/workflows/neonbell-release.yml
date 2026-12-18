@@ -1,6 +1,14 @@
 # NEONBELL release workflow — paste over .github/workflows/neonbell-release.yml
-# Change vs current: injects NEONBELL_BUILD=run_number (same number as
-# release tag build-N) so in-app update check compares correctly.
+# Version scheme: user-facing semantic version from appVersion in
+# lib/constants/version.dart (e.g. 1.1.0). Release name is
+# "NEONBELL v1.1.0"; tag is "v1.1.0+<run_number>", where run_number
+# is the internal build number, also injected into the app as
+# NEONBELL_BUILD so the in-app updater compares semver, then build.
+# Bump appVersion in version.dart for a new user-facing version;
+# every push still gets its own unique tag via the +<build> part.
+# Desktop binaries are NEONBELL.exe (Windows) / NEONBELL (Linux);
+# the archive steps below zip/tar the whole bundle directories, so
+# no asset path changes were needed for the rename.
 name: NEONBELL Release
 
 on:
@@ -18,6 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Icon binaries travel as base64 text (text-only pushes);
+      # decode the master and regenerate every platform icon
+      # before building. See tools/generate_icons.py.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate NEONBELL icon assets
+        shell: bash
+        run: |
+          base64 --decode tools/icon/neonbell-icon.png.b64 > tools/icon/neonbell-icon.png
+          python -m pip install --quiet pillow
+          python tools/generate_icons.py
       - uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
@@ -35,13 +55,37 @@ jobs:
           channel: 'stable'
       - run: flutter pub get
       - run: flutter analyze .
-      - run: flutter build apk --debug --flavor github --dart-define=NEONBELL_BUILD=${{ github.run_number }}
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-github-debug.apk NEONBELL-android.apk
+      # Release (not debug) build: debug-signed APKs trigger Play
+      # Protect "harmful app" warnings. If the KEYSTORE_* secrets
+      # are set, the APK is signed with the real NEONBELL key;
+      # without them it falls back to the debug key (see
+      # docs/SECURITY.md for the one-time keystore setup).
+      - name: Decode release keystore (if configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/key.jks
+            echo "Release keystore decoded."
+          else
+            echo "No KEYSTORE_BASE64 secret — debug-key fallback."
+          fi
+      - name: Build release APK
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: flutter build apk --release --flavor github --dart-define=NEONBELL_BUILD=${{ github.run_number }}
+      - name: Rename APK + checksum
+        run: |
+          cp build/app/outputs/flutter-apk/app-github-release.apk NEONBELL-android.apk
+          sha256sum NEONBELL-android.apk > NEONBELL-android.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: NEONBELL-android
-          path: NEONBELL-android.apk
+          path: |
+            NEONBELL-android.apk
+            NEONBELL-android.apk.sha256
 
   desktop:
     name: Build Desktop (${{ matrix.platform }})
@@ -56,6 +100,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+      # Icon binaries travel as base64 text (text-only pushes);
+      # decode the master and regenerate every platform icon
+      # before building. See tools/generate_icons.py.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate NEONBELL icon assets
+        shell: bash
+        run: |
+          base64 --decode tools/icon/neonbell-icon.png.b64 > tools/icon/neonbell-icon.png
+          python -m pip install --quiet pillow
+          python tools/generate_icons.py
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -87,6 +143,13 @@ jobs:
     needs: [android, desktop]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+      - name: Read app version
+        id: version
+        run: |
+          version=$(sed -n "s/^const appVersion = '\(.*\)';/\1/p" lib/constants/version.dart)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -94,10 +157,10 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: NEONBELL build ${{ github.run_number }}
+          tag_name: v${{ steps.version.outputs.version }}+${{ github.run_number }}
+          name: NEONBELL v${{ steps.version.outputs.version }}
           body: |
-            NEONBELL — Phonk only. Cowbell loud.
+            NEONBELL v${{ steps.version.outputs.version }} — Phonk only. Cowbell loud.
             Auto-built from commit ${{ github.sha }}.
             Android: NEONBELL-android.apk · Windows: NEONBELL-windows-x64.zip · Linux: NEONBELL-linux-x64.tar.gz
           files: dist/*
