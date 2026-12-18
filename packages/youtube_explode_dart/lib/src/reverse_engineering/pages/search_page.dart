@@ -113,7 +113,7 @@ class _InitialData extends InitialData {
 
   // Contains only [SearchVideo] or [SearchPlaylist]
   late final List<SearchResult> searchContent =
-      getContentContext()?.map(_parseContent).nonNulls.toList() ?? const [];
+      getContentContext()?.map((e) { try { return _parseContent(e); } catch (_) { return null; } }).nonNulls.toList() ?? const [];
 
   List<SearchResult> get relatedVideos {
     final context = getContentContext();
@@ -229,10 +229,7 @@ class _InitialData extends InitialData {
                     .getJson<String>('viewCountText/simpleText')
                     ?.stripNonDigits()
                     .nullIfWhitespace ??
-                renderer
-                    .getJson<List<dynamic>>('viewCountText/runs')
-                    ?.firstOrNull
-                    ?.getT<String>('text')
+                renderer.getJson<String>('viewCountText/runs/0/text')
                     ?.stripNonDigits()
                     .nullIfWhitespace ??
                 '0',

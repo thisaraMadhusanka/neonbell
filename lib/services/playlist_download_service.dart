@@ -27,6 +27,7 @@ import 'dart:io';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/constants/clients.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/common_services.dart';
@@ -134,7 +135,7 @@ class OfflinePlaylistService {
 
     try {
       final songQueue = Queue<dynamic>.from(songsList);
-      const maxConcurrent = 3;
+      const maxConcurrent = 1; // sequential: parallel downloads trigger YouTube rate limit
       final workerCount = songsList.length < maxConcurrent
           ? songsList.length
           : maxConcurrent;
@@ -143,7 +144,7 @@ class OfflinePlaylistService {
         for (var i = 0; i < workerCount; i++)
           _processDownloadQueue(songQueue, progressNotifier),
       ]).timeout(
-        Duration(minutes: songsList.length * 2),
+        Duration(minutes: songsList.length * 2 + 15),
         onTimeout: () {
           logger.log('Download timeout for playlist $playlistId');
           progressNotifier.value.isCancelled = true;
@@ -533,6 +534,21 @@ class OfflinePlaylistService {
     ValueNotifier<DownloadProgress> progressNotifier,
   ) async {
     while (songQueue.isNotEmpty && !progressNotifier.value.isCancelled) {
+      // Cooldown: pause queue, keep songs pending (not failed).
+      while (youtubeRateLimitCooldownActive &&
+          !progressNotifier.value.isCancelled) {
+        final wait = youtubeRateLimitCooldownRemaining;
+        logger.log(
+          'Download paused: YouTube rate limit, resuming in '
+          '${wait.inMinutes + 1} min (${songQueue.length} pending)',
+        );
+        await Future<void>.delayed(
+          wait > const Duration(seconds: 30)
+              ? const Duration(seconds: 30)
+              : wait + const Duration(seconds: 1),
+        );
+      }
+      if (progressNotifier.value.isCancelled) break;
       final song = songQueue.removeFirst();
 
       try {
@@ -561,11 +577,16 @@ class OfflinePlaylistService {
           final success = await makeSongOffline(song);
           if (success) {
             progressNotifier.value.completed++;
+          } else if (youtubeRateLimitCooldownActive) {
+            // Rate limited mid-song: retry after cooldown, not failed.
+            songQueue.addFirst(song);
+            continue;
           } else {
             progressNotifier.value.failed++;
           }
           progressNotifier.notifyListeners();
         }
+        await Future<void>.delayed(const Duration(milliseconds: 800));
       } catch (e, stackTrace) {
         logger.log(
           'Failed to download song: ${song?['title']}',

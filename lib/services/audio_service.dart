@@ -1019,6 +1019,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       playNextSongAutomatically.value;
 
   void _handlePlaybackError({int? failedIndex}) {
+    if (youtubeRateLimitCooldownActive) {
+      // Cooldown is not a song error: no auto-skip storm, stay put.
+      logger.log('Playback paused: YouTube rate-limit cooldown active.');
+      _lastError = null;
+      unawaited(pause());
+      return;
+    }
     _consecutiveErrors++;
     logger.log(
       'Playback error occurred. Consecutive errors: $_consecutiveErrors',
