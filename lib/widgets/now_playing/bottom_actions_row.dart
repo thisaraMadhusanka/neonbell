@@ -199,34 +199,28 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
             ),
           if (!offlineMode.value && !isLocalFile) ...[
             if (!isRadioStation)
-              // Lyrics pill (icon only), flips artwork.
+              // Lyrics: square squircle glass, icon only,
+              // same footprint as the other action buttons.
               Tooltip(
                 message: l10n.lyrics,
                 child: Material(
                   color: Colors.white.withValues(alpha: 0.14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
                       color: Colors.white.withValues(alpha: 0.25),
                     ),
                   ),
                   child: InkWell(
                     onTap: () => widget.lyricsController.flipcard(),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            FluentIcons.text_quote_24_filled,
-                            size: responsiveIconSize,
-                            color: Colors.white,
-                          ),
-                        ],
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: responsiveIconSize + 20,
+                      height: responsiveIconSize + 20,
+                      child: Icon(
+                        FluentIcons.text_quote_24_filled,
+                        size: responsiveIconSize,
+                        color: Colors.white,
                       ),
                     ),
                   ),

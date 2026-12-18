@@ -50,6 +50,45 @@ const _sweepDeadline = Duration(seconds: 30);
 /// the next song too — one request instead of a full sweep.
 YoutubeApiClient? _sessionWinnerClient;
 
+/// Rate-limit cooldown: once YouTube answers
+/// RequestLimitExceededException (log 2026-12-18 07:31, IP
+/// flagged), every further manifest/prefetch/similar request
+/// only deepens the block. For [_rateLimitCooldown] no manifest
+/// request is made at all; cached stream URLs still play.
+const _rateLimitCooldown = Duration(minutes: 10);
+DateTime? _rateLimitCooldownUntil;
+
+/// True after a manifest succeeded this session. Prefetch stays
+/// off until then: warming caches before the first successful
+/// play burns rate-limit budget for songs never tapped.
+bool _manifestSucceededThisSession = false;
+bool get youtubeManifestSucceededThisSession => _manifestSucceededThisSession;
+
+bool get youtubeRateLimitCooldownActive {
+  final until = _rateLimitCooldownUntil;
+  return until != null && DateTime.now().isBefore(until);
+}
+
+Duration get youtubeRateLimitCooldownRemaining {
+  final until = _rateLimitCooldownUntil;
+  if (until == null) return Duration.zero;
+  final remaining = until.difference(DateTime.now());
+  return remaining.isNegative ? Duration.zero : remaining;
+}
+
+/// Record a rate-limit hit from any YouTube call (manifest,
+/// search, similar) and start the cooldown.
+void noteYoutubeRateLimit() {
+  _rateLimitCooldownUntil = DateTime.now().add(_rateLimitCooldown);
+}
+
+void _noteManifestSuccess(YoutubeApiClient client, String songId) {
+  _sessionWinnerClient = client;
+  _manifestSucceededThisSession = true;
+  _rateLimitCooldownUntil = null;
+  _rememberSongClient(songId, client);
+}
+
 List<YoutubeApiClient> _orderedClients() {
   final winner = _sessionWinnerClient;
   if (winner == null || winner == fallbackClients.first) {
@@ -114,6 +153,12 @@ Future<StreamManifest> getManifestWithFallback(
   bool race = true,
   List<YoutubeApiClient>? clients,
 }) async {
+  if (youtubeRateLimitCooldownActive) {
+    throw RequestLimitExceededException(
+      'YouTube rate-limit cooldown: '
+      '${youtubeRateLimitCooldownRemaining.inMinutes + 1} min left',
+    );
+  }
   final sweep = clients ?? _orderedClients();
   if (!race) {
     Object? lastError;
@@ -121,16 +166,37 @@ Future<StreamManifest> getManifestWithFallback(
     for (final client in sweep) {
       try {
         final manifest = await _manifestForClient(yt, songId, client, timeout);
-        _sessionWinnerClient = client;
-        _rememberSongClient(songId, client);
+        _noteManifestSuccess(client, songId);
         return manifest;
       } catch (e, s) {
+        if (e is RequestLimitExceededException) {
+          noteYoutubeRateLimit();
+          rethrow;
+        }
         lastError = e;
         lastStack = s;
       }
     }
     Error.throwWithStackTrace(lastError!, lastStack!);
   }
+
+  // Single client first: the session winner (or visionOs) gets
+  // the song alone; the staggered sweep of the rest only runs
+  // on a non-rate-limit failure. A rate-limit answer stops
+  // everything and starts the cooldown instead of sweeping
+  // ten clients into a flagged IP.
+  try {
+    final manifest = await _manifestForClient(yt, songId, sweep.first, timeout);
+    _noteManifestSuccess(sweep.first, songId);
+    return manifest;
+  } on RequestLimitExceededException {
+    noteYoutubeRateLimit();
+    rethrow;
+  } catch (_) {
+    if (sweep.length == 1) rethrow;
+    // fall through to the sweep of the remaining clients
+  }
+  final rest = sweep.sublist(1);
 
   final completer = Completer<StreamManifest>();
   var started = 0;
@@ -150,13 +216,13 @@ Future<StreamManifest> getManifestWithFallback(
   });
 
   void startNext() {
-    if (completer.isCompleted || started >= sweep.length) return;
-    final client = sweep[started++];
+    if (completer.isCompleted || started >= rest.length) return;
+    final client = rest[started++];
     // Next client joins after the stagger unless this one
     // settles first (success: never starts; failure: starts at
     // once, handled in the catch below).
     staggerTimer?.cancel();
-    if (started < sweep.length) {
+    if (started < rest.length) {
       staggerTimer = Timer(_raceStagger, startNext);
     }
     unawaited(() async {
@@ -167,8 +233,7 @@ Future<StreamManifest> getManifestWithFallback(
         // recorded client (playback headers must match the winner).
         if (!completer.isCompleted) {
           staggerTimer?.cancel();
-          _sessionWinnerClient = client;
-          _rememberSongClient(songId, client);
+          _noteManifestSuccess(client, songId);
           completer.complete(manifest);
         }
       } catch (e, s) {
@@ -176,7 +241,14 @@ Future<StreamManifest> getManifestWithFallback(
         lastError = e;
         lastStack = s;
         if (completer.isCompleted) return;
-        if (started < sweep.length) {
+        if (e is RequestLimitExceededException) {
+          // IP flagged: stop the sweep now, cooldown applies.
+          noteYoutubeRateLimit();
+          staggerTimer?.cancel();
+          completer.completeError(e, s);
+          return;
+        }
+        if (started < rest.length) {
           // A started client failed and nobody is left running
           // ahead of the next one: bring it in now instead of
           // waiting out the stagger.
@@ -184,7 +256,7 @@ Future<StreamManifest> getManifestWithFallback(
             staggerTimer?.cancel();
             startNext();
           }
-        } else if (finished >= sweep.length) {
+        } else if (finished >= rest.length) {
           completer.completeError(
             lastError ?? StateError('manifest race failed'),
             lastStack,
@@ -196,6 +268,18 @@ Future<StreamManifest> getManifestWithFallback(
 
   startNext();
   return completer.future.whenComplete(deadlineTimer.cancel);
+}
+
+/// Forget the client recorded for [songId] and, if it was the
+/// session winner, the winner too. A client whose manifest
+/// succeeds but whose stream URL then fails playback (403 /
+/// PO-token) would otherwise stay winner and poison every
+/// next song; the next sweep re-probes from the top.
+void forgetClientForSong(String songId) {
+  final client = _songClients.remove(songId);
+  if (client != null && client == _sessionWinnerClient) {
+    _sessionWinnerClient = null;
+  }
 }
 
 /// Name of the client that minted [songId]'s stream URL, for

@@ -913,6 +913,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   Future<void> _backgroundAddSongsToQueue() async {
     // Repeat modes keep the queue cycling, so extending it would corrupt it.
     if (offlineMode.value ||
+        youtubeRateLimitCooldownActive ||
         hasNext ||
         repeatNotifier.value != AudioServiceRepeatMode.none) {
       return;

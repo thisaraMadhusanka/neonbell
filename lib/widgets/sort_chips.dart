@@ -20,6 +20,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 
 typedef SortTypeToStringConverter<T> = String Function(T type);
 typedef OnSortTypeSelected<T> = void Function(T type);
@@ -40,7 +41,16 @@ class SortChips<T extends Enum> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<Color>(
+      valueListenable: DynamicAccent.instance.accent,
+      builder: (context, accent, _) => _build(context, accent),
+    );
+  }
+
+  Widget _build(BuildContext context, Color accent) {
+    final onAccent = accent.computeLuminance() > 0.35
+        ? Colors.black
+        : Colors.white;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -59,13 +69,15 @@ class SortChips<T extends Enum> extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
                   color: isSelected
-                      ? colorScheme.onPrimary
-                      : colorScheme.onSurfaceVariant,
+                      ? onAccent
+                      : Colors.white.withValues(alpha: 0.85),
                 ),
               ),
-              backgroundColor: Colors.white.withValues(alpha: 0.08),
-              selectedColor: colorScheme.primary,
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              backgroundColor: accent.withValues(alpha: 0.10),
+              selectedColor: accent,
+              side: BorderSide(
+                color: accent.withValues(alpha: isSelected ? 0.55 : 0.30),
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),

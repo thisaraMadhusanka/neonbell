@@ -44,7 +44,17 @@ class PlaylistActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = DynamicAccent.instance.accent.value;
+    // Reactive: reading accent.value once left this button stale
+    // (solid idle blue) after the palette changed to the cover
+    // colour, because this stateless widget does not rebuild on
+    // theme change alone.
+    return ValueListenableBuilder<Color>(
+      valueListenable: DynamicAccent.instance.accent,
+      builder: (context, accent, _) => _build(context, accent),
+    );
+  }
+
+  Widget _build(BuildContext context, Color accent) {
     final onAccent = accent.computeLuminance() > 0.35
         ? Colors.black
         : Colors.white;

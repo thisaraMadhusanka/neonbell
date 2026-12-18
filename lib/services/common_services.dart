@@ -116,37 +116,24 @@ const Duration _proxyManifestTimeout = Duration(seconds: 8);
 const Duration _cacheValidationDuration = Duration(hours: 1);
 const Duration _urlExpiryMargin = Duration(minutes: 1);
 
-/// Fetches a stream manifest for a song, honoring proxy settings.
+/// Fetches a stream manifest for a song. Proxy fallback is
+/// OFF by default: the bundled proxies are dead (155/155 failed
+/// validation in the build4 log) and each validation is another
+/// YouTube request into a rate-limited IP. Only an explicit
+/// useProxy setting routes through ProxyManager. A rate-limit
+/// error starts the cooldown in clients.dart and is rethrown
+/// at once — no proxy sweep, no retry.
 Future<StreamManifest?> _fetchStreamManifest(String songId) async {
   if (useProxy.value) {
     return ProxyManager()
         .getSongManifest(songId)
         .timeout(_proxyManifestTimeout);
   }
-
-  try {
-    return await getManifestWithFallback(
-      ytClient,
-      songId,
-      timeout: _manifestClientTimeout,
-    );
-  } on Exception catch (error, stackTrace) {
-    logger.log(
-      'Direct stream lookup failed for $songId; trying proxy fallback',
-      error: error,
-      stackTrace: stackTrace,
-    );
-    StreamManifest? manifest;
-    try {
-      manifest = await ProxyManager()
-          .getSongManifestViaProxy(songId)
-          .timeout(_proxyManifestTimeout);
-    } on Object {
-      manifest = null; // proxy cap hit or proxy layer failed
-    }
-    if (manifest != null) return manifest;
-    Error.throwWithStackTrace(error, stackTrace);
-  }
+  return getManifestWithFallback(
+    ytClient,
+    songId,
+    timeout: _manifestClientTimeout,
+  );
 }
 
 /// Returns a cached song URL if present, fresh enough, and not
@@ -196,6 +183,7 @@ bool _isUrlExpired(String url) {
 }
 
 Future<List> fetchSongsList(String searchQuery) async {
+  if (youtubeRateLimitCooldownActive) return [];
   try {
     // If not in cache, perform the search
     final List<Video> searchResults = await ytClient.search.search(searchQuery);
@@ -205,6 +193,7 @@ Future<List> fetchSongsList(String searchQuery) async {
 
     return songsList;
   } catch (e, stackTrace) {
+    if (e is RequestLimitExceededException) noteYoutubeRateLimit();
     logger.log('Error in fetchSongsList', error: e, stackTrace: stackTrace);
     return [];
   }
@@ -692,6 +681,8 @@ Future<Map<String, dynamic>?> getSimilarSong(
   String songYtId, {
   Set<String> excludedYtIds = const {},
 }) async {
+  // Background fetch: never during rate-limit cooldown.
+  if (youtubeRateLimitCooldownActive) return null;
   try {
     final song = await ytClient.videos.get(songYtId);
     final relatedSongs = await ytClient.videos.getRelatedVideos(song) ?? [];
@@ -704,6 +695,7 @@ Future<Map<String, dynamic>?> getSimilarSong(
       }
     }
   } catch (e, stackTrace) {
+    if (e is RequestLimitExceededException) noteYoutubeRateLimit();
     logger.log(
       'Error while fetching next similar song:',
       error: e,

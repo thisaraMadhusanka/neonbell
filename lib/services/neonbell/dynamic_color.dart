@@ -147,6 +147,25 @@ class DynamicAccent {
       Hive.box('settings').get('artworkColorEnabled', defaultValue: true)
           as bool;
 
+  /// Manual accent chosen in Settings (Hive 'accentColor').
+  /// Precedence: artwork colour ON = cover colour; OFF = this
+  /// chosen accent drives theme + background hue everywhere.
+  DynamicPalette get _manualPalette {
+    final raw = Hive.box('settings').get('accentColor');
+    final color = raw is int ? Color(raw) : defaultAccent;
+    final hsl = HSLColor.fromColor(color);
+    Color shift(double deg) => hsl
+        .withHue((hsl.hue + deg) % 360)
+        .withSaturation(hsl.saturation.clamp(0.55, 1.0))
+        .withLightness(hsl.lightness.clamp(0.45, 0.65))
+        .toColor();
+    final accent = shift(0);
+    return DynamicPalette(
+      accent: accent,
+      gradientColors: [accent, shift(36), shift(-36)],
+    );
+  }
+
   /// Start following the player's current track. Call once after the
   /// audio handler exists.
   bool _watchingSetting = false;
@@ -156,6 +175,7 @@ class DynamicAccent {
       _onMediaItem,
       onError: (Object _) {},
     );
+    if (!_artworkColorEnabled) _publish(_manualPalette);
     if (_watchingSetting) return;
     _watchingSetting = true;
     // React to the Artwork colour toggle: OFF pins idle blue,
@@ -163,10 +183,19 @@ class DynamicAccent {
     Hive.box('settings').watch(key: 'artworkColorEnabled').listen((_) {
       if (!_artworkColorEnabled) {
         _token++;
-        _publish(DynamicPalette.idle);
+        _publish(_manualPalette);
       } else {
         _currentKey = null;
         unawaited(_onMediaItem(_lastItem));
+      }
+    });
+    // Manual accent picker: applies immediately while artwork
+    // colour is OFF (previously inert — theme only followed
+    // this palette, which pinned idle blue).
+    Hive.box('settings').watch(key: 'accentColor').listen((_) {
+      if (!_artworkColorEnabled) {
+        _token++;
+        _publish(_manualPalette);
       }
     });
   }
@@ -180,7 +209,7 @@ class DynamicAccent {
   Future<void> _onMediaItem(MediaItem? item) async {
     _lastItem = item;
     if (!_artworkColorEnabled) {
-      _publish(DynamicPalette.idle);
+      _publish(_manualPalette);
       return;
     }
     final source = item == null ? null : mediaItemArtworkSource(item);

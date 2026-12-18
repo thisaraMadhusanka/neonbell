@@ -97,6 +97,7 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    SimulatedBass.ensureStarted(); // retry if handler was late
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
     _syncTicker();
@@ -199,15 +200,15 @@ class _NeonBellBackgroundState extends State<NeonBellBackground>
         ? const BeatBands(bass: 0.35, mid: 0.3, high: 0.25, kick: 0.2)
         : SimulatedBass.bands.value;
     final pulse = SimulatedBass.pulseOf(math.max(bands.bass, bands.kick));
-    final brightness = 0.78 + 0.42 * pulse;
-    final shake = _normal * (pulse * pulse * 10 - 2);
+    final brightness = 0.70 + 0.58 * pulse;
+    final shake = _normal * (pulse * pulse * 14 - 3);
     return Stack(
       fit: StackFit.expand,
       children: [
         Transform.translate(
           offset: shake,
           child: Transform.scale(
-            scale: 1.05 + 0.035 * pulse,
+            scale: 1.05 + 0.05 * pulse,
             child: ColorFiltered(
               colorFilter: ColorFilter.matrix(
                 _hueBrightnessMatrix(

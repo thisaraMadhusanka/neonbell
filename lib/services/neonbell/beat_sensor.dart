@@ -90,7 +90,8 @@ abstract final class BeatSensor {
   );
 
   static const String _enabledKey = 'beatSensorEnabled';
-  static const String _askedKey = 'beatSensorPermissionAsked';
+  static const String _askedKey = 'beatSensorPermissionAskedV2';
+  static const String _legacyAskedKey = 'beatSensorPermissionAsked';
 
   /// User setting, default ON. Persisted in the Hive settings
   /// box. Turning it off stops the visualizer immediately;
@@ -114,7 +115,7 @@ abstract final class BeatSensor {
   /// Continuous ready+playing time required before the permission
   /// prompt or Visualizer attach may happen, so neither can
   /// interrupt a song that is still loading/buffering.
-  static const Duration _startDelay = Duration(seconds: 4);
+  static const Duration _startDelay = Duration(milliseconds: 1500);
 
   /// Grace period before stopping after playback leaves the
   /// ready+playing state, so a brief rebuffer does not churn the
@@ -166,6 +167,17 @@ abstract final class BeatSensor {
     if (_attached) return;
     _attached = true;
     enabled.value = _hiveBool(_enabledKey, defaultValue: true);
+    // Migration: build 4 set the legacy asked flag BEFORE the
+    // prompt, so a never-shown prompt burned the only automatic
+    // ask forever (permission never appeared for the user).
+    // The v2 key starts unset, giving one fresh ask; clear the
+    // legacy flag so it can never gate anything again.
+    try {
+      final box = Hive.box('settings');
+      if (box.get(_legacyAskedKey) != null) {
+        unawaited(box.delete(_legacyAskedKey));
+      }
+    } catch (_) {}
     if (!_supported) return;
     // Seed the current state: the handler's playback-state
     // broadcast stream does not replay to late listeners, so
@@ -226,7 +238,39 @@ abstract final class BeatSensor {
       // [_startDelay] of ready playback.
       _hivePut(_askedKey, false);
       _failedSessionId = null;
+      // Explicit user action in Settings: ask RIGHT NOW, even
+      // while paused. Previously this only reset the flag and
+      // waited for 4s of ready playback, so toggling appeared
+      // to do nothing and the prompt never came.
+      unawaited(requestPermissionNow());
       if (_playing) _scheduleStart();
+    }
+  }
+
+  /// Ask for RECORD_AUDIO immediately (Settings toggle ON).
+  /// Returns granted. Marks the v2 asked flag only after the
+  /// prompt returns. Safe on unsupported platforms.
+  static Future<bool> requestPermissionNow() async {
+    if (!_supported) return false;
+    try {
+      var granted =
+          await _methods
+              .invokeMethod<bool>('hasPermission')
+              .timeout(const Duration(seconds: 2)) ??
+          false;
+      if (granted) return true;
+      granted =
+          await _methods
+              .invokeMethod<bool>('requestPermission')
+              .timeout(const Duration(seconds: 120)) ??
+          false;
+      _hivePut(_askedKey, true);
+      debugPrint('NEONBELL beat sensor permission granted: $granted');
+      if (granted && _playing) _scheduleStart();
+      return granted;
+    } on Object catch (e) {
+      debugPrint('NEONBELL beat sensor permission error: $e');
+      return false;
     }
   }
 

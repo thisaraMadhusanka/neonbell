@@ -34,10 +34,12 @@ import 'package:go_router/go_router.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
+import 'package:musify/constants/clients.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
+import 'package:musify/services/neonbell/country_service.dart';
 import 'package:musify/services/neonbell/deezer_service.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/neonbell/neonbell_track.dart';
@@ -102,15 +104,24 @@ class _HomePageState extends State<HomePage> {
   StreamSubscription<MediaItem?>? _mediaSubscription;
 
   // All-songs (Phonk Only OFF) data, loaded lazily on first use and
-  // cached so toggling back and forth does not refetch.
+  // cached so toggling back and forth does not refetch. When a
+  // country is known (IP-detected or manual pick), suggested
+  // playlists + recommended reflect that country instead of the
+  // generic lists — same sections, no extra home section.
   Future<List>? _suggestedPlaylistsFuture;
   Future<List>? _recommendedSongsFuture;
+  Future<List<NeonBellTrack>>? _countryTracksFuture;
+  String? _allSongsCountryCode;
 
   @override
   void initState() {
     super.initState();
     externalRecommendations.addListener(_refreshRecommendedSongs);
     phonkOnly.addListener(_onPhonkOnlyChanged);
+    CountryService.instance.effectiveCode.addListener(_onCountryChanged);
+    // IP country detection (24h cache, manual pick skips it) so
+    // Phonk OFF home is country-ready; silent on failure.
+    unawaited(CountryService.instance.ensureDetected());
     _mediaSubscription = audioHandler.mediaItem.listen((item) {
       final title = item?.title.toLowerCase();
       if (mounted && title != _currentTitle) {
@@ -125,6 +136,7 @@ class _HomePageState extends State<HomePage> {
     _prefetchGeneration++;
     externalRecommendations.removeListener(_refreshRecommendedSongs);
     phonkOnly.removeListener(_onPhonkOnlyChanged);
+    CountryService.instance.effectiveCode.removeListener(_onCountryChanged);
     unawaited(_mediaSubscription?.cancel());
     super.dispose();
   }
@@ -132,6 +144,17 @@ class _HomePageState extends State<HomePage> {
   void _onPhonkOnlyChanged() {
     if (!phonkOnly.value) _prefetchGeneration++; // cancel prefetch
     if (mounted) setState(() {});
+  }
+
+  void _onCountryChanged() {
+    // Country changed (detection finished or manual pick): drop
+    // the all-songs futures so suggested/recommended reload for
+    // the new country. Phonk feed is untouched.
+    _suggestedPlaylistsFuture = null;
+    _recommendedSongsFuture = null;
+    _countryTracksFuture = null;
+    _allSongsCountryCode = null;
+    if (mounted && !phonkOnly.value) setState(() {});
   }
 
   void _refreshRecommendedSongs() {
@@ -290,7 +313,14 @@ class _HomePageState extends State<HomePage> {
   /// delay so the feed itself and an immediate tap win the bandwidth,
   /// and stops on category change, Phonk Only OFF, or dispose.
   void _prefetchTopTracks(PhonkCategory category, List<NeonBellTrack> tracks) {
-    if (offlineMode.value) return;
+    // No prefetch before the first successful play this session,
+    // and none during a YouTube rate-limit cooldown: warming
+    // caches burns the request budget that got the IP flagged.
+    if (offlineMode.value ||
+        !youtubeManifestSucceededThisSession ||
+        youtubeRateLimitCooldownActive) {
+      return;
+    }
     final top = tracks.take(_prefetchCount).toList();
     if (top.isEmpty) return;
     final signature =
@@ -301,6 +331,7 @@ class _HomePageState extends State<HomePage> {
     final generation = ++_prefetchGeneration;
     bool cancelled() =>
         !mounted ||
+        youtubeRateLimitCooldownActive ||
         generation != _prefetchGeneration ||
         _category.label != category.label ||
         !phonkOnly.value ||
@@ -608,6 +639,12 @@ class _HomePageState extends State<HomePage> {
     return best;
   }
 
+  String _playFailureMessage() => youtubeRateLimitCooldownActive
+      ? 'YouTube rate limit — winadi '
+            '${youtubeRateLimitCooldownRemaining.inMinutes + 1}k inna, '
+            'nathnam VPN ekak use karanna'
+      : 'Song eka play karanna bari una — aye tap karala try karanna';
+
   Future<void> _playTrack(NeonBellTrack track) async {
     // A newer tap wins: bump the generation and move the spinner to
     // the newly tapped row; stale resolves are dropped. (The
@@ -641,45 +678,127 @@ class _HomePageState extends State<HomePage> {
           songIndex: 0,
         );
         if (played || stale()) return;
-        // Full-song playback failed (e.g. every YouTube client
-        // blocked, build4 log): fall through to the Deezer
-        // preview instead of leaving silence. Previously the
-        // preview only triggered when resolving returned null,
-        // because playPlaylistSong swallowed the failure.
+        // Full-song playback failed. One alternative-upload
+        // retry (different video match) before preview: helps
+        // when that upload is unavailable/region-blocked or its
+        // minting client 403s. Capped at ONE extra attempt —
+        // under an IP rate-limit (build4/5 log pattern) repeated
+        // sweeps only deepen the block, so then preview plays.
+        final triedId = best['ytid']?.toString() ?? '';
+        forgetClientForSong(triedId);
+        // Rate-limited: no alternative-upload retry either;
+        // more requests only extend the block.
+        if (!youtubeRateLimitCooldownActive)
+          try {
+            final results = await fetchSongsList(
+              '${track.artist} ${track.title}',
+            ).timeout(const Duration(seconds: 12));
+            Map? alternative;
+            for (final result in results.whereType<Map>()) {
+              final id = result['ytid']?.toString() ?? '';
+              if (id.isEmpty || id == triedId) continue;
+              final title = result['title']?.toString().toLowerCase() ?? '';
+              if (title.contains(track.title.toLowerCase())) {
+                alternative = result;
+                break;
+              }
+              alternative ??= result;
+            }
+            if (alternative != null && !stale()) {
+              final altPlayed = await audioHandler.playPlaylistSong(
+                playlist: {
+                  'title': 'NEONBELL ${_category.label}',
+                  'list': [alternative],
+                },
+                songIndex: 0,
+              );
+              if (altPlayed) {
+                // Remember the upload that actually plays.
+                final key = _resolveKey(track);
+                _resolvedCache[key] = alternative;
+                unawaited(
+                  addOrUpdateData(
+                    'cache',
+                    key,
+                    Map<String, dynamic>.from(alternative),
+                  ),
+                );
+                return;
+              }
+              forgetClientForSong(alternative['ytid']?.toString() ?? '');
+            }
+          } catch (_) {
+            // Alternative resolve failed too; preview below.
+          }
+        if (stale()) return;
       }
-      // Fallback: real Deezer 30s preview through the same handler.
-      final preview = track.previewUrl;
-      if (preview != null && preview.isNotEmpty) {
-        final played = await audioHandler.playRadioStream(
-          id: 'deezer:${track.id}',
-          name: track.title,
-          streamUrl: preview,
-          image: track.artworkUrl ?? '',
-          genre: '${track.artist} · 30s preview',
-        );
-        if (!stale() && played && mounted) {
-          showToast(context, 'Preview ekak play wenne (30s)');
-        }
-        return;
-      }
+      // No preview fallback (user direction): clear error,
+      // user taps again to retry.
       if (!stale() && mounted) {
-        showToast(context, 'Me song eka play karanna bari una');
+        showToast(context, _playFailureMessage());
       }
     } catch (_) {
       if (!stale() && mounted) {
-        showToast(context, 'Me song eka play karanna bari una');
+        showToast(context, _playFailureMessage());
       }
     } finally {
       if (mounted && !stale()) setState(() => _resolvingId = null);
     }
   }
 
-  // All-songs mode (Phonk Only OFF): original Musify suggested
-  // playlists + recommended songs, under the NEONBELL header.
+  // All-songs mode (Phonk Only OFF): suggested playlists +
+  // recommended songs under the NEONBELL header. With a known
+  // country they reflect that country (country playlist search +
+  // country chart); otherwise the generic Musify lists. Same
+  // sections either way — no separate trending section.
+  String? get _countryCode => CountryService.instance.effectiveCode.value;
+  String? get _countryName => CountryService.instance.effectiveName;
+
+  Future<List> _loadSuggestedPlaylists() async {
+    final code = _countryCode;
+    final name = _countryName;
+    if (code != null && name != null) {
+      // One YouTube playlist search per country per day (Hive
+      // cached) — home loads must not burn rate-limit budget.
+      final cacheKey = 'nbCountryPlaylists_$code';
+      try {
+        final cached = await getData(
+          'cache',
+          cacheKey,
+          cachingDuration: const Duration(hours: 24),
+        );
+        if (cached is List && cached.isNotEmpty) return cached;
+      } catch (_) {
+        // cache miss just means a fresh search
+      }
+      try {
+        final results = await getPlaylists(query: 'top songs $name')
+            .timeout(const Duration(seconds: 15));
+        if (results.isNotEmpty) {
+          unawaited(
+            addOrUpdateData(
+              'cache',
+              cacheKey,
+              results.whereType<Map>().map(Map<String, dynamic>.from).toList(),
+            ),
+          );
+          return results;
+        }
+      } catch (_) {
+        // fall through to generic suggested
+      }
+    }
+    return getPlaylists(playlistsNum: recommendedCubesNumber);
+  }
+
   Widget _buildSuggestedPlaylists(double playlistHeight) {
-    _suggestedPlaylistsFuture ??= getPlaylists(
-      playlistsNum: recommendedCubesNumber,
-    );
+    if (_allSongsCountryCode != _countryCode) {
+      _allSongsCountryCode = _countryCode;
+      _suggestedPlaylistsFuture = null;
+      _countryTracksFuture = null;
+    }
+    _suggestedPlaylistsFuture ??= _loadSuggestedPlaylists();
+    final name = _countryName;
     return AsyncLoader<List<dynamic>>(
       future: _suggestedPlaylistsFuture!,
       builder: (context, playlists) {
@@ -687,7 +806,9 @@ class _HomePageState extends State<HomePage> {
         return Column(
           children: [
             SectionHeader(
-              title: context.l10n!.suggestedPlaylists,
+              title: name == null
+                  ? context.l10n!.suggestedPlaylists
+                  : '${context.l10n!.suggestedPlaylists} · $name',
               icon: FluentIcons.list_24_filled,
             ),
             _buildPlaylistCubes(playlists, playlistHeight),
@@ -698,6 +819,45 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildRecommendedSongs() {
+    final code = _countryCode;
+    final name = _countryName;
+    if (code != null) {
+      // Country chart rows resolve on tap (like the phonk feed),
+      // so showing them costs no YouTube requests.
+      _countryTracksFuture ??= CountryService.instance.countryTopTracks(code);
+      return AsyncLoader<List<NeonBellTrack>>(
+        future: _countryTracksFuture!,
+        builder: (context, tracks) {
+          if (tracks.isEmpty) return _buildGenericRecommended();
+          final shown = tracks.take(15).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionHeader(
+                title: name == null
+                    ? context.l10n!.recommendedForYou
+                    : '${context.l10n!.recommendedForYou} · $name',
+                icon: FluentIcons.music_note_2_24_filled,
+              ),
+              for (final track in shown)
+                _TrackRow(
+                  key: ValueKey('country_${track.sourceKey}'),
+                  track: track,
+                  isCurrent:
+                      _currentTitle != null &&
+                      _currentTitle!.contains(track.title.toLowerCase()),
+                  isResolving: _resolvingId == track.sourceKey,
+                  onTap: () => _playTrack(track),
+                ),
+            ],
+          );
+        },
+      );
+    }
+    return _buildGenericRecommended();
+  }
+
+  Widget _buildGenericRecommended() {
     _recommendedSongsFuture ??= getRecommendedSongs();
     return AsyncLoader<List<dynamic>>(
       future: _recommendedSongsFuture!,

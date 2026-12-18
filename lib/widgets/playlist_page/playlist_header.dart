@@ -104,7 +104,7 @@ class PlaylistHeader extends StatelessWidget {
                 _Chip(
                   icon: FluentIcons.text_bullet_list_24_filled,
                   label: '$songsLength ${context.l10n!.songs}',
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: colorScheme.primary.withValues(alpha: 0.16),
                   onColor: Colors.white,
                   theme: theme,
                 ),
@@ -112,7 +112,7 @@ class PlaylistHeader extends StatelessWidget {
                 _Chip(
                   icon: FluentIcons.headphones_20_filled,
                   label: '$monthlyListeners ${context.l10n!.monthlyListeners}',
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: colorScheme.primary.withValues(alpha: 0.16),
                   onColor: Colors.white,
                   theme: theme,
                 ),
@@ -185,7 +185,9 @@ class _Chip extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        border: Border.all(
+          color: theme.colorScheme.primary.withValues(alpha: 0.35),
+        ),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -195,7 +197,7 @@ class _Chip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: onColor),
+          Icon(icon, size: 14, color: theme.colorScheme.primary),
           const SizedBox(width: 6),
           Text(
             label,

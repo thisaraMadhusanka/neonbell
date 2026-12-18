@@ -25,6 +25,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/audio_service.dart' as handler_service;
 import 'package:musify/services/neonbell/beat_sensor.dart';
 
 export 'package:musify/services/neonbell/beat_sensor.dart' show BeatBands;
@@ -69,7 +70,7 @@ abstract final class SimulatedBass {
     if (_started) return;
     // Background may mount before the audio handler exists
     // (tests/previews); stay silent and retry on next mount.
-    late final dynamic handler;
+    late final handler_service.MusifyAudioHandler handler;
     try {
       handler = audioHandler;
     } on Object {
@@ -92,7 +93,8 @@ abstract final class SimulatedBass {
     // Real beat sensor (Android Visualizer). It asks for
     // RECORD_AUDIO only on first play and silently stays inactive
     // everywhere else; the simulated beat below covers the gap.
-    // Playback safety: feed it ready+playing only — the raw
+    // Playback safety: feed it playing+buffering/ready (buffering
+    // flaps on slow networks must not reset the start timer) — the raw
     // `playing` flag is true while a song is still loading, and
     // the permission prompt / Visualizer attach must never
     // compete with starting playback (BeatSensor additionally
@@ -102,14 +104,17 @@ abstract final class SimulatedBass {
           .map(
             (state) =>
                 state.playing &&
-                state.processingState == AudioProcessingState.ready,
+                (state.processingState == AudioProcessingState.ready ||
+                    state.processingState == AudioProcessingState.buffering),
           )
           .distinct(),
       sessionIds: handler.audioPlayer.androidAudioSessionIdStream,
       initialPlaying:
           (handler.playbackState.valueOrNull?.playing ?? false) &&
-          handler.playbackState.valueOrNull?.processingState ==
-              AudioProcessingState.ready,
+          handler.playbackState.valueOrNull?.processingState !=
+              AudioProcessingState.idle &&
+          handler.playbackState.valueOrNull?.processingState !=
+              AudioProcessingState.loading,
     );
     if (playing.value) _startTicker();
   }

@@ -33,6 +33,7 @@ import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/local_sync_service.dart';
 import 'package:musify/services/neonbell/beat_sensor.dart';
+import 'package:musify/services/neonbell/country_service.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
@@ -153,6 +154,34 @@ class SettingsPage extends StatelessWidget {
             );
           },
         ),
+        // NEONBELL country trending: Auto = IP-detected country,
+        // manual pick wins. Only affects Phonk OFF home
+        // suggested/recommended.
+        ValueListenableBuilder<String?>(
+          valueListenable: CountryService.instance.effectiveCode,
+          builder: (_, __, ___) {
+            final service = CountryService.instance;
+            final manual = service.manualCode.value;
+            final name = service.effectiveName;
+            return DynamicAccentBuilder(
+              builder: (context, accent) => CustomBar(
+                'Country',
+                FluentIcons.globe_24_regular,
+                description: manual != null
+                    ? '${CountryService.countryName(manual)} — trending '
+                          'for this country (Phonk OFF home)'
+                    : name != null
+                    ? 'Auto: $name (from IP) — trending for this '
+                          'country (Phonk OFF home)'
+                    : 'Auto: detecting from IP…',
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                iconColor: accent,
+                textColor: NeonBellColors.onSurface,
+                onTap: () => _showCountryPicker(context),
+              ),
+            );
+          },
+        ),
         CustomBar(
           context.l10n!.accentColor,
           FluentIcons.color_24_regular,
@@ -219,7 +248,7 @@ class SettingsPage extends StatelessWidget {
                 FluentIcons.color_24_filled,
                 description: value
                     ? 'ON: app colour follows the playing song artwork'
-                    : 'OFF: fixed NEONBELL blue',
+                    : 'OFF: your chosen accent colour below',
                 backgroundColor: Colors.white.withValues(alpha: 0.08),
                 iconColor: accent,
                 textColor: NeonBellColors.onSurface,
@@ -681,7 +710,9 @@ class SettingsPage extends StatelessWidget {
             side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
           ),
           child: InkWell(
-            onTap: () => launchURL(Uri.parse('https://github.com/thisaraMadhusanka/neonbell')),
+            onTap: () => launchURL(
+              Uri.parse('https://github.com/thisaraMadhusanka/neonbell'),
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
               child: Row(
@@ -732,8 +763,9 @@ class SettingsPage extends StatelessWidget {
           context.l10n!.translate,
           FluentIcons.translate_24_regular,
           description: context.l10n!.translateDescription,
-          onTap: () =>
-              launchURL(Uri.parse('https://github.com/thisaraMadhusanka/neonbell/issues')),
+          onTap: () => launchURL(
+            Uri.parse('https://github.com/thisaraMadhusanka/neonbell/issues'),
+          ),
         ),
         ValueListenableBuilder<int>(
           valueListenable: logger.logCount,
@@ -929,6 +961,62 @@ class SettingsPage extends StatelessWidget {
           padding: commonListViewBottomPadding,
           itemCount: availableModes.length,
           itemBuilder: (context, index) => buildModeBar(index),
+        ),
+      ),
+    );
+  }
+
+  void _showCountryPicker(BuildContext context) {
+    final service = CountryService.instance;
+    final codes = neonBellCountries.keys.toList();
+
+    Widget buildCountryBar(int index) {
+      // Index 0 = Auto (IP detection); the rest are manual picks.
+      if (index == 0) {
+        final detected = service.detectedCode.value;
+        final label = detected == null
+            ? 'Auto (from IP)'
+            : 'Auto (from IP) — ${CountryService.countryName(detected)}';
+        return BottomSheetBar(label, () {
+          service.setManualCountry(null);
+          showToast(context, context.l10n!.settingChangedMsg);
+          _closePicker(context);
+        }, service.manualCode.value == null);
+      }
+      final code = codes[index - 1];
+      return BottomSheetBar(neonBellCountries[code]!, () {
+        service.setManualCountry(code);
+        showToast(context, context.l10n!.settingChangedMsg);
+        _closePicker(context);
+      }, service.manualCode.value == code);
+    }
+
+    final itemCount = codes.length + 1;
+    if (isDesktopPlatform) {
+      _showPickerDialog(
+        context,
+        title: 'Country',
+        height: 460,
+        content: ListView.builder(
+          padding: commonListViewBottomPadding,
+          itemCount: itemCount,
+          itemBuilder: (context, index) => buildCountryBar(index),
+        ),
+      );
+      return;
+    }
+
+    showCustomBottomSheet(
+      context,
+      GlassContainer(
+        radius: 24,
+        padding: const EdgeInsets.all(8),
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const BouncingScrollPhysics(),
+          padding: commonListViewBottomPadding,
+          itemCount: itemCount,
+          itemBuilder: (context, index) => buildCountryBar(index),
         ),
       ),
     );
