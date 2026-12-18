@@ -118,7 +118,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   }
 }
 
-class _DesktopLayout extends StatelessWidget {
+class _DesktopLayout extends StatefulWidget {
   const _DesktopLayout({
     required this.metadata,
     required this.size,
@@ -133,11 +133,30 @@ class _DesktopLayout extends StatelessWidget {
   final FlipCardController lyricsController;
 
   @override
+  State<_DesktopLayout> createState() => _DesktopLayoutState();
+}
+
+class _DesktopLayoutState extends State<_DesktopLayout> {
+  bool _queueVisible = true;
+
+  @override
   Widget build(BuildContext context) {
+    final metadata = widget.metadata;
+    final size = widget.size;
+    final adjustedIconSize = widget.adjustedIconSize;
+    final adjustedMiniIconSize = widget.adjustedMiniIconSize;
+    final lyricsController = widget.lyricsController;
     return Row(
       children: [
         Expanded(
-          child: Padding(
+          // Tap outside the queue (anywhere on the player side)
+          // auto-hides the queue panel.
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _queueVisible
+                ? () => setState(() => _queueVisible = false)
+                : null,
+            child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               children: [
@@ -168,13 +187,16 @@ class _DesktopLayout extends StatelessWidget {
                   iconSize: adjustedMiniIconSize,
                   isLargeScreen: true,
                   lyricsController: lyricsController,
+                  onQueueTap: () =>
+                      setState(() => _queueVisible = !_queueVisible),
                 ),
                 const SizedBox(height: 16),
               ],
             ),
+            ),
           ),
         ),
-        const Expanded(child: QueueWidget()),
+        if (_queueVisible) const Expanded(child: QueueWidget()),
       ],
     );
   }

@@ -148,6 +148,11 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   int _currentQueueIndex = 0;
   int _currentLoadingIndex = -1;
   int _currentLoadingTransitionId = -1;
+  // In-flight queue load, kept separately so a duplicate request for the
+  // same song (re-tap, play pressed while loading, queue replace) joins
+  // this load instead of superseding it and leaving silence.
+  Future<bool>? _inFlightLoadFuture;
+  String? _inFlightLoadYtid;
 
   // Playback transition and state-update coordination.
   bool _isUpdatingState = false;
@@ -1242,6 +1247,19 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     bool? shuffle,
   }) async {
     try {
+      // Duplicate request for the song already loading: join that load.
+      // Replacing the queue here used to reset the transition id, so the
+      // in-flight load aborted as 'superseded' and nothing played.
+      if (replace && _inFlightLoadFuture != null && songs.isNotEmpty) {
+        final startIdx = (startIndex != null &&
+                startIndex >= 0 &&
+                startIndex < songs.length)
+            ? startIndex
+            : 0;
+        if (songs[startIdx]['ytid']?.toString() == _inFlightLoadYtid) {
+          return await _inFlightLoadFuture!;
+        }
+      }
       final manuallyAddedSongs = replace ? _getUnplayedManualSongs() : <Map>[];
       final shuffleAfterReplace = shuffle ?? shuffleNotifier.value;
       if (replace) {
@@ -1529,7 +1547,38 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   /// Returns whether the song actually started. Callers that
   /// only fire-and-forget may ignore it; home uses it to fall
   /// back to a Deezer preview when full playback fails.
-  Future<bool> _playFromQueue(int index, {bool playWhenReady = true}) async {
+  Future<bool> _playFromQueue(int index, {bool playWhenReady = true}) {
+    if (index >= 0 && index < _queueList.length) {
+      final ytid = _queueList[index]['ytid']?.toString();
+      if (ytid != null &&
+          ytid == _inFlightLoadYtid &&
+          _inFlightLoadFuture != null) {
+        _queuePlayWhenReady = playWhenReady;
+        return _inFlightLoadFuture!;
+      }
+      final future = _playFromQueueInternal(
+        index,
+        playWhenReady: playWhenReady,
+      );
+      _inFlightLoadYtid = ytid;
+      _inFlightLoadFuture = future;
+      unawaited(
+        future.whenComplete(() {
+          if (identical(_inFlightLoadFuture, future)) {
+            _inFlightLoadFuture = null;
+            _inFlightLoadYtid = null;
+          }
+        }),
+      );
+      return future;
+    }
+    return _playFromQueueInternal(index, playWhenReady: playWhenReady);
+  }
+
+  Future<bool> _playFromQueueInternal(
+    int index, {
+    bool playWhenReady = true,
+  }) async {
     if (index < 0 || index >= _queueList.length) {
       logger.log('Invalid queue index: $index');
       return false;
@@ -1886,8 +1935,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   @override
   Future<void> play() async {
-    if (isDesktopPlatform && _currentLoadingIndex >= 0)
+    if (_currentLoadingIndex >= 0) {
+      // A load is already in flight; just make sure it plays when ready.
+      // Falling through to the resumable-song path replaced the queue
+      // and superseded the intended load.
       _queuePlayWhenReady = true;
+      return;
+    }
     try {
       if (audioPlayer.audioSource == null) {
         final recentSong = latestResumableSong();

@@ -46,11 +46,16 @@ class BottomActionsRow extends StatefulWidget {
     required this.iconSize,
     required this.isLargeScreen,
     required this.lyricsController,
+    this.onQueueTap,
   });
   final MediaItem metadata;
   final double iconSize;
   final bool isLargeScreen;
   final dynamic lyricsController;
+
+  /// Desktop: toggles the side queue panel. Null on mobile, where
+  /// Queue opens a modal sheet (tap outside dismisses it).
+  final VoidCallback? onQueueTap;
 
   @override
   State<BottomActionsRow> createState() => _BottomActionsRowState();
@@ -169,6 +174,7 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
               label: 'Download',
               size: responsiveIconSize,
               statusNotifier: _songOfflineStatus,
+              activeColor: colorScheme.primary,
               onPressed: audioId == null
                   ? null
                   : () => _toggleOffline(
@@ -229,10 +235,12 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
               icon: FluentIcons.apps_list_24_regular,
               label: 'Queue',
               size: responsiveIconSize,
-              onPressed: () => showCustomBottomSheet(
-                context,
-                const QueueWidget(isBottomSheet: true),
-              ),
+              onPressed:
+                  widget.onQueueTap ??
+                  () => showGlassModalBottomSheet(
+                    context,
+                    const QueueWidget(isBottomSheet: true),
+                  ),
             ),
         ];
 
@@ -276,7 +284,13 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
             const SizedBox(height: 2),
             Text(
               label,
-              style: const TextStyle(color: Colors.white, fontSize: 11),
+              style: TextStyle(
+                color: isActive && activeColor != null
+                    ? activeColor
+                    : Colors.white,
+                fontSize: 11,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+              ),
             ),
           ],
         ),
@@ -572,6 +586,8 @@ class PlayerMoreMenu extends StatelessWidget {
     // every other menu and follows the artwork accent.
     return PopupMenuButton<String>(
       tooltip: 'More',
+      padding: EdgeInsets.zero,
+      splashRadius: 23,
       icon: Container(
         width: 46,
         height: 46,
