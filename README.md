@@ -68,7 +68,7 @@ Grab **v1.1.0** from
 | Platform | File |
 |---|---|
 | Android | `NEONBELL-android.apk` (+ `.sha256` checksum) |
-| Windows | `NEONBELL-windows-x64.zip` — unzip, run `NEONBELL.exe` |
+| Windows | `NEONBELL-windows-setup.exe` — installer (Desktop + Start Menu shortcuts, uninstall from Installed apps, no admin needed) · or `NEONBELL-windows-x64.zip` portable — unzip, run `NEONBELL.exe` |
 | Linux | `NEONBELL-linux-x64.tar.gz` — extract, run `./NEONBELL` (optional `install-linux-desktop.sh` adds a launcher entry) |
 
 > **Android install warning?** NEONBELL is distributed outside the Play

@@ -10,7 +10,6 @@ import 'dart:async';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 
 class NeonBellWindowsTitleBar extends StatefulWidget {
@@ -113,21 +112,12 @@ class _NeonBellWindowsTitleBarState extends State<NeonBellWindowsTitleBar>
                 padding: const EdgeInsets.only(left: 14),
                 child: Row(
                   children: [
-                    ValueListenableBuilder<Color>(
-                      valueListenable: DynamicAccent.instance.accent,
-                      builder: (_, accent, __) => Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.65),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.asset(
+                        'assets/icons/ic_launcher.png',
+                        width: 22,
+                        height: 22,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -138,15 +128,6 @@ class _NeonBellWindowsTitleBarState extends State<NeonBellWindowsTitleBar>
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2.4,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'phonk only',
-                      style: TextStyle(
-                        color: NeonBellColors.neutral,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
