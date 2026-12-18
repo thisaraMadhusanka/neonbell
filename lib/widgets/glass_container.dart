@@ -20,6 +20,7 @@ class GlassContainer extends StatelessWidget {
     this.fillAlpha = 0.10,
     this.borderAlpha = 0.18,
     this.tint,
+    this.borderColor,
     this.padding,
     this.margin,
   });
@@ -34,6 +35,10 @@ class GlassContainer extends StatelessWidget {
 
   /// Optional colour wash (e.g. dynamic artwork accent at low alpha).
   final Color? tint;
+
+  /// Border colour override (e.g. artwork accent rim). Defaults to
+  /// white at [borderAlpha].
+  final Color? borderColor;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
 
@@ -50,8 +55,8 @@ class GlassContainer extends StatelessWidget {
         color: fill,
         borderRadius: borderRadius,
         border: Border.all(
-          color: Colors.white.withValues(alpha: borderAlpha),
-          width: 1,
+          color: borderColor ?? Colors.white.withValues(alpha: borderAlpha),
+          width: borderColor == null ? 1 : 1.2,
         ),
         // Inner highlight: bright top edge fading down, the
         // "liquid" sheen from the reference images.
@@ -116,33 +121,39 @@ class GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = GlassContainer(
-      radius: size / 2,
-      tint: tint,
-      child: SizedBox.square(
-        dimension: size,
-        child: IconButton(
-          onPressed: onPressed,
-          tooltip: tooltip,
-          // The glass container is the disc; the themed IconButton
-          // disc inside it drew a second ring.
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            side: BorderSide.none,
-          ),
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          icon: Icon(
-            icon,
-            size: iconSize,
-            color: onPressed == null
-                ? iconColor.withValues(alpha: 0.35)
-                : iconColor,
+    // Accent-reactive by default: disc wash + rim follow the song
+    // colour (or chosen accent), same binding as the queue icon
+    // and the player ⋮ disc. An explicit [tint] still wins.
+    return DynamicAccentBuilder(
+      builder: (context, accent) => GlassContainer(
+        radius: size / 2,
+        tint: tint ?? accent,
+        fillAlpha: 0.22,
+        borderColor: (tint ?? accent).withValues(alpha: 0.55),
+        child: SizedBox.square(
+          dimension: size,
+          child: IconButton(
+            onPressed: onPressed,
+            tooltip: tooltip,
+            // The glass container is the disc; the themed IconButton
+            // disc inside it drew a second ring.
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              side: BorderSide.none,
+            ),
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            icon: Icon(
+              icon,
+              size: iconSize,
+              color: onPressed == null
+                  ? iconColor.withValues(alpha: 0.35)
+                  : iconColor,
+            ),
           ),
         ),
       ),
     );
-    return button;
   }
 }
 

@@ -438,102 +438,112 @@ class QueueHeaderBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Padding(
-      padding: inTopBar
-          ? const EdgeInsets.symmetric(horizontal: 8)
-          : compact
-          ? const EdgeInsets.only(bottom: 12)
-          : const EdgeInsets.fromLTRB(8, 8, 8, 16),
-      child: Row(
-        children: [
-          Container(
-            padding: EdgeInsets.all(compact ? 8 : 10),
-            decoration: BoxDecoration(
-              color: DynamicAccent.instance.accent.value.withValues(
-                alpha: 0.16,
+    // Accent-reactive: reading accent.value once left the queue
+    // icon / shuffle / Clear stuck on the previous song's colour
+    // (or idle blue). Same binding as down arrow + ⋮ discs.
+    return DynamicAccentBuilder(
+      builder: (context, accent) => Padding(
+        padding: inTopBar
+            ? const EdgeInsets.symmetric(horizontal: 8)
+            : compact
+            ? const EdgeInsets.only(bottom: 12)
+            : const EdgeInsets.fromLTRB(8, 8, 8, 16),
+        child: Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(compact ? 8 : 10),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.30),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: accent.withValues(alpha: 0.55),
+                  width: 1.2,
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                ),
               ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: 0.16),
-                  Colors.transparent,
+              child: Icon(
+                FluentIcons.apps_list_24_regular,
+                color: Colors.white,
+                size: compact ? 20.0 : 22.0,
+              ),
+            ),
+            SizedBox(width: compact ? 12 : 14),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n!.queue,
+                    style: compact
+                        ? TextStyle(
+                            color: colorScheme.onSurface,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          )
+                        : textTheme.titleMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                  ),
+                  if (queueLength > 0)
+                    Text(
+                      '$queueLength ${context.l10n!.songs.toLowerCase()}',
+                      style: compact
+                          ? TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 13,
+                            )
+                          : textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                    ),
                 ],
               ),
             ),
-            child: Icon(
-              FluentIcons.apps_list_24_regular,
-              color: Colors.white,
-              size: compact ? 20.0 : 22.0,
-            ),
-          ),
-          SizedBox(width: compact ? 12 : 14),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n!.queue,
-                  style: compact
-                      ? TextStyle(
-                          color: colorScheme.onSurface,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        )
-                      : textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                ),
-                if (queueLength > 0)
-                  Text(
-                    '$queueLength ${context.l10n!.songs.toLowerCase()}',
-                    style: compact
-                        ? TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 13,
-                          )
-                        : textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+            if (queueLength > 1)
+              IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: accent.withValues(alpha: 0.30),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(
+                    color: accent.withValues(alpha: 0.55),
+                    width: 1.2,
                   ),
-              ],
-            ),
-          ),
-          if (queueLength > 1)
-            IconButton.filledTonal(
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.10),
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-              ),
-              onPressed: onShuffle,
-              icon: const Icon(FluentIcons.arrow_shuffle_24_filled, size: 20),
-              tooltip: context.l10n!.shuffle,
-            ),
-          if (queueLength > 0) ...[
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              onPressed: onClear,
-              icon: const Icon(FluentIcons.dismiss_24_regular, size: 18),
-              label: Text(context.l10n!.clear),
-              style: FilledButton.styleFrom(
-                backgroundColor: DynamicAccent.instance.accent.value.withValues(
-                  alpha: 0.16,
                 ),
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 11,
+                onPressed: onShuffle,
+                icon: const Icon(FluentIcons.arrow_shuffle_24_filled, size: 20),
+                tooltip: context.l10n!.shuffle,
+              ),
+            if (queueLength > 0) ...[
+              const SizedBox(width: 8),
+              FilledButton.tonalIcon(
+                onPressed: onClear,
+                icon: const Icon(FluentIcons.dismiss_24_regular, size: 18),
+                label: Text(context.l10n!.clear),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent.withValues(alpha: 0.30),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(
+                    color: accent.withValues(alpha: 0.55),
+                    width: 1.2,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 11,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

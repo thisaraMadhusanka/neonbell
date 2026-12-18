@@ -27,6 +27,7 @@ import 'package:musify/main.dart';
 import 'package:musify/screens/equalizer_page.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/local_files_service.dart';
+import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
@@ -164,8 +165,8 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
       builder: (context, snapshot) {
         final queue = snapshot.data ?? [];
 
-        // Liquid-glass pill: Download / Like / Add / Queue labelled,
-        // Sound icon-only as the fifth item. Tapping Sound opens the
+        // Liquid-glass pill: Download / Like / Add / Queue / Volume,
+        // all labelled the same way. Tapping Sound opens the
         // volume slider bar above the pill. Sleep/EQ/Share/Lyrics
         // live in the top-right ⋮ menu (PlayerMoreMenu).
         final actions = <Widget>[
@@ -356,8 +357,8 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
     );
   }
 
-  /// Fifth pill item: Sound, icon only (no label). Tap opens /
-  /// closes the volume slider bar above the pill; long-press
+  /// Fifth pill item: Volume, labelled like the others. Tap opens
+  /// / closes the volume slider bar above the pill; long-press
   /// mutes / unmutes.
   Widget _soundAction(
     BuildContext context, {
@@ -368,7 +369,7 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
     final color = _volumeExpanded ? activeColor : Colors.white;
     return Semantics(
       button: true,
-      label: 'Sound',
+      label: 'Volume',
       child: InkWell(
         onTap: () => setState(() => _volumeExpanded = !_volumeExpanded),
         onLongPress: () =>
@@ -380,9 +381,17 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(volumeIconFor(volume), size: size, color: color),
-              // Label-height spacer: icon aligns with the labelled
-              // actions' icons, pill height unchanged.
-              const SizedBox(height: 15),
+              const SizedBox(height: 2),
+              Text(
+                'Volume',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: _volumeExpanded
+                      ? FontWeight.w600
+                      : FontWeight.normal,
+                ),
+              ),
             ],
           ),
         ),
@@ -658,6 +667,11 @@ Widget _buildTimeSelector({
 }
 
 /// Top-right ⋮ glass menu: Sleep timer, Equalizer, Share, Lyrics.
+///
+/// The menu opens to the LEFT of the button: its right edge is
+/// anchored to the button's right edge, so on desktop it never
+/// spills right over the queue panel. The disc is accent-reactive
+/// glass, same binding as the down arrow and the queue icon.
 class PlayerMoreMenu extends StatelessWidget {
   const PlayerMoreMenu({
     super.key,
@@ -667,75 +681,81 @@ class PlayerMoreMenu extends StatelessWidget {
   final MediaItem metadata;
   final dynamic lyricsController;
 
+  static const double _menuWidth = 240;
+
   @override
   Widget build(BuildContext context) {
-    final isLive = metadata.extras?['isLive'] == true;
-    // Themed popup menu (glass fill, radius 20, rim 18%, 8 menu
-    // padding) instead of a hard-coded opaque fill, so it matches
-    // every other menu and follows the artwork accent.
-    return PopupMenuButton<String>(
-      tooltip: 'More',
-      padding: EdgeInsets.zero,
-      splashRadius: 23,
-      icon: Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          // Darker fill + stronger rim: white-on-glass was invisible
-          // over the bright background (glass-on-glass).
-          color: Colors.black.withValues(alpha: 0.38),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.45),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+    return DynamicAccentBuilder(
+      builder: (context, accent) => Semantics(
+        button: true,
+        label: 'More',
+        child: Tooltip(
+          message: 'More',
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _openMenu(context),
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                // Accent wash over a dark base + accent rim: bound
+                // to the song colour, still readable over the
+                // bright background (glass-on-glass fix kept).
+                color: Color.alphaBlend(
+                  accent.withValues(alpha: 0.30),
+                  Colors.black.withValues(alpha: 0.38),
+                ),
+                border: Border.all(
+                  color: accent.withValues(alpha: 0.55),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                FluentIcons.more_vertical_24_regular,
+                color: Colors.white,
+                size: 26,
+              ),
             ),
-          ],
-        ),
-        child: const Icon(
-          FluentIcons.more_vertical_24_regular,
-          color: Colors.white,
-          size: 26,
+          ),
         ),
       ),
-      onSelected: (value) async {
-        switch (value) {
-          case 'sleep':
-            if (sleepTimerNotifier.value != null) {
-              audioHandler.cancelSleepTimer();
-              sleepTimerNotifier.value = null;
-              showToast(context, context.l10n!.sleepTimerCancelled);
-            } else {
-              _showSleepTimerDialog(context);
-            }
-          case 'equalizer':
-            // Direct Navigator push: go_router push from the
-            // Navigator-pushed player landed behind it (EQ "not
-            // working"). This opens on top, mobile + desktop.
-            await Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const EqualizerPage()),
-            );
-          case 'share':
-            final ytid = metadata.extras?['ytid']?.toString();
-            final link = (ytid != null && ytid.isNotEmpty && !isLive)
-                ? '\nhttps://www.youtube.com/watch?v=$ytid'
-                : '';
-            await SharePlus.instance.share(
-              ShareParams(
-                text: '${metadata.title} — ${metadata.artist ?? ''}$link',
-                subject: metadata.title,
-              ),
-            );
-          case 'lyrics':
-            lyricsController.flipcard();
-        }
-      },
-      itemBuilder: (context) => [
+    );
+  }
+
+  Future<void> _openMenu(BuildContext context) async {
+    final isLive = metadata.extras?['isLive'] == true;
+    final button = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
+    if (button == null || overlay == null) return;
+    final buttonRect = Rect.fromPoints(
+      button.localToGlobal(Offset.zero, ancestor: overlay),
+      button.localToGlobal(
+        button.size.bottomRight(Offset.zero),
+        ancestor: overlay,
+      ),
+    );
+    // Right edge pinned to the button's right edge => the menu
+    // body extends leftwards from the ⋮, clear of the queue.
+    final position = RelativeRect.fromLTRB(
+      buttonRect.right - _menuWidth,
+      buttonRect.bottom + 8,
+      overlay.size.width - buttonRect.right,
+      0,
+    );
+    final value = await showMenu<String>(
+      context: context,
+      position: position,
+      constraints: const BoxConstraints.tightFor(width: _menuWidth),
+      items: [
         _item('sleep', FluentIcons.timer_24_regular, context.l10n!.sleepTimer),
         if (isAndroidPlatform || isDesktopPlatform)
           _item(
@@ -752,6 +772,37 @@ class PlayerMoreMenu extends StatelessWidget {
           ),
       ],
     );
+    if (value == null || !context.mounted) return;
+    switch (value) {
+      case 'sleep':
+        if (sleepTimerNotifier.value != null) {
+          audioHandler.cancelSleepTimer();
+          sleepTimerNotifier.value = null;
+          showToast(context, context.l10n!.sleepTimerCancelled);
+        } else {
+          _showSleepTimerDialog(context);
+        }
+      case 'equalizer':
+        // Direct Navigator push: go_router push from the
+        // Navigator-pushed player landed behind it (EQ "not
+        // working"). This opens on top, mobile + desktop.
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const EqualizerPage()));
+      case 'share':
+        final ytid = metadata.extras?['ytid']?.toString();
+        final link = (ytid != null && ytid.isNotEmpty && !isLive)
+            ? '\nhttps://www.youtube.com/watch?v=$ytid'
+            : '';
+        await SharePlus.instance.share(
+          ShareParams(
+            text: '${metadata.title} — ${metadata.artist ?? ''}$link',
+            subject: metadata.title,
+          ),
+        );
+      case 'lyrics':
+        lyricsController.flipcard();
+    }
   }
 
   PopupMenuItem<String> _item(String value, IconData icon, String label) {
@@ -761,14 +812,16 @@ class PlayerMoreMenu extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              color: Colors.white.withValues(alpha: 0.08),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          DynamicAccentBuilder(
+            builder: (context, accent) => Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: accent.withValues(alpha: 0.22),
+                border: Border.all(color: accent.withValues(alpha: 0.45)),
+              ),
+              child: Icon(icon, color: Colors.white, size: 20),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
           ),
           const SizedBox(width: 12),
           Flexible(

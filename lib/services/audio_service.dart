@@ -173,6 +173,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   void Function()? onLocalFileUnavailable;
   int _consecutiveErrors = 0;
 
+  /// Last song already counted as a consecutive error. The same
+  /// unplayable song can report failure several times (load
+  /// failure + player-state idle + retry); count it once so one
+  /// bad song cannot burn the whole error budget and stop the
+  /// queue. Reset on the next successful start.
+  String? _lastCountedErrorSongId;
+
   // Timers and sleep-timer state.
   Timer? _sleepTimer;
   Timer? _debounceTimer;
@@ -1033,7 +1040,22 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       unawaited(pause());
       return;
     }
-    _consecutiveErrors++;
+    final failedSongId =
+        (failedIndex != null &&
+                    failedIndex >= 0 &&
+                    failedIndex < _queueList.length
+                ? _queueList[failedIndex]['ytid']
+                : (_currentQueueIndex >= 0 &&
+                          _currentQueueIndex < _queueList.length
+                      ? _queueList[_currentQueueIndex]['ytid']
+                      : null))
+            ?.toString();
+    if (failedSongId == null || failedSongId != _lastCountedErrorSongId) {
+      _consecutiveErrors++;
+      _lastCountedErrorSongId = failedSongId;
+    } else {
+      logger.log('Playback error for same song $failedSongId not re-counted.');
+    }
     logger.log(
       'Playback error occurred. Consecutive errors: $_consecutiveErrors',
       error: _lastError,
@@ -1663,6 +1685,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         if (success) {
           started = true;
           _consecutiveErrors = 0;
+          _lastCountedErrorSongId = null;
           _preloadUpcomingSongs();
           // Trigger background song addition if auto-play is enabled
           if (playNextSongAutomatically.value) {
@@ -2260,6 +2283,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     if (songUrl == null || songUrl.isEmpty) {
       if (!isOffline) {
         logger.log('Failed to get song URL for ${songData['ytid']}');
+        // Unplayable upload (removed / region-locked / cipher-only):
+        // one alternative-upload retry — search artist + title and
+        // play a different upload of the same song. Skipped during
+        // cooldown (fetchSongsList already returns [] then) and
+        // for live streams.
+        final alternative = await _tryAlternativeUpload(songData);
+        if (alternative != null) return alternative;
         return null;
       }
 
@@ -2297,6 +2327,54 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     }
 
     return _PlaybackSource(songUrl: songUrl, isOffline: isOffline);
+  }
+
+  /// One alternative-upload attempt for an unplayable song: search
+  /// "artist title", take the first different video id, resolve
+  /// its stream. On success the queue entry adopts the alternative
+  /// id (original kept in `alternativeFor`) so retries, downloads
+  /// and history use the playable upload. Null when no alternative
+  /// resolves — caller then reports the original failure once.
+  Future<_PlaybackSource?> _tryAlternativeUpload(Map songData) async {
+    final originalId = songData['ytid']?.toString();
+    final title = songData['title']?.toString().trim() ?? '';
+    if (originalId == null ||
+        originalId.isEmpty ||
+        title.isEmpty ||
+        songData['isLive'] == true ||
+        offlineMode.value ||
+        youtubeRateLimitCooldownActive) {
+      return null;
+    }
+    final artist = songData['artist']?.toString().trim() ?? '';
+    try {
+      final results = await fetchSongsList(
+        artist.isEmpty ? title : '$artist $title',
+      );
+      for (final result in results.take(5)) {
+        if (result is! Map) continue;
+        final altId = result['ytid']?.toString();
+        if (altId == null || altId.isEmpty || altId == originalId) {
+          continue;
+        }
+        final altUrl = await fetchSongStreamUrl(altId, false);
+        if (altUrl != null && altUrl.isNotEmpty) {
+          logger.log(
+            'Alternative upload for $originalId: $altId (${result['title']})',
+          );
+          songData['alternativeFor'] = originalId;
+          songData['ytid'] = altId;
+          return _PlaybackSource(songUrl: altUrl, isOffline: false);
+        }
+      }
+    } catch (e, stackTrace) {
+      logger.log(
+        'Alternative upload retry failed for $originalId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+    return null;
   }
 
   Future<String?> _getPlaybackUrl(Map song, bool isOffline) async {

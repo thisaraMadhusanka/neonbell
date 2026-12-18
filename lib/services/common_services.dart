@@ -160,6 +160,18 @@ Future<String?> _getCachedSongUrl(
     return null;
   }
 
+  // A cached empty/hostless URL ("No host specified in URI" on
+  // playback) must never be trusted — drop and re-resolve.
+  final cachedUri = Uri.tryParse(cachedUrl);
+  if (cachedUri == null ||
+      (cachedUri.scheme != 'http' && cachedUri.scheme != 'https') ||
+      cachedUri.host.isEmpty) {
+    await deleteData('cache', cacheKey);
+    await deleteData('cache', '${cacheKey}_date');
+    await deleteData('cache', '${cacheKey}_client');
+    return null;
+  }
+
   if (_isUrlExpired(cachedUrl)) {
     await deleteData('cache', cacheKey);
     await deleteData('cache', '${cacheKey}_date');
@@ -866,6 +878,10 @@ Future<String?> _fetchSongStreamUrl(String songId, bool isLive) async {
     }
 
     final url = selectedStream.url.toString();
+    if (selectedStream.url.host.isEmpty) {
+      logger.log('fetchSongStreamUrl: invalid stream URL for $songId');
+      return null;
+    }
 
     unawaited(addOrUpdateData<String>('cache', cacheKey, url));
     final clientName = songClientName(songId);

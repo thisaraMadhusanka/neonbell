@@ -36,6 +36,12 @@ Map<String, String> clientRequestHeaders(YoutubeApiClient client) {
 }
 
 /// Queries related to media streams of YouTube videos.
+/// A stream URL is usable only with an http(s) scheme and a host.
+/// Empty/hostless Uris come from cipher-only formats whose
+/// signatureCipher carried no `url` parameter.
+bool isValidStreamUrl(Uri url) =>
+    (url.scheme == 'http' || url.scheme == 'https') && url.host.isNotEmpty;
+
 class StreamClient {
   static final _logger = Logger('YoutubeExplode.StreamsClient');
   final YoutubeHttpClient _httpClient;
@@ -125,6 +131,17 @@ class StreamClient {
             ytClient: client,
             requireWatchPage: requireWatchPage,
           ).toList();
+          if (streams.isEmpty) {
+            throw VideoUnavailableException(
+              'Video "$videoId" does not contain any playable streams.',
+            );
+          }
+
+          // Drop empty/invalid URLs (cipher-only formats whose
+          // signatureCipher carried no `url` parse to an empty Uri):
+          // a HEAD on one throws "No host specified in URI" and
+          // kills an otherwise playable manifest.
+          streams.removeWhere((stream) => !isValidStreamUrl(stream.url));
           if (streams.isEmpty) {
             throw VideoUnavailableException(
               'Video "$videoId" does not contain any playable streams.',
@@ -264,6 +281,7 @@ class StreamClient {
   /// best-effort default) if none of them work, rather than throwing here —
   /// the real download attempt will surface any genuine failure.
   Future<Map<String, String>> _resolveHeadersFor(StreamInfo streamInfo) async {
+    if (!isValidStreamUrl(streamInfo.url)) return const {};
     for (final candidate in _autoHeaderCandidates) {
       try {
         final candidateHeaders = clientRequestHeaders(candidate);
@@ -394,6 +412,11 @@ class StreamClient {
       try {
         url = Uri.parse(stream.url);
       } catch (e) {
+        continue;
+      }
+      // Cipher-only formats can parse to an empty/hostless Uri;
+      // skip them instead of handing out an unplayable stream.
+      if (!isValidStreamUrl(url)) {
         continue;
       }
 
