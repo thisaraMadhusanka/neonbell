@@ -27,6 +27,12 @@ const wrappedExpandedSongsLimit = wrappedAnnualSongsLimit;
 const wrappedShareSongsLimit = 5;
 const wrappedAnnualRecapStartDay = 20;
 
+/// Daily buckets power the weekly listening report (Game-Space-style
+/// Today/Week). Kept for 4 weeks so this week vs last week always
+/// has both sides; older days are pruned on normalize.
+const listeningStatsDailyRetentionDays = 28;
+const listeningStatsDailySongsLimit = 100;
+
 const qualifiedListeningThreshold = Duration(seconds: 30);
 const shortSongBoundary = Duration(seconds: 60);
 
@@ -46,6 +52,16 @@ Duration qualifiedPlaybackThreshold(Duration? duration) {
 
 String listeningStatsMonthKey(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}';
+
+String listeningStatsDayKey(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
+/// Monday 00:00 of the week containing [date] (weekly report range).
+DateTime listeningStatsWeekStart(DateTime date) {
+  final day = DateTime(date.year, date.month, date.day);
+  return day.subtract(Duration(days: day.weekday - DateTime.monday));
+}
 
 int listeningStatsAnnualYear(DateTime date) =>
     date.month == DateTime.january ? date.year - 1 : date.year;
@@ -69,6 +85,7 @@ Map<String, dynamic> createEmptyListeningStats(
     'currentMonthKey': monthKey,
     'currentMonth': _createEmptyMonth(),
     'history': <String, dynamic>{},
+    'days': <String, dynamic>{},
   };
 }
 
@@ -135,6 +152,7 @@ Map<String, dynamic> normalizeListeningStats(dynamic raw, DateTime now) {
       songLimit: wrappedCurrentMonthSongsLimit,
     ),
     'history': _retainedHistory(history, now),
+    'days': _retainedDays(stats['days'], now),
   };
 
   return normalized;
@@ -152,7 +170,10 @@ Map<String, dynamic> applyListeningTimeDelta(
   final monthStats = _monthStatsForDelta(stats, listenedAt);
   monthStats['totalSeconds'] = _readInt(monthStats['totalSeconds']) + seconds;
 
-  return _storeDeltaMonth(stats, listenedAt, monthStats);
+  final stored = _storeDeltaMonth(stats, listenedAt, monthStats);
+  final day = _dayStatsForDelta(stored, listenedAt);
+  day['totalSeconds'] = _readInt(day['totalSeconds']) + seconds;
+  return _storeDeltaDay(stored, listenedAt, day);
 }
 
 Map<String, dynamic> applyListeningStatsDelta(
@@ -186,7 +207,145 @@ Map<String, dynamic> applyListeningStatsDelta(
     incrementPlayCount: incrementPlayCount,
   );
 
-  return _storeDeltaMonth(stats, listenedAt, monthStats, keep: ytid);
+  final stored = _storeDeltaMonth(stats, listenedAt, monthStats, keep: ytid);
+  final day = _dayStatsForDelta(stored, listenedAt);
+  _upsertSongStats(
+    day['songs'] as Map<String, dynamic>,
+    song,
+    seconds,
+    listenedAt,
+    incrementPlayCount: incrementPlayCount,
+  );
+  return _storeDeltaDay(stored, listenedAt, day, keep: ytid);
+}
+
+Map<String, dynamic> _dayStatsForDelta(
+  Map<String, dynamic> stats,
+  DateTime listenedAt,
+) {
+  final days = _normalizeMap(stats['days']);
+  return _normalizeMonth(days[listeningStatsDayKey(listenedAt)]);
+}
+
+Map<String, dynamic> _storeDeltaDay(
+  Map<String, dynamic> stats,
+  DateTime listenedAt,
+  Map<String, dynamic> dayStats, {
+  String? keep,
+}) {
+  final days = _normalizeMap(stats['days']);
+  days[listeningStatsDayKey(listenedAt)] = _trimmedMonth(
+    dayStats,
+    songLimit: listeningStatsDailySongsLimit,
+    keep: keep,
+  );
+  stats['days'] = _retainedDays(days, listenedAt);
+  return stats;
+}
+
+DateTime? _parseDayKey(String key) {
+  final parts = key.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  final date = DateTime(y, m, d);
+  if (date.year != y || date.month != m || date.day != d) return null;
+  return date;
+}
+
+Map<String, dynamic> _retainedDays(dynamic raw, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final earliest = today.subtract(
+    const Duration(days: listeningStatsDailyRetentionDays - 1),
+  );
+  final retained = <String, dynamic>{};
+  for (final entry in _normalizeMap(raw).entries) {
+    final date = _parseDayKey(entry.key);
+    if (date == null || date.isBefore(earliest) || date.isAfter(today)) {
+      continue;
+    }
+    final day = _trimmedMonth(
+      _normalizeMonth(entry.value),
+      songLimit: listeningStatsDailySongsLimit,
+    );
+    if (_hasMonthStats(day) || _hasQualifiedSongStats(day)) {
+      retained[entry.key] = day;
+    }
+  }
+  return retained;
+}
+
+/// Aggregated report for [start]..[endExclusive) from daily buckets:
+/// total seconds, top songs, and top artists with % of total time.
+Map<String, dynamic> listeningReportForRange(
+  Map<String, dynamic> source, {
+  required DateTime start,
+  required DateTime endExclusive,
+  int songLimit = 10,
+  int artistLimit = 8,
+}) {
+  final days = _normalizeMap(source['days']);
+  var totalSeconds = 0;
+  final songs = <String, dynamic>{};
+  var cursor = DateTime(start.year, start.month, start.day);
+  final end = DateTime(endExclusive.year, endExclusive.month, endExclusive.day);
+  while (cursor.isBefore(end)) {
+    final day = _normalizeMonth(days[listeningStatsDayKey(cursor)]);
+    totalSeconds += _readInt(day['totalSeconds']);
+    for (final entry in _normalizeMap(day['songs']).entries) {
+      final song = _normalizeMap(entry.value);
+      final existing = _normalizeMap(songs[entry.key]);
+      if (existing.isEmpty) {
+        songs[entry.key] = Map<String, dynamic>.from(song);
+      } else {
+        existing['seconds'] =
+            _readInt(existing['seconds']) + _readInt(song['seconds']);
+        existing['playCount'] =
+            _readInt(existing['playCount']) + _readInt(song['playCount']);
+        existing['listeningCount'] = existing['playCount'];
+        if (_readDate(song['lastPlayed'])
+            .isAfter(_readDate(existing['lastPlayed']))) {
+          _copyLatestSongMetadata(existing, song);
+        }
+        songs[entry.key] = existing;
+      }
+    }
+    cursor = cursor.add(const Duration(days: 1));
+  }
+
+  final artistSeconds = <String, int>{};
+  for (final song in songs.values) {
+    final map = _normalizeMap(song);
+    final artist = _readString(map['artist']).trim();
+    if (artist.isEmpty) continue;
+    artistSeconds[artist] =
+        (artistSeconds[artist] ?? 0) + _readInt(map['seconds']);
+  }
+  final qualifiedSeconds = artistSeconds.values.fold(0, (a, b) => a + b);
+  final denominator = totalSeconds > qualifiedSeconds
+      ? totalSeconds
+      : qualifiedSeconds;
+  final artists =
+      artistSeconds.entries
+          .map(
+            (e) => <String, dynamic>{
+              'artist': e.key,
+              'seconds': e.value,
+              'percent': denominator <= 0
+                  ? 0.0
+                  : e.value * 100.0 / denominator,
+            },
+          )
+          .toList()
+        ..sort((a, b) => _readInt(b['seconds']).compareTo(_readInt(a['seconds'])));
+
+  return {
+    'totalSeconds': totalSeconds,
+    'songs': sortedListeningSongs(songs, limit: songLimit),
+    'artists': artists.take(artistLimit).toList(),
+  };
 }
 
 Map<String, dynamic> _monthStatsForDelta(

@@ -117,27 +117,52 @@ String formatMonthPeriodLabel(Locale locale, String monthKey) {
       : '${label[0].toUpperCase()}${label.substring(1)}';
 }
 
+/// Picks the audio stream for the quality setting by TARGET bitrate,
+/// not by position in the list. The old medium pick took the middle
+/// entry of the manifest, which on a typical manifest
+/// (Opus ~160/70/50 + AAC 128/48) landed on ~70 kbps Opus.
+///
+/// Targets: low ~64 kbps (data saver), medium ~128 kbps,
+/// high = maximum available bitrate. Best public YouTube audio is
+/// Opus itag 251 (~130-160 kbps VBR); AAC itag 140 is 128 kbps.
+/// 256 kbps (Opus 774 / AAC 141) is YouTube Music Premium-only and
+/// is not in these manifests; if it ever appears, high picks it.
+/// At a similar bitrate Opus wins over AAC (better quality per bit);
+/// no transcoding anywhere — the chosen stream plays as-is.
 AudioOnlyStreamInfo? selectAudioOnlyStreamForQuality(
   List<AudioOnlyStreamInfo> availableSources,
 ) {
   if (availableSources.isEmpty) return null;
 
   final compatibleSources = _filterCompatibleAudioOnlySources(availableSources);
-  final selectionPool =
-      (compatibleSources.isNotEmpty
-            ? compatibleSources
-            : List<AudioOnlyStreamInfo>.from(availableSources))
-        ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+  final pool = compatibleSources.isNotEmpty
+      ? compatibleSources
+      : List<AudioOnlyStreamInfo>.from(availableSources);
+
+  double kbps(AudioOnlyStreamInfo s) => s.bitrate.kiloBitsPerSecond;
+  bool isOpus(AudioOnlyStreamInfo s) =>
+      s.codec.toString().toLowerCase().contains('opus') ||
+      s.audioCodec.toLowerCase().contains('opus');
+
+  // Effective quality: Opus at the same bitrate sounds cleaner than
+  // AAC, so credit it ~15% when comparing near-equal streams.
+  double score(AudioOnlyStreamInfo s) => kbps(s) * (isOpus(s) ? 1.15 : 1.0);
 
   final qualitySetting = audioQualitySetting.value;
-
-  if (qualitySetting == 'low') {
-    return selectionPool.last;
-  } else if (qualitySetting == 'medium') {
-    return selectionPool[(selectionPool.length - 1) ~/ 2];
+  if (qualitySetting == 'high') {
+    return pool.reduce((a, b) => score(b) > score(a) ? b : a);
   }
 
-  return selectionPool.first;
+  final target = qualitySetting == 'low' ? 64.0 : 128.0;
+  // Closest effective bitrate to the target; on a near tie prefer
+  // the higher real bitrate so medium never drops to ~70 kbps when
+  // a ~128 kbps stream exists.
+  return pool.reduce((a, b) {
+    final da = (score(a) - target).abs();
+    final db = (score(b) - target).abs();
+    if ((da - db).abs() < 8) return kbps(b) > kbps(a) ? b : a;
+    return db < da ? b : a;
+  });
 }
 
 List<AudioOnlyStreamInfo> _filterCompatibleAudioOnlySources(
@@ -153,6 +178,12 @@ int _audioOnlyCompatibilityScore(AudioOnlyStreamInfo stream) {
   final container = stream.container.name.toLowerCase();
 
   if (_isDolbyCodec(codec)) {
+    return 0;
+  }
+
+  // Surround (5.1) AAC itags: higher bitrate on paper, but a
+  // downmix on stereo playback sounds worse than stereo Opus.
+  if (const {256, 258, 325, 328}.contains(stream.tag)) {
     return 0;
   }
 

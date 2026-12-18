@@ -86,6 +86,8 @@ class MainActivity : AudioServiceActivity() {
   private var permissionResult: MethodChannel.Result? = null
   private var lastEmitMs: Long = 0
   private var bassAverage: Double = 0.0
+  private var prevBass: Double = 0.0
+  private val bandPeaks = doubleArrayOf(0.15, 0.15, 0.15)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Aligns the Flutter view vertically with the window.
@@ -322,7 +324,7 @@ class MainActivity : AudioServiceActivity() {
     return try {
       viz = Visualizer(sessionId)
       val range = Visualizer.getCaptureSizeRange()
-      viz.captureSize = min(max(1024, range[0]), range[1])
+      viz.captureSize = min(max(2048, range[0]), range[1]) // finer bass bins
       val rate = min(30000, Visualizer.getMaxCaptureRate()) // ~30fps, mHz
       viz.setDataCaptureListener(
         object : Visualizer.OnDataCaptureListener {
@@ -360,6 +362,8 @@ class MainActivity : AudioServiceActivity() {
       }
       visualizer = viz
       bassAverage = 0.0
+      prevBass = 0.0
+      bandPeaks.fill(0.15)
       true
     } catch (_: Throwable) {
       // Permission missing, invalid session, or OEM visualizer
@@ -437,16 +441,26 @@ class MainActivity : AudioServiceActivity() {
         }
       }
 
-      fun level(sum: Double, count: Int): Double =
-        if (count == 0) 0.0 else min(1.0, sqrt(sum / count / 128.0))
-
-      val bass = level(bassSum, bassCount)
-      val mid = level(midSum, midCount)
-      val high = level(highSum, highCount)
-
-      // Kick: bass energy spiking above its own rolling average.
-      bassAverage += (bass - bassAverage) * 0.05
-      val kick = min(1.0, max(0.0, (bass - bassAverage * 1.30) * 3.0))
+      // Raw level: mean magnitude is tiny for bass (few bins),
+      // so previous scaling sat low/flat and kick rarely fired.
+      fun raw(sum: Double, count: Int): Double =
+        if (count == 0) 0.0 else sqrt(sum / count / 128.0)
+      // Adaptive per-band normalization: rolling peak (slow decay)
+      // maps each band's recent loudest to ~1, quiet passages stay
+      // low via the 0.15 floor. This is what makes the light
+      // actually follow the beat at any volume/genre.
+      fun norm(value: Double, band: Int): Double {
+        bandPeaks[band] = max(value, bandPeaks[band] * 0.995)
+        return min(1.0, value / max(bandPeaks[band], 0.15))
+      }
+      val bass = norm(raw(bassSum, bassCount), 0)
+      val mid = norm(raw(midSum, midCount), 1)
+      val high = norm(raw(highSum, highCount), 2)
+      // Kick = bass onset: fast rise above rolling average.
+      bassAverage += (bass - bassAverage) * 0.04
+      val onset = max(0.0, bass - prevBass)
+      prevBass = bass
+      val kick = min(1.0, max(onset * 2.5, (bass - bassAverage * 1.15) * 2.0))
 
       val payload = mapOf(
         "bass" to bass,

@@ -332,6 +332,13 @@ class _LibraryPageState extends State<LibraryPage> {
                   showBuildActions: false,
                 ),
                 PlaylistBar(
+                  'Weekly report',
+                  onPressed: () =>
+                      NavigationManager.router.go('/library/weeklyReport'),
+                  cubeIcon: FluentIcons.data_histogram_24_regular,
+                  showBuildActions: false,
+                ),
+                PlaylistBar(
                   context.l10n!.radioStations,
                   onPressed: () =>
                       NavigationManager.router.go('/library/radioStations'),

@@ -119,6 +119,39 @@ class ListeningStatsService {
     return sortedListeningSongs(_asMap(month?['songs']), limit: limit);
   }
 
+  /// Weekly report (Mon-Sun) / today report from daily buckets.
+  /// Local only, no account. Daily counting starts with the build
+  /// that added buckets; older listening has no per-day record.
+  DateTime get weekStart => listeningStatsWeekStart(_now());
+
+  Map<String, dynamic> get todayReport {
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    return listeningReportForRange(
+      _readStats(now),
+      start: today,
+      endExclusive: today.add(const Duration(days: 1)),
+    );
+  }
+
+  Map<String, dynamic> get weekReport {
+    final start = weekStart;
+    return listeningReportForRange(
+      _readStats(),
+      start: start,
+      endExclusive: start.add(const Duration(days: 7)),
+    );
+  }
+
+  int get lastWeekTotalSeconds {
+    final start = weekStart.subtract(const Duration(days: 7));
+    return listeningReportForRange(
+      _readStats(),
+      start: start,
+      endExclusive: start.add(const Duration(days: 7)),
+    )['totalSeconds'] as int;
+  }
+
   List<Map<String, dynamic>> yearTopSongs({
     int limit = wrappedAnnualSongsLimit,
   }) {

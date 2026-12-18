@@ -393,6 +393,12 @@ class SettingsPage extends StatelessWidget {
             );
           },
         ),
+        CustomBar(
+          'Weekly report',
+          FluentIcons.data_histogram_24_regular,
+          description: 'Listening time this week, top artists and song',
+          onTap: () => context.push('/settings/weeklyReport'),
+        ),
         ValueListenableBuilder<bool>(
           valueListenable: showLocalFiles,
           builder: (_, value, __) {

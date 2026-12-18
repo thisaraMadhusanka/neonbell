@@ -40,6 +40,7 @@ import 'package:musify/screens/search_page.dart';
 import 'package:musify/screens/settings_page.dart';
 import 'package:musify/screens/time_machine_page.dart';
 import 'package:musify/screens/user_songs_page.dart';
+import 'package:musify/screens/weekly_report_page.dart';
 import 'package:musify/screens/wrapped_page.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/settings_manager.dart';
@@ -141,6 +142,7 @@ class NavigationManager {
   static const String settingsPath = '/settings';
   static const String searchPath = '/search';
   static const String libraryPath = '/library';
+  static const String weeklyReportPath = '$libraryPath/weeklyReport';
 
   /// Refresh the router configuration when offline mode changes
   static void refreshRouter() {
@@ -259,6 +261,13 @@ class NavigationManager {
               _artistRoute(),
               _albumRoute(),
               GoRoute(
+                path: 'weeklyReport',
+                pageBuilder: (context, state) => _pushPage(
+                  child: const WeeklyReportPage(),
+                  state: state,
+                ),
+              ),
+              GoRoute(
                 path: 'radioStations',
                 pageBuilder: (context, state) =>
                     _pushPage(child: const RadioStationsPage(), state: state),
@@ -296,6 +305,13 @@ class NavigationManager {
                 path: 'about',
                 pageBuilder: (context, state) =>
                     _pushPage(child: const AboutPage(), state: state),
+              ),
+              GoRoute(
+                path: 'weeklyReport',
+                pageBuilder: (context, state) => _pushPage(
+                  child: const WeeklyReportPage(),
+                  state: state,
+                ),
               ),
               GoRoute(
                 path: 'equalizer',

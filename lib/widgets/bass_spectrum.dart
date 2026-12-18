@@ -85,9 +85,16 @@ abstract final class SimulatedBass {
     // must resume the pulse without waiting for a track change
     // (the ticker stops once settled, so restart it here).
     BeatSensor.enabled.addListener(_onBeatEnabledChanged);
-    playing.value = handler.playbackState.valueOrNull?.playing ?? false;
+    // Only ACTUALLY playing counts: raw `playing` is true while
+    // loading/buffering (screenshot: pulse over spinner), so gate
+    // on ready state too. Buffering/paused/loading decay to still.
+    bool audible(PlaybackState state) =>
+        state.playing &&
+        state.processingState == AudioProcessingState.ready;
+    final initial = handler.playbackState.valueOrNull;
+    playing.value = initial != null && audible(initial);
     handler.playbackStateStream
-        .map((state) => state.playing)
+        .map(audible)
         .distinct()
         .listen(_onPlayingChanged);
     // Restart the simulated pulse with the track; seed per track
@@ -112,17 +119,11 @@ abstract final class SimulatedBass {
           .map(
             (state) =>
                 state.playing &&
-                (state.processingState == AudioProcessingState.ready ||
-                    state.processingState == AudioProcessingState.buffering),
+                state.processingState == AudioProcessingState.ready,
           )
           .distinct(),
       sessionIds: handler.audioPlayer.androidAudioSessionIdStream,
-      initialPlaying:
-          (handler.playbackState.valueOrNull?.playing ?? false) &&
-          handler.playbackState.valueOrNull?.processingState !=
-              AudioProcessingState.idle &&
-          handler.playbackState.valueOrNull?.processingState !=
-              AudioProcessingState.loading,
+      initialPlaying: playing.value,
     );
     if (playing.value) _startTicker();
   }
