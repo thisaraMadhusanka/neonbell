@@ -194,6 +194,7 @@ Future<List> fetchSongsList(String searchQuery) async {
     return songsList;
   } catch (e, stackTrace) {
     if (e is RequestLimitExceededException) noteYoutubeRateLimit();
+    if (isYoutubeForbiddenError(e)) noteYoutubeForbidden();
     logger.log('Error in fetchSongsList', error: e, stackTrace: stackTrace);
     return [];
   }
@@ -696,6 +697,7 @@ Future<Map<String, dynamic>?> getSimilarSong(
     }
   } catch (e, stackTrace) {
     if (e is RequestLimitExceededException) noteYoutubeRateLimit();
+    if (isYoutubeForbiddenError(e)) noteYoutubeForbidden();
     logger.log(
       'Error while fetching next similar song:',
       error: e,

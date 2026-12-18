@@ -90,23 +90,46 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                   child: Row(
                     children: [
                       if (isLargeScreen)
-                        NavigationRail(
-                          backgroundColor: Colors.white.withValues(alpha: 0.06),
-                          indicatorColor: Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.16),
-                          labelType: NavigationRailLabelType.selected,
-                          destinations: items
-                              .map(
-                                (item) => NavigationRailDestination(
-                                  icon: Icon(item.icon),
-                                  selectedIcon: Icon(item.selectedIcon),
-                                  label: Text(item.label),
-                                ),
-                              )
-                              .toList(),
-                          selectedIndex: _getCurrentIndex(items, isOfflineMode),
-                          onDestinationSelected: (index) =>
-                              _onTabTapped(index, items),
+                        DecoratedBox(
+                          // Glass rail: translucent fill + hairline
+                          // right edge (was a flat white wash with
+                          // no edge against the background).
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            border: Border(
+                              right: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.12),
+                              ),
+                            ),
+                          ),
+                          child: NavigationRail(
+                            backgroundColor: Colors.transparent,
+                            // Destinations start lower, aligned with
+                            // the home header: the Home icon centres
+                            // on the NEONBELL wordmark instead of
+                            // sitting high against the title bar.
+                            leading: const SizedBox(height: 36),
+                            indicatorColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.16),
+                            labelType: NavigationRailLabelType.selected,
+                            destinations: items
+                                .map(
+                                  (item) => NavigationRailDestination(
+                                    icon: Icon(item.icon),
+                                    selectedIcon: Icon(item.selectedIcon),
+                                    label: Text(item.label),
+                                  ),
+                                )
+                                .toList(),
+                            selectedIndex: _getCurrentIndex(
+                              items,
+                              isOfflineMode,
+                            ),
+                            onDestinationSelected: (index) =>
+                                _onTabTapped(index, items),
+                          ),
                         ),
                       Expanded(
                         child: StreamBuilder<bool>(
@@ -133,9 +156,14 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                                 ),
                                 Padding(
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: NeonBellSpacing.pageMargin(
-                                      MediaQuery.sizeOf(context).width,
-                                    ),
+                                    // Same content column as the pages
+                                    // (was page-margin only, so the
+                                    // mini player stretched the full
+                                    // desktop width).
+                                    horizontal:
+                                        NeonBellSpacing.contentSidePadding(
+                                          MediaQuery.sizeOf(context).width,
+                                        ),
                                     vertical: 8,
                                   ),
                                   child: const MiniPlayer(),

@@ -86,3 +86,33 @@ suffix) — users uninstall once, then updates flow normally.
 
 Until then: release-signed APK + published checksum + this page is
 the honest maximum for GitHub distribution.
+
+## Windows "Don't run" / Unknown publisher (checked 2026-12-18)
+
+SmartScreen is reputation-based. Honest options:
+
+- **Microsoft Store MSIX (free):** Microsoft re-signs the package;
+  Store installs never show SmartScreen. Only covers Store installs,
+  not the GitHub setup.exe. Account is free; certification and Store
+  policy review apply (unofficial YouTube streaming/download is a
+  policy risk for this app).
+- **SignPath Foundation (free OSS):** applied 2026-12-18, rejected
+  for low public reputation; reapply after stars/downloads grow.
+  Workflow steps stay conditional until approved.
+- **Self-signed certificate:** free but Windows treats it as unsigned
+  — does not remove the warning. Not used.
+- **Paid OV/EV / Azure Artifact Signing:** reputation still builds
+  over time; EV no longer bypasses SmartScreen (since 2024). Azure
+  individuals must be in USA/Canada.
+- Until then: **More info → Run anyway**, verify SHA-256 from the
+  release page. Reputation grows with downloads of the same file.
+
+## Android developer verification (2026-)
+
+Google is rolling out developer verification (from 2026-09-30 in
+selected countries/stores, wider from 2027): register package name +
+signing-key SHA-256 with a verified developer identity. Registering
+NEONBELL when it opens to Sri Lanka / direct distribution will help
+future installs; it does not retroactively remove today's generic
+unknown-developer warning. F-Droid and Google Play remain the routes
+that remove the sideload flow entirely.

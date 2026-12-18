@@ -136,15 +136,15 @@ void main() {
     });
 
     test(
-      'exports Musify identity, artwork, valid track ID and playback state',
+      'exports NEONBELL identity, artwork, valid track ID and playback state',
       () async {
         expect(
           (await remote.getProperty(root, 'DesktopEntry')).asString(),
-          'musify',
+          'com.thisaramadhusanka.neonbell',
         );
         expect(
           (await remote.getProperty(root, 'Identity')).asString(),
-          'Musify',
+          'NEONBELL',
         );
         expect((await property('PlaybackStatus')).asString(), 'Playing');
         final metadata = (await property('Metadata')).asStringVariantDict();

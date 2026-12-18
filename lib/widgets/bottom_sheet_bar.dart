@@ -47,7 +47,7 @@ class BottomSheetBar extends StatelessWidget {
     final fgColor = colorScheme.onSurface;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Material(
         color: bgColor,
         shape: RoundedRectangleBorder(

@@ -43,6 +43,7 @@ import 'package:musify/utilities/song_filtering.dart';
 import 'package:musify/utilities/sort_utils.dart';
 import 'package:musify/widgets/edit_playlist_dialog.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/add_to_playlist_button.dart';
@@ -199,11 +200,17 @@ class _PlaylistPageState extends State<PlaylistPage> {
         backgroundColor: Colors.transparent,
         // No outer horizontal padding: pinned title band is full
         // width like Settings; content slivers carry the margin.
-        body: _isInitializingPlaylist
-            ? SizedBox(
-                height: MediaQuery.sizeOf(context).height - 100,
-                child: const Spinner(),
+        // Loading/error states get the shared title band so the
+        // back button is always there (they had none).
+        appBar: _isInitializingPlaylist || _playlist == null
+            ? neonBellAppBar(
+                context,
+                onBack: () =>
+                    Navigator.pop(context, widget.playlistData == _playlist),
               )
+            : null,
+        body: _isInitializingPlaylist
+            ? const Center(child: Spinner())
             : _playlist != null
             ? CustomScrollView(
                 slivers: [
@@ -217,7 +224,7 @@ class _PlaylistPageState extends State<PlaylistPage> {
                   ),
                   SliverPadding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: NeonBellSpacing.pageMargin(
+                      horizontal: NeonBellSpacing.contentSidePadding(
                         MediaQuery.sizeOf(context).width,
                       ),
                     ),

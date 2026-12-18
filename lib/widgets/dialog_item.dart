@@ -79,7 +79,9 @@ class DialogItem extends StatelessWidget {
                       width: iconContainerSize,
                       height: iconContainerSize,
                       decoration: BoxDecoration(
-                        color: iconBgColor.withValues(alpha: 0.35),
+                        // Callers already pass a translucent tint; multiplying
+                        // alpha again made the icon disc invisible.
+                        color: iconBgColor,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: NeonBellGlass.rimColor(colorScheme),

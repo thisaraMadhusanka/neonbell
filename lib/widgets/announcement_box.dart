@@ -118,7 +118,12 @@ class AnnouncementBox extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.7),
                     ),
                     onPressed: onDismiss,
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
                     style: IconButton.styleFrom(
+                      // Circle icon needs no glass disc behind it.
+                      backgroundColor: Colors.transparent,
+                      side: BorderSide.none,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),

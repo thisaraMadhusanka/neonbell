@@ -16,6 +16,7 @@ import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 
 /// Weekly listening report, Game-Space-style: total time ring,
@@ -47,21 +48,15 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
         ? 'This week · ${fmt.format(weekStart)} – ${fmt.format(weekEnd)}'
         : 'Today · ${fmt.format(DateTime.now())}';
     final lastWeek = listeningStatsService.lastWeekTotalSeconds;
-    final weekTotal =
-        listeningStatsService.weekReport['totalSeconds'] as int;
+    final weekTotal = listeningStatsService.weekReport['totalSeconds'] as int;
 
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          backgroundColor: Colors.transparent,
-          title: const Text('Weekly report'),
-        ),
+        appBar: neonBellAppBar(context, title: 'Weekly report'),
         body: DynamicAccentBuilder(
           builder: (context, accent) {
-            final margin = NeonBellSpacing.pageMargin(
+            final margin = NeonBellSpacing.contentSidePadding(
               MediaQuery.sizeOf(context).width,
             );
             return SingleChildScrollView(
@@ -72,7 +67,15 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _toggle(accent),
+                      const SizedBox(height: 4),
+                      // Segmented toggle capped like other button
+                      // rows; it stretched the full 880 column.
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: _toggle(accent),
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       _glassCard(
                         accent,
@@ -388,7 +391,7 @@ class _WeeklyReportPageState extends State<WeeklyReportPage> {
   }
 
   Widget _sectionTitle(String title) => Padding(
-    padding: const EdgeInsets.only(bottom: 12, left: 4),
+    padding: const EdgeInsets.only(bottom: 12),
     child: Text(
       title,
       style: const TextStyle(

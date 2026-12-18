@@ -103,7 +103,7 @@ Widget buildImagePreview({
   return Padding(
     padding: const EdgeInsets.only(top: 12),
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: imageWidget,
     ),
   );
@@ -126,17 +126,14 @@ Widget buildImagePickerRow(
         side: BorderSide(
           color: isImagePicked ? colorScheme.primary : colorScheme.outline,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
-      icon: Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: Icon(
-          isImagePicked
-              ? FluentIcons.checkmark_circle_20_filled
-              : FluentIcons.image_add_20_regular,
-          size: 20,
-        ),
+      icon: Icon(
+        isImagePicked
+            ? FluentIcons.checkmark_circle_20_filled
+            : FluentIcons.image_add_20_regular,
+        size: 20,
       ),
       label: Text(
         isImagePicked

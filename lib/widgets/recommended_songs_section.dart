@@ -22,6 +22,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
+import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/widgets/section_header.dart';
@@ -57,6 +58,12 @@ class RecommendedSongsSection extends StatelessWidget {
           icon: FluentIcons.sparkle_24_filled,
           actionButton: showPlayButton
               ? IconButton(
+                  tooltip: context.l10n!.play,
+                  // Play-circle icon needs no glass disc behind it.
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    side: BorderSide.none,
+                  ),
                   onPressed: () async {
                     await audioHandler.playPlaylistSong(
                       playlist: {'title': title, 'list': songs},

@@ -67,7 +67,6 @@ class ConfirmationDialog extends StatelessWidget {
               textAlign: TextAlign.center,
             )
           : null,
-      actionsAlignment: MainAxisAlignment.center,
       actions: <Widget>[
         OutlinedButton(
           onPressed: onCancel,

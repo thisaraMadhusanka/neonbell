@@ -32,6 +32,10 @@ class CountryService {
   static const _detectedNameKey = 'countryDetectedName';
   static const _detectedAtKey = 'countryDetectedAt';
   static const _detectTtl = Duration(hours: 24);
+
+  /// F-Droid build sets this false: no automatic IP lookup to
+  /// third parties; manual country pick only (avoids Tracking).
+  static bool autoDetectEnabled = true;
   static const _chartTtl = Duration(hours: 12);
 
   /// Manual pick (ISO alpha-2) or null for Auto (IP detection).
@@ -95,7 +99,7 @@ class CountryService {
   /// IP detection, at most once per [_detectTtl] and never when a
   /// manual country is set. Safe to call on every home mount.
   Future<void> ensureDetected() async {
-    if (manualCode.value != null || _detecting) return;
+    if (!autoDetectEnabled || manualCode.value != null || _detecting) return;
     final atRaw = Hive.box(_box).get(_detectedAtKey);
     final at = atRaw is int ? DateTime.fromMillisecondsSinceEpoch(atRaw) : null;
     if (detectedCode.value != null &&

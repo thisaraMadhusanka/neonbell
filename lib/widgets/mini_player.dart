@@ -320,6 +320,12 @@ class _Controls extends StatelessWidget {
                 const _GlassDisc(size: 38),
                 IconButton(
                   onPressed: audioHandler.skipToNext,
+                  tooltip: 'Next',
+                  // _GlassDisc is the disc; no second themed disc.
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    side: BorderSide.none,
+                  ),
                   splashColor: Colors.transparent,
                   highlightColor: Colors.transparent,
                   hoverColor: Colors.transparent,
@@ -405,6 +411,11 @@ class _PlayButton extends StatelessWidget {
           else
             IconButton(
               onPressed: onPressed,
+              tooltip: isPlaying ? 'Pause' : 'Play',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                side: BorderSide.none,
+              ),
               splashColor: Colors.transparent,
               highlightColor: Colors.transparent,
               hoverColor: Colors.transparent,

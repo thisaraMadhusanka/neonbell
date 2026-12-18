@@ -25,7 +25,6 @@
 // plays through the same audio handler. No fake playback.
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -394,14 +393,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final playlistHeight = MediaQuery.sizeOf(context).height * 0.25 / 1.1;
+    // Cube shelf height follows the window but capped, so a tall
+    // desktop window does not get oversized cubes.
+    final playlistHeight = (MediaQuery.sizeOf(context).height * 0.25 / 1.1)
+        .clamp(150.0, 210.0);
     final width = MediaQuery.sizeOf(context).width;
-    // 16 page margin on phones, 24 desktop-ish; centered
-    // max-width column beyond that.
-    final sidePadding = math.max<double>(
-      NeonBellSpacing.pageMargin(width),
-      (width - 880) / 2,
-    );
+    // Same centred 880 content column as Settings/Library (the
+    // old formula ignored the rail, so home sat narrower and
+    // further from the edges than the other tab pages).
+    final sidePadding = NeonBellSpacing.contentSidePadding(width);
     final isPhonkOnly = phonkOnly.value;
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -532,7 +532,7 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.08),
                     shape: BoxShape.circle,
@@ -551,7 +551,7 @@ class _HomePageState extends State<HomePage> {
                   child: const Icon(
                     FluentIcons.music_note_2_24_regular,
                     color: Colors.white,
-                    size: 36,
+                    size: 40,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -566,10 +566,10 @@ class _HomePageState extends State<HomePage> {
                   builder: (context, accent) => FilledButton(
                     onPressed: _retry,
                     style: FilledButton.styleFrom(
-                      backgroundColor: accent.withValues(alpha: 0.16),
+                      backgroundColor: accent.withValues(alpha: 0.42),
                       foregroundColor: Colors.white,
                       side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: Colors.white.withValues(alpha: 0.28),
                       ),
                     ),
                     child: const Text('Retry'),
@@ -583,7 +583,7 @@ class _HomePageState extends State<HomePage> {
     }
     return [
       SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+        padding: EdgeInsets.fromLTRB(sidePadding, 8, sidePadding, 0),
         sliver: SliverList.builder(
           itemCount: tracks.length,
           itemBuilder: (context, index) {
@@ -987,8 +987,14 @@ class _NeonBellHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Home starts lower than it used to (24): 40 on desktop, where
+    // it lines up with the navigation rail's Home destination
+    // (see the rail leading spacer), 32 on phones. The title
+    // band on the other tab pages is 96 tall, so this also puts
+    // the first home content at a similar depth to theirs.
+    final topPadding = MediaQuery.sizeOf(context).width >= 600 ? 40.0 : 32.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 24, 0, 12),
+      padding: EdgeInsets.fromLTRB(0, topPadding, 0, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1081,8 +1087,8 @@ class _TrackRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(NeonBellShape.radiusSm),
                     child: track.artworkUrl == null
                         ? Container(
-                            width: 54,
-                            height: 54,
+                            width: 52,
+                            height: 52,
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.08),
                               border: Border.all(
@@ -1103,8 +1109,8 @@ class _TrackRow extends StatelessWidget {
                             ),
                           )
                         : CachedNetworkImage(
-                            width: 54,
-                            height: 54,
+                            width: 52,
+                            height: 52,
                             fit: BoxFit.cover,
                             imageUrl: track.artworkUrl!,
                             // Decode near thumb size, not full cover.
@@ -1112,12 +1118,12 @@ class _TrackRow extends StatelessWidget {
                             memCacheHeight: 160,
                             fadeInDuration: const Duration(milliseconds: 250),
                             placeholder: (_, _) => const ArtworkShimmer(
-                              size: 54,
+                              size: 52,
                               radius: NeonBellShape.radiusSm,
                             ),
                             errorWidget: (_, _, _) => Container(
-                              width: 54,
-                              height: 54,
+                              width: 52,
+                              height: 52,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.08),
                                 border: Border.all(

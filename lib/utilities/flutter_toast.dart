@@ -19,6 +19,8 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/main.dart';
@@ -37,7 +39,9 @@ void showToast(
 
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      margin: EdgeInsets.fromLTRB(16, 12, 16, bottomMargin),
+      // Capped + centred on desktop instead of a full-width bar.
+      width: math.min(560, MediaQuery.sizeOf(context).width - 32),
+      margin: EdgeInsets.only(bottom: bottomMargin),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       content: Row(
         children: [
@@ -70,7 +74,9 @@ void showToastWithButton(
 
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      margin: EdgeInsets.fromLTRB(16, 12, 16, bottomMargin),
+      // Capped + centred on desktop instead of a full-width bar.
+      width: math.min(560, MediaQuery.sizeOf(context).width - 32),
+      margin: EdgeInsets.only(bottom: bottomMargin),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       content: Row(
         children: [

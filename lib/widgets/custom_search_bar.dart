@@ -104,6 +104,11 @@ class CustomSearchBar extends StatelessWidget {
                   if (hasText)
                     IconButton(
                       onPressed: _clear,
+                      // Inside the search pill: no glass disc.
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide.none,
+                      ),
                       tooltip: MaterialLocalizations.of(context)
                           .clearButtonTooltip,
                       icon: Icon(

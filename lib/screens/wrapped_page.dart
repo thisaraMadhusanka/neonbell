@@ -46,20 +46,25 @@ class WrappedButton extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-      child: SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary
-                .withValues(alpha: 0.16),
-            foregroundColor: Colors.white,
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-          ),
-          onPressed: () => context.push(NavigationManager.wrappedPath),
-          icon: const Icon(FluentIcons.sparkle_24_filled),
-          label: Text(
-            context.l10n!.wrappedOpen('${listeningStatsService.year}'),
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.42),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
+              onPressed: () => context.push(NavigationManager.wrappedPath),
+              icon: const Icon(FluentIcons.sparkle_24_filled),
+              label: Text(
+                context.l10n!.wrappedOpen('${listeningStatsService.year}'),
+              ),
+            ),
           ),
         ),
       ),
@@ -174,85 +179,93 @@ class _WrappedPageState extends State<WrappedPage> {
         ? const EdgeInsets.fromLTRB(12, 12, 12, 0)
         : const EdgeInsets.fromLTRB(24, 16, 24, 0);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
-          child: Row(
-            children: [
-              for (var i = 0; i < cards.length; i++)
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    height: i == _index ? 5 : 3,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: i < _index
-                          ? colorScheme.primary
-                          : i == _index
-                          ? colorScheme.tertiary
-                          : colorScheme.onSurface.withAlpha(64),
-                      borderRadius: BorderRadius.circular(3),
+    // Story cards are a phone format: cap the column on desktop
+    // instead of stretching the card across the whole window.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Row(
+                children: [
+                  for (var i = 0; i < cards.length; i++)
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        height: i == _index ? 5 : 3,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: i < _index
+                              ? colorScheme.primary
+                              : i == _index
+                              ? colorScheme.tertiary
+                              : colorScheme.onSurface.withAlpha(64),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              const _CloseButton(),
-            ],
-          ),
-        ),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) {
-              final width = context.size?.width ?? 0;
-              final isBack =
-                  (details.localPosition.dx < width / 3) !=
-                  (Directionality.of(context) == TextDirection.rtl);
-              _goTo(isBack ? _index - 1 : _index + 1);
-            },
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: cards.length,
-              onPageChanged: (index) => setState(() => _index = index),
-              itemBuilder: (context, index) => Padding(
-                padding: cardPadding,
-                child: RepaintBoundary(
-                  key: _cardKeys[index],
-                  child: _StoryCard(
-                    year: summary.year,
-                    index: index,
-                    colors: gradients[index],
-                    isActive: index == _index,
-                    reduceMotion: MediaQuery.disableAnimationsOf(context),
-                    borderRadius: isMobile ? 20.0 : 32.0,
-                    child: cards[index],
+                  const _CloseButton(),
+                ],
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  final width = context.size?.width ?? 0;
+                  final isBack =
+                      (details.localPosition.dx < width / 3) !=
+                      (Directionality.of(context) == TextDirection.rtl);
+                  _goTo(isBack ? _index - 1 : _index + 1);
+                },
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: cards.length,
+                  onPageChanged: (index) => setState(() => _index = index),
+                  itemBuilder: (context, index) => Padding(
+                    padding: cardPadding,
+                    child: RepaintBoundary(
+                      key: _cardKeys[index],
+                      child: _StoryCard(
+                        year: summary.year,
+                        index: index,
+                        colors: gradients[index],
+                        isActive: index == _index,
+                        reduceMotion: MediaQuery.disableAnimationsOf(context),
+                        borderRadius: isMobile ? 20.0 : 32.0,
+                        child: cards[index],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.10),
-              foregroundColor: Colors.white,
-              side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.10),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                ),
+                onPressed: !isDesktopPlatform
+                    ? () => shareRecapImage(
+                        context,
+                        key: _cardKeys[_index],
+                        fileName:
+                            'neonbell-${summary.year}-wrapped-${_index + 1}.png',
+                      )
+                    : null,
+                icon: const Icon(FluentIcons.share_24_regular),
+                label: Text(context.l10n!.shareRecap),
+              ),
             ),
-            onPressed: !isDesktopPlatform
-                ? () => shareRecapImage(
-                    context,
-                    key: _cardKeys[_index],
-                    fileName:
-                        'neonbell-${summary.year}-wrapped-${_index + 1}.png',
-                  )
-                : null,
-            icon: const Icon(FluentIcons.share_24_regular),
-            label: Text(context.l10n!.shareRecap),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

@@ -20,8 +20,10 @@
  */
 
 import 'package:musify/main.dart' as m;
+import 'package:musify/services/neonbell/country_service.dart';
 
 void main() async {
   m.isFdroidBuild = true;
+  CountryService.autoDetectEnabled = false;
   m.main();
 }

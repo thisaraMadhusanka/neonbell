@@ -19,14 +19,15 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/database/radio_stations.db.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/radio_model.dart';
 import 'package:musify/services/common_services.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/radio_station_card.dart';
 
@@ -38,12 +39,7 @@ class RadioStationsPage extends StatelessWidget {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.radioStations),
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.radioStations),
         body: ValueListenableBuilder(
           valueListenable: userLikedRadioStations,
           builder: (context, likedStations, _) {
@@ -57,7 +53,11 @@ class RadioStationsPage extends StatelessWidget {
             }
 
             return SingleChildScrollView(
-              padding: commonSingleChildScrollViewPadding,
+              padding: EdgeInsets.symmetric(
+                horizontal: NeonBellSpacing.contentSidePadding(
+                  MediaQuery.sizeOf(context).width,
+                ),
+              ),
               child: Column(
                 children: [
                   ...List.generate(stations.length, (index) {

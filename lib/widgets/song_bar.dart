@@ -34,6 +34,7 @@ import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/formatter.dart';
 import 'package:musify/utilities/playlist_dialogs.dart';
@@ -449,80 +450,101 @@ class _SongBarState extends State<SongBar> {
         ? _listeningCountLabel()
         : widget.playCount;
 
-    return Material(
-      // Fake glass row: translucent fill + hairline, no blur in lists.
-      color: widget.backgroundColor ?? Colors.white.withValues(alpha: 0.08),
-      shape: RoundedRectangleBorder(
+    return DecoratedBox(
+      // Fake glass row: translucent fill + top sheen + grouped
+      // border (one hairline at row joins), no blur in lists.
+      decoration: BoxDecoration(
+        color: widget.backgroundColor,
         borderRadius: widget.borderRadius,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        border: NeonBellGlass.groupedBorder(widget.borderRadius),
+        gradient: widget.backgroundColor == null
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.10),
+                  Colors.white.withValues(alpha: 0.06),
+                ],
+              )
+            : null,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: _handleSongTap,
-        child: Padding(
-          padding:
-              widget.barPadding ??
-              const EdgeInsetsDirectional.symmetric(
-                vertical: 10,
-                horizontal: 12,
-              ),
-          child: Row(
-            children: [
-              if (widget.rank != null) ...[
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '${widget.rank}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: colorScheme.primary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: widget.borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _handleSongTap,
+          child: Padding(
+            padding:
+                widget.barPadding ??
+                const EdgeInsetsDirectional.symmetric(
+                  vertical: 10,
+                  horizontal: 12,
+                ),
+            child: Row(
+              children: [
+                if (widget.rank != null) ...[
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${widget.rank}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 10),
+                ],
+
+                _buildAlbumArt(colorScheme),
+                const SizedBox(width: 14),
+
+                Expanded(
+                  child: _SongInfo(
+                    title: _songTitle,
+                    artist: _songArtist,
+                    plays: plays,
+                    colorScheme: colorScheme,
+                  ),
                 ),
-                const SizedBox(width: 10),
+
+                if (widget.onAdd != null)
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    // The icon is already a circle; the themed glass
+                    // disc behind it doubled the ring.
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      side: BorderSide.none,
+                    ),
+                    icon: Icon(
+                      FluentIcons.add_circle_24_regular,
+                      color: colorScheme.primary,
+                    ),
+                    tooltip: context.l10n!.addToPlaylist,
+                    onPressed: widget.onAdd,
+                  )
+                else
+                  OverflowMenuButton<String>(
+                    onSelected: (value) => _handleSongMenuAction(
+                      context: context,
+                      value: value,
+                      song: widget.song,
+                      ytid: _ytid,
+                      songLikeStatus: _songLikeStatus,
+                      songOfflineStatus: _songOfflineStatus,
+                      songDownloadStatus: _songDownloadStatus,
+                      onRemove: widget.onRemove,
+                      onRename: () => _handleRenameSong(context),
+                    ),
+                    itemBuilder: (context) =>
+                        _buildMenuItems(context, colorScheme),
+                  ),
               ],
-
-              _buildAlbumArt(colorScheme),
-              const SizedBox(width: 14),
-
-              Expanded(
-                child: _SongInfo(
-                  title: _songTitle,
-                  artist: _songArtist,
-                  plays: plays,
-                  colorScheme: colorScheme,
-                ),
-              ),
-
-              if (widget.onAdd != null)
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    FluentIcons.add_circle_24_regular,
-                    color: colorScheme.primary,
-                  ),
-                  tooltip: context.l10n!.addToPlaylist,
-                  onPressed: widget.onAdd,
-                )
-              else
-                OverflowMenuButton<String>(
-                  onSelected: (value) => _handleSongMenuAction(
-                    context: context,
-                    value: value,
-                    song: widget.song,
-                    ytid: _ytid,
-                    songLikeStatus: _songLikeStatus,
-                    songOfflineStatus: _songOfflineStatus,
-                    songDownloadStatus: _songDownloadStatus,
-                    onRemove: widget.onRemove,
-                    onRename: () => _handleRenameSong(context),
-                  ),
-                  itemBuilder: (context) =>
-                      _buildMenuItems(context, colorScheme),
-                ),
-            ],
+            ),
           ),
         ),
       ),

@@ -23,15 +23,16 @@ import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/local_files_service.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/mediaitem.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/song_artwork.dart';
 
@@ -100,11 +101,9 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(l10n.localFiles),
+        appBar: neonBellAppBar(
+          context,
+          title: l10n.localFiles,
           actions: [
             IconButton(
               icon: _adding
@@ -125,18 +124,60 @@ class _LocalFilesPageState extends State<LocalFilesPage> {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(32),
-                  child: Text(
-                    l10n.localFilesEmpty,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.16),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                        child: const Icon(
+                          FluentIcons.folder_24_regular,
+                          size: 40,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.localFilesEmpty,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );
             }
             return ListView.builder(
-              padding: commonSingleChildScrollViewPadding.copyWith(bottom: 96),
+              padding: EdgeInsets.fromLTRB(
+                NeonBellSpacing.contentSidePadding(
+                  MediaQuery.sizeOf(context).width,
+                ),
+                0,
+                NeonBellSpacing.contentSidePadding(
+                  MediaQuery.sizeOf(context).width,
+                ),
+                // Shell MediaQuery bottom padding already holds the
+                // mini-player space; the old fixed 96 left a dead
+                // gap when nothing was playing.
+                MediaQuery.paddingOf(context).bottom + 16,
+              ),
               itemCount: files.length,
               itemBuilder: (context, i) {
                 final artist = files[i]['artist']?.toString().trim() ?? '';

@@ -20,6 +20,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/shapes/four_sided_cookie_shape.dart';
 
 class CustomBar extends StatelessWidget {
@@ -60,7 +61,9 @@ class CustomBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        // Grouped rows: one hairline at the join, not a double
+        // border from two stacked full borders.
+        border: NeonBellGlass.groupedBorder(borderRadius),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

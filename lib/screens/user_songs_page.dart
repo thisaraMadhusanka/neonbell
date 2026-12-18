@@ -21,12 +21,12 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart' show logger, audioHandler;
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/playlist_utils.dart';
@@ -37,6 +37,7 @@ import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/empty_playlist_state.dart';
+import 'package:musify/widgets/playlist_page/playlist_action_buttons.dart';
 import 'package:musify/widgets/playlist_page/playlist_header.dart';
 import 'package:musify/widgets/playlist_page/playlist_sliver_app_bar.dart';
 import 'package:musify/widgets/playlist_page/search_bar_section.dart';
@@ -128,7 +129,11 @@ class _UserSongsPageState extends State<UserSongsPage> {
           artwork: PlaylistHeroArtwork({'title': title}, cubeIcon: icon),
         ),
         SliverPadding(
-          padding: commonSingleChildScrollViewPadding,
+          padding: EdgeInsets.symmetric(
+            horizontal: NeonBellSpacing.contentSidePadding(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           sliver: SliverMainAxisGroup(
             slivers: [
               SliverToBoxAdapter(
@@ -182,7 +187,6 @@ class _UserSongsPageState extends State<UserSongsPage> {
     int songsLength,
     bool isOfflineSongs,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
     final isRecentlyPlayed = title == context.l10n!.recentlyPlayed;
 
     return Column(
@@ -193,76 +197,54 @@ class _UserSongsPageState extends State<UserSongsPage> {
           showTitle: false,
         ),
         if (songsLength > 0) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    icon: const Icon(FluentIcons.play_24_filled),
-                    label: Text(context.l10n!.play),
-                    onPressed: () {
-                      final songsList = widget.page == 'liked'
-                          ? userLikedSongsList.value
-                          : widget.page == 'offline'
-                          ? userOfflineSongs.value
-                          : userRecentlyPlayed.value;
-                      var sortedList = songsList;
-                      if (isOfflineSongs) {
-                        sortedList = _sortOfflineSongsLocal(
-                          songsList,
-                          _getCurrentOfflineSortType(),
-                        );
-                      }
-                      final playlist = {
-                        'ytid': '',
-                        'title': title,
-                        'source': 'user-created',
-                        'list': sortedList,
-                      };
-                      audioHandler.playPlaylistSong(
-                        playlist: playlist,
-                        songIndex: 0,
-                        shuffle: false,
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.10),
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    icon: const Icon(FluentIcons.arrow_shuffle_24_filled),
-                    label: Text(context.l10n!.shuffle),
-                    onPressed: () async {
-                      final songs = widget.page == 'liked'
-                          ? userLikedSongsList.value
-                          : widget.page == 'offline'
-                          ? userOfflineSongs.value
-                          : userRecentlyPlayed.value;
-                      if (songs.isEmpty) return;
-                      await audioHandler.addPlaylistToQueue(
-                        List<Map>.from(songs.whereType<Map>()),
-                        replace: true,
-                        shuffle: true,
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+          // Shared Play/Shuffle row (same solid-accent play,
+          // padding and 520 cap as playlist/artist; this page had
+          // its own copy inset by an extra 24px, so its buttons
+          // were narrower and paler than theirs).
+          PlaylistActionButtons(
+            onPlay: () {
+              final songsList = widget.page == 'liked'
+                  ? userLikedSongsList.value
+                  : widget.page == 'offline'
+                  ? userOfflineSongs.value
+                  : userRecentlyPlayed.value;
+              var sortedList = songsList;
+              if (isOfflineSongs) {
+                sortedList = _sortOfflineSongsLocal(
+                  songsList,
+                  _getCurrentOfflineSortType(),
+                );
+              }
+              audioHandler.playPlaylistSong(
+                playlist: {
+                  'ytid': '',
+                  'title': title,
+                  'source': 'user-created',
+                  'list': sortedList,
+                },
+                songIndex: 0,
+                shuffle: false,
+              );
+            },
+            onShuffle: () async {
+              final songs = widget.page == 'liked'
+                  ? userLikedSongsList.value
+                  : widget.page == 'offline'
+                  ? userOfflineSongs.value
+                  : userRecentlyPlayed.value;
+              if (songs.isEmpty) return;
+              await audioHandler.addPlaylistToQueue(
+                List<Map>.from(songs.whereType<Map>()),
+                replace: true,
+                shuffle: true,
+              );
+            },
           ),
           if (isRecentlyPlayed) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [_buildClearRecentsButton(colorScheme.primary)],
+              children: [_buildClearRecentsButton()],
             ),
           ],
         ],
@@ -298,15 +280,16 @@ class _UserSongsPageState extends State<UserSongsPage> {
     );
   }
 
-  Widget _buildClearRecentsButton(Color primaryColor) {
+  Widget _buildClearRecentsButton() {
     return IconButton.filledTonal(
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: 0.10),
         foregroundColor: Colors.white,
         side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
       ),
-      icon: Icon(FluentIcons.delete_24_regular, color: primaryColor),
+      icon: const Icon(FluentIcons.delete_24_regular),
       iconSize: 24,
+      tooltip: context.l10n!.clearRecentlyPlayed,
       onPressed: () {
         showDialog(
           context: context,

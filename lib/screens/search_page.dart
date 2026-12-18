@@ -44,6 +44,7 @@ import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
 import 'package:musify/widgets/custom_search_bar.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_bar.dart';
 import 'package:musify/widgets/radio_station_card.dart';
@@ -334,15 +335,10 @@ class _SearchPageState extends State<SearchPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.search),
-          backgroundColor: Colors.transparent,
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.search),
         body: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
-            horizontal: NeonBellSpacing.pageMargin(
+            horizontal: NeonBellSpacing.contentSidePadding(
               MediaQuery.sizeOf(context).width,
             ),
           ),
@@ -356,6 +352,7 @@ class _SearchPageState extends State<SearchPage> {
                 onChanged: _onChanged,
                 onSubmitted: (_) => _submit(),
               ),
+              const SizedBox(height: 12),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: showQueries

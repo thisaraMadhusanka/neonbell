@@ -288,6 +288,9 @@ ThemeData getAppTheme(ColorScheme colorScheme, {DynamicPalette? palette}) {
       style: TextButton.styleFrom(
         foregroundColor: accentForeground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+        // Same padding as filled/outlined so mixed dialog actions
+        // (TextButton cancel + FilledButton confirm) are one height.
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(

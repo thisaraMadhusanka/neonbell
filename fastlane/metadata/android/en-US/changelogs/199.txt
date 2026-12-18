@@ -1,0 +1,1 @@
+NEONBELL v1.2.0: own package identity, desktop player and volume, UI audit, beat light and playback fixes. Note: installs as a new app; uninstall the old NEONBELL first.

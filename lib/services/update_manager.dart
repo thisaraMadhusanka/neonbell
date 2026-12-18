@@ -22,6 +22,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
@@ -34,8 +35,10 @@ import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
+import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/url_launcher.dart';
+import 'package:musify/widgets/mini_player.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// NEONBELL's own repo — updates come from our releases only,
@@ -109,6 +112,14 @@ Future<void> checkAppUpdates({
     final controller = (messenger..hideCurrentSnackBar()).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
+        width: math.min(560, MediaQuery.sizeOf(ctx).width - 32),
+        margin: EdgeInsets.only(
+          bottom:
+              12.0 +
+              (audioHandler.mediaItem.value != null
+                  ? MiniPlayer.playerHeight
+                  : 0.0),
+        ),
         duration: const Duration(seconds: 30),
         showCloseIcon: true,
         content: Text(
@@ -150,9 +161,9 @@ Future<void> checkAppUpdates({
 }
 
 void _toast(BuildContext context, String text) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(behavior: SnackBarBehavior.floating, content: Text(text)),
-  );
+  // Same glass toast (icon, width cap, mini-player lift) as the
+  // rest of the app instead of a bare snackbar.
+  showToast(context, text);
 }
 
 Future<void> _downloadAndInstall(
@@ -190,7 +201,11 @@ Future<void> _downloadAndInstall(
             valueListenable: progress,
             builder: (_, value, __) => Column(
               children: [
-                LinearProgressIndicator(value: value),
+                LinearProgressIndicator(
+                  value: value,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(999),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   value == null ? 'Connecting…' : '${(value * 100).round()}%',
@@ -290,7 +305,6 @@ void showUpdateCheckDialog(BuildContext context) {
           style: TextStyle(color: colorScheme.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
-        actionsAlignment: MainAxisAlignment.center,
         actions: [
           OutlinedButton(
             onPressed: () {

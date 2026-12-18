@@ -21,6 +21,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
+import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/widgets/song_bar.dart';
 
 const _musifyIconAsset = 'assets/icons/musify_icon.png';
@@ -106,6 +107,7 @@ class ListeningRecapCard extends StatelessWidget {
               ],
             ),
             if (songs.isNotEmpty) ...[
+              const SizedBox(height: 16),
               for (var i = 0; i < songs.length; i++)
                 SongBar(
                   key: ValueKey(songs[i]['ytid'] ?? i),
@@ -114,8 +116,12 @@ class ListeningRecapCard extends StatelessWidget {
                   showPlayTime: true,
                   rank: i + 1,
                   onPlay: () => onSongTap(i),
+                  // Grouped radii like every other song list (rows
+                  // were square with no top border inside the card).
+                  borderRadius: getItemBorderRadius(i, songs.length),
                   barPadding: const EdgeInsetsDirectional.symmetric(
                     vertical: 10,
+                    horizontal: 12,
                   ),
                 ),
             ],

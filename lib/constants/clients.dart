@@ -44,6 +44,24 @@ const _raceStagger = Duration(milliseconds: 1500);
 /// per-client timeouts before the caller can fall back.
 const _sweepDeadline = Duration(seconds: 30);
 
+/// Hard cap on clients tried for one song. With a 20s per-client
+/// timeout and a 1.5s stagger, an uncapped sweep starts ALL ten
+/// clients in parallel while the first is still hanging — ten
+/// player POSTs per song, repeated by the fresh-URL retry, the
+/// error-skip to the next song and the alternative-upload retry.
+/// That hammering is what turned a 403 into a flagged IP in the
+/// log. Three clients (winner + two rotations) is plenty: if the
+/// first three all fail, the IP/client set is blocked, not the
+/// song, and more requests only deepen it.
+const _maxClientsPerManifest = 3;
+
+/// Distinct clients that must answer 403 for one song before the
+/// cooldown starts: the first failure rotates to ONE different
+/// client (a single client can be PO-token-blocked while others
+/// work); a second 403 from a different client means the IP is
+/// being refused, so stop like a rate limit instead of sweeping.
+const _forbiddenClientsBeforeCooldown = 2;
+
 /// Last client that successfully served a manifest this
 /// session. When YouTube is blocking some clients but not
 /// others, the winner is almost always the right first try for
@@ -56,7 +74,20 @@ YoutubeApiClient? _sessionWinnerClient;
 /// only deepens the block. For [_rateLimitCooldown] no manifest
 /// request is made at all; cached stream URLs still play.
 const _rateLimitCooldown = Duration(minutes: 10);
+
+/// Cooldown after repeated player/manifest 403s. Shorter than
+/// the rate-limit one (a 403 can be a transient client block),
+/// but long enough to break the retry/skip/alternative storm:
+/// while it runs, no manifest, search or similar request is
+/// made; cached stream URLs still play.
+const _forbiddenCooldown = Duration(minutes: 3);
 DateTime? _rateLimitCooldownUntil;
+
+/// Clients that answered 403 this session, demoted to the end
+/// of the order (and never session winner again until one
+/// succeeds). A client YouTube is refusing must not be the
+/// first try for every next song.
+final Set<YoutubeApiClient> _forbiddenClients = {};
 
 /// True after a manifest succeeded this session. Prefetch stays
 /// off until then: warming caches before the first successful
@@ -76,13 +107,42 @@ Duration get youtubeRateLimitCooldownRemaining {
   return remaining.isNegative ? Duration.zero : remaining;
 }
 
+void _startCooldown(Duration duration) {
+  final until = DateTime.now().add(duration);
+  final current = _rateLimitCooldownUntil;
+  // Never shorten a longer cooldown already running.
+  if (current == null || until.isAfter(current)) {
+    _rateLimitCooldownUntil = until;
+  }
+}
+
 /// Record a rate-limit hit from any YouTube call (manifest,
 /// search, similar) and start the cooldown.
-void noteYoutubeRateLimit() {
-  _rateLimitCooldownUntil = DateTime.now().add(_rateLimitCooldown);
+void noteYoutubeRateLimit() => _startCooldown(_rateLimitCooldown);
+
+/// True when [error] is YouTube refusing the request with
+/// HTTP 403: a FatalFailureException from the player POST (or
+/// any validated request), or the stream-URL HEAD check inside
+/// getManifest reporting a 403.
+bool isYoutubeForbiddenError(Object error) =>
+    (error is FatalFailureException && error.statusCode == 403) ||
+    (error is YoutubeExplodeException &&
+        error.message.contains('returned 403'));
+
+/// Record a 403 from a non-manifest YouTube call (search,
+/// similar, artist) and start the forbidden cooldown, so the
+/// next tap does not immediately repeat the refused request.
+void noteYoutubeForbidden() => _startCooldown(_forbiddenCooldown);
+
+/// Forget [client] as session winner and demote it behind
+/// every client that has not 403'd this session.
+void _forgetForbiddenClient(YoutubeApiClient client) {
+  _forbiddenClients.add(client);
+  if (_sessionWinnerClient == client) _sessionWinnerClient = null;
 }
 
 void _noteManifestSuccess(YoutubeApiClient client, String songId) {
+  _forbiddenClients.remove(client);
   _sessionWinnerClient = client;
   _manifestSucceededThisSession = true;
   _rateLimitCooldownUntil = null;
@@ -91,10 +151,17 @@ void _noteManifestSuccess(YoutubeApiClient client, String songId) {
 
 List<YoutubeApiClient> _orderedClients() {
   final winner = _sessionWinnerClient;
-  if (winner == null || winner == fallbackClients.first) {
-    return fallbackClients;
-  }
-  return [winner, ...fallbackClients.where((client) => client != winner)];
+  final ordered = winner == null
+      ? List<YoutubeApiClient>.of(fallbackClients)
+      : [winner, ...fallbackClients.where((client) => client != winner)];
+  if (_forbiddenClients.isEmpty) return ordered;
+  // Clients that 403'd this session go last (stable order):
+  // rotation means the next song starts from a different
+  // client, not the one YouTube just refused.
+  return [
+    ...ordered.where((client) => !_forbiddenClients.contains(client)),
+    ...ordered.where(_forbiddenClients.contains),
+  ];
 }
 
 /// Clients worth trying through a candidate proxy: the session
@@ -159,10 +226,13 @@ Future<StreamManifest> getManifestWithFallback(
       '${youtubeRateLimitCooldownRemaining.inMinutes + 1} min left',
     );
   }
-  final sweep = clients ?? _orderedClients();
+  final sweep = (clients ?? _orderedClients())
+      .take(_maxClientsPerManifest)
+      .toList();
   if (!race) {
     Object? lastError;
     StackTrace? lastStack;
+    var forbiddenCount = 0;
     for (final client in sweep) {
       try {
         final manifest = await _manifestForClient(yt, songId, client, timeout);
@@ -172,6 +242,16 @@ Future<StreamManifest> getManifestWithFallback(
         if (e is RequestLimitExceededException) {
           noteYoutubeRateLimit();
           rethrow;
+        }
+        if (isYoutubeForbiddenError(e)) {
+          // Forget this client; one rotation to a different
+          // client is allowed, a second 403 starts the
+          // cooldown and stops the sweep at once.
+          _forgetForbiddenClient(client);
+          if (++forbiddenCount >= _forbiddenClientsBeforeCooldown) {
+            noteYoutubeForbidden();
+            rethrow;
+          }
         }
         lastError = e;
         lastStack = s;
@@ -185,6 +265,7 @@ Future<StreamManifest> getManifestWithFallback(
   // on a non-rate-limit failure. A rate-limit answer stops
   // everything and starts the cooldown instead of sweeping
   // ten clients into a flagged IP.
+  var forbiddenCount = 0;
   try {
     final manifest = await _manifestForClient(yt, songId, sweep.first, timeout);
     _noteManifestSuccess(sweep.first, songId);
@@ -192,8 +273,21 @@ Future<StreamManifest> getManifestWithFallback(
   } on RequestLimitExceededException {
     noteYoutubeRateLimit();
     rethrow;
-  } catch (_) {
-    if (sweep.length == 1) rethrow;
+  } catch (e) {
+    if (sweep.length == 1) {
+      if (isYoutubeForbiddenError(e)) {
+        _forgetForbiddenClient(sweep.first);
+        noteYoutubeForbidden();
+      }
+      rethrow;
+    }
+    if (isYoutubeForbiddenError(e)) {
+      // Client rotation: forget the refused client and let the
+      // sweep try the next DIFFERENT client once. A second 403
+      // there starts the cooldown (see the sweep catch).
+      _forgetForbiddenClient(sweep.first);
+      forbiddenCount = 1;
+    }
     // fall through to the sweep of the remaining clients
   }
   final rest = sweep.sublist(1);
@@ -248,6 +342,20 @@ Future<StreamManifest> getManifestWithFallback(
           completer.completeError(e, s);
           return;
         }
+        if (isYoutubeForbiddenError(e)) {
+          _forgetForbiddenClient(client);
+          if (++forbiddenCount >= _forbiddenClientsBeforeCooldown) {
+            // Two different clients refused with 403: the IP
+            // is being blocked. Start the cooldown and stop —
+            // do not start another client, and callers checking
+            // youtubeRateLimitCooldownActive will not retry,
+            // skip-storm or try an alternative upload either.
+            noteYoutubeForbidden();
+            staggerTimer?.cancel();
+            completer.completeError(e, s);
+            return;
+          }
+        }
         if (started < rest.length) {
           // A started client failed and nobody is left running
           // ahead of the next one: bring it in now instead of
@@ -277,9 +385,7 @@ Future<StreamManifest> getManifestWithFallback(
 /// next song; the next sweep re-probes from the top.
 void forgetClientForSong(String songId) {
   final client = _songClients.remove(songId);
-  if (client != null && client == _sessionWinnerClient) {
-    _sessionWinnerClient = null;
-  }
+  if (client != null) _forgetForbiddenClient(client);
 }
 
 /// Name of the client that minted [songId]'s stream URL, for

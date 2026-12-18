@@ -125,6 +125,10 @@ abstract final class SimulatedBass {
       sessionIds: handler.audioPlayer.androidAudioSessionIdStream,
       initialPlaying: playing.value,
     );
+    // Seed the current session id too: the stream may not replay
+    // to this late listener, and without an id the Visualizer
+    // never attaches (simulated beat forever).
+    BeatSensor.seedSessionId(handler.audioPlayer.androidAudioSessionId);
     if (playing.value) _startTicker();
   }
 
@@ -190,31 +194,63 @@ abstract final class SimulatedBass {
     if (dt <= 0 || dt > 0.25) return;
 
     final BeatBands target;
-    if (!playing.value || !BeatSensor.enabled.value) {
-      // Paused, or Beat light sensor OFF: no real and no
-      // simulated pulse — levels decay to a static frame.
+    final live = playing.value && BeatSensor.enabled.value;
+    if (!live) {
+      // Paused/buffering, or Beat light sensor OFF: no real and
+      // no simulated pulse — levels decay to a static frame.
       target = BeatBands.silent;
     } else if (BeatSensor.active.value) {
+      // Keep the simulated phase warm while real levels drive,
+      // so a fallback handover mid-song does not jump phase.
+      _time += dt;
       target = BeatSensor.bands.value;
     } else {
       target = _simulatedTarget(dt);
     }
 
     // Fast attack, slow release per band (frame-rate
-    // independent-ish). Attack ~26/s reaches a kick peak in ~2
-    // frames at 30fps; release ~6/s lets the light fall smoothly
-    // between beats and decay to still after pause. High band
-    // releases faster so hats sparkle instead of smearing.
-    double smooth(double current, double goal, double release) {
-      final rate = goal > current ? 26.0 : release;
+    // independent). Real frames arrive at only 20-30Hz, so the
+    // attack must nearly reach a kick peak within one capture
+    // interval: at the old 26/s a one-frame kick only reached
+    // ~55% before the next frame replaced it (pulse felt weak /
+    // off-beat). Real attack 38-48/s reaches ~85-95% in 33ms;
+    // the native kick envelope (~160ms decay) holds the peak
+    // long enough for this to land. Simulated targets update
+    // every frame, so they keep the gentler 26/s. Release:
+    // kick falls faster (distinct pulse, no smear into the next
+    // beat), high fastest (hat sparkle), and everything decays
+    // quickly to still when paused/OFF.
+    double smooth(
+      double current,
+      double goal,
+      double attack,
+      double release,
+    ) {
+      final rate = goal > current ? attack : release;
       return current + (goal - current) * (1 - math.exp(-rate * dt));
     }
 
+    final real = target.isReal;
     _smoothed = BeatBands(
-      bass: smooth(_smoothed.bass, target.bass, 6),
-      mid: smooth(_smoothed.mid, target.mid, 7),
-      high: smooth(_smoothed.high, target.high, 10),
-      kick: smooth(_smoothed.kick, target.kick, 6),
+      bass: smooth(
+        _smoothed.bass,
+        target.bass,
+        real ? 38 : 26,
+        live ? 6.5 : 14,
+      ),
+      mid: smooth(_smoothed.mid, target.mid, real ? 34 : 26, live ? 7 : 14),
+      high: smooth(
+        _smoothed.high,
+        target.high,
+        real ? 40 : 26,
+        live ? 10 : 14,
+      ),
+      kick: smooth(
+        _smoothed.kick,
+        target.kick,
+        real ? 48 : 26,
+        live ? (real ? 9 : 6) : 14,
+      ),
       isReal: target.isReal,
     );
     if ((_smoothed.peak - bands.value.peak).abs() > 0.002 ||

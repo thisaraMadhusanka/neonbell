@@ -43,8 +43,10 @@ class NowPlayingArtwork extends StatelessWidget {
     required this.size,
     required this.metadata,
     required this.lyricsController,
+    this.sizeOverride,
   });
   final Size size;
+  final double? sizeOverride;
   final MediaItem metadata;
   final FlipCardController lyricsController;
 
@@ -55,15 +57,17 @@ class NowPlayingArtwork extends StatelessWidget {
     final screenHeight = size.height;
     final isLandscape = screenWidth > screenHeight;
     final isDesktop = screenWidth > 800;
-    final imageSize = isDesktop
-        ? screenHeight * 0.38
-        : isLandscape
-        ? screenHeight * 0.45
-        : screenWidth < 360
-        ? screenWidth * 0.75
-        : screenWidth < 600
-        ? screenWidth * 0.80
-        : screenWidth * 0.65;
+    final imageSize =
+        sizeOverride ??
+        (isDesktop
+            ? screenHeight * 0.38
+            : isLandscape
+            ? screenHeight * 0.45
+            : screenWidth < 360
+            ? screenWidth * 0.75
+            : screenWidth < 600
+            ? screenWidth * 0.80
+            : screenWidth * 0.65);
 
     const borderRadius = 28.0; // v5: square rounded artwork
 
@@ -95,12 +99,8 @@ class NowPlayingArtwork extends StatelessWidget {
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(borderRadius),
-                    border: Border.all(
-                      color: accent.withValues(
-                        alpha: (0.45 + 0.55 * bass).clamp(0.0, 1.0),
-                      ),
-                      width: 2,
-                    ),
+                    // No accent/red border around the cover —
+                    // only the soft beat glow shadow below.
                     boxShadow: [
                       BoxShadow(
                         color: accent.withValues(

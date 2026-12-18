@@ -32,11 +32,13 @@ import 'package:musify/services/artist_service.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/artist_shelf.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_hero_artwork.dart';
 import 'package:musify/widgets/playlist_page/add_to_playlist_button.dart';
@@ -114,6 +116,22 @@ class _ArtistPageState extends State<ArtistPage> {
     });
     showToast(context, context.l10n!.error);
   }
+
+  /// Retry from the empty / not-found state: force a fresh
+  /// profile load (bypassing the cached empty result) instead
+  /// of leaving the user on a blank page with no way back.
+  void _retryArtistLoad() {
+    _artistLoadGeneration++;
+    setState(() {
+      _artistFuture = _loadArtist(forceRefresh: true);
+    });
+  }
+
+  bool get _hasNoArtistContent =>
+      _topSongs.isEmpty &&
+      _albums.isEmpty &&
+      _singles.isEmpty &&
+      _relatedArtists.isEmpty;
 
   @override
   void didUpdateWidget(covariant ArtistPage oldWidget) {
@@ -213,11 +231,7 @@ class _ArtistPageState extends State<ArtistPage> {
       loadingWidget: NeonBellBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            surfaceTintColor: Colors.transparent,
-            scrolledUnderElevation: 0,
-          ),
+          appBar: neonBellAppBar(context),
           body: const Spinner(),
         ),
       ),
@@ -237,16 +251,25 @@ class _ArtistPageState extends State<ArtistPage> {
                 ),
               ),
               SliverPadding(
-                padding: commonSingleChildScrollViewPadding,
+                padding: EdgeInsets.symmetric(
+                  horizontal: NeonBellSpacing.contentSidePadding(
+                    MediaQuery.sizeOf(context).width,
+                  ),
+                ),
                 sliver: SliverMainAxisGroup(
                   slivers: [
                     SliverToBoxAdapter(child: _buildHeaderSection()),
+                    // Empty profile (browse/search answered with
+                    // no songs or releases): say so and offer a
+                    // retry, never a blank page under the header.
+                    if (_hasNoArtistContent)
+                      SliverToBoxAdapter(child: _buildEmptyContentSection()),
                     SliverToBoxAdapter(child: _buildTopSongsSection()),
                     SliverToBoxAdapter(child: _buildAllSongsButton()),
                     if (_albums.isNotEmpty)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 24),
+                          padding: const EdgeInsets.only(top: 4),
                           child: ArtistShelf(
                             title: context.l10n!.albums,
                             icon: FluentIcons.cd_16_regular,
@@ -259,7 +282,7 @@ class _ArtistPageState extends State<ArtistPage> {
                     if (_singles.isNotEmpty)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 24),
+                          padding: const EdgeInsets.only(top: 4),
                           child: ArtistShelf(
                             title: context.l10n!.singlesAndEps,
                             icon: FluentIcons.music_note_2_24_regular,
@@ -272,7 +295,7 @@ class _ArtistPageState extends State<ArtistPage> {
                     if (_relatedArtists.isNotEmpty)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 24),
+                          padding: const EdgeInsets.only(top: 4),
                           child: ArtistShelf(
                             title: context.l10n!.suggestedArtists,
                             icon: FluentIcons.person_24_regular,
@@ -313,21 +336,54 @@ class _ArtistPageState extends State<ArtistPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-        ),
+        appBar: neonBellAppBar(context),
         body: CustomScrollView(
           slivers: [
-            // Not finding an artist is an answer, not a failure of the app.
+            // Not finding an artist is an answer, not a failure
+            // of the app — but a timeout/403 lands here too, so
+            // always offer a retry instead of a dead end.
             EmptyPlaylistState(
               icon: FluentIcons.person_24_filled,
               message: context.l10n!.artistNotFound,
             ),
+            SliverToBoxAdapter(child: Center(child: _buildRetryButton())),
             const SliverMiniPlayerBottomSpace(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildRetryButton() {
+    return FilledButton.tonalIcon(
+      icon: const Icon(FluentIcons.arrow_sync_24_filled),
+      label: Text(context.l10n!.update),
+      onPressed: _retryArtistLoad,
+    );
+  }
+
+  Widget _buildEmptyContentSection() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: Column(
+        children: [
+          Icon(
+            FluentIcons.person_24_filled,
+            size: 44,
+            color: Colors.white.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            context.l10n!.artistNotFound,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildRetryButton(),
+        ],
       ),
     );
   }
@@ -346,7 +402,7 @@ class _ArtistPageState extends State<ArtistPage> {
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 5,
+          spacing: 8,
           children: [
             PlaylistLikeButton(
               playlistId: _resolvedArtistId,
@@ -394,7 +450,8 @@ class _ArtistPageState extends State<ArtistPage> {
 
     return Column(
       children: [
-        const SizedBox(height: 24),
+        // SectionHeader already carries the 20px section gap;
+        // the extra 24 here doubled it.
         SectionHeader(
           title: context.l10n!.topSongs,
           icon: FluentIcons.music_note_2_24_filled,
@@ -425,20 +482,26 @@ class _ArtistPageState extends State<ArtistPage> {
 
   Widget _buildAllSongsButton() {
     return Padding(
-      // Align with header action buttons
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-      child: SizedBox(
-        width: double.infinity,
-        child: FilledButton.tonalIcon(
-          icon: const Icon(FluentIcons.arrow_right_24_regular),
-          iconAlignment: IconAlignment.end,
-          label: Text(context.l10n!.allSongs),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-          onPressed: () => context.push(
-            NavigationManager.artistSongsPath(context, _resolvedArtistId),
-            extra: artistPlaylistData(_artist!),
+      // Same width as the Play/Shuffle row above (the extra 24px
+      // side inset made this button narrower than that row).
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              icon: const Icon(FluentIcons.arrow_right_24_regular),
+              iconAlignment: IconAlignment.end,
+              label: Text(context.l10n!.allSongs),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              onPressed: () => context.push(
+                NavigationManager.artistSongsPath(context, _resolvedArtistId),
+                extra: artistPlaylistData(_artist!),
+              ),
+            ),
           ),
         ),
       ),

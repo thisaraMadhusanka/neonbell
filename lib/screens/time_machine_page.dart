@@ -28,12 +28,14 @@ import 'package:musify/screens/user_songs_page.dart';
 import 'package:musify/screens/wrapped_page.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/listening_stats_utils.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/recap_share.dart';
 import 'package:musify/widgets/listening_recap_card.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/song_bar.dart';
 
@@ -93,20 +95,33 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.timeMachine),
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.timeMachine),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                FluentIcons.clock_24_regular,
-                size: 42,
-                color: colorScheme.primary,
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: colorScheme.primary.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.16),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+                child: const Icon(
+                  FluentIcons.clock_24_regular,
+                  size: 40,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
@@ -133,14 +148,18 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.timeMachine),
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.timeMachine),
         body: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 24),
+          padding: EdgeInsets.fromLTRB(
+            NeonBellSpacing.contentSidePadding(
+              MediaQuery.sizeOf(context).width,
+            ),
+            0,
+            NeonBellSpacing.contentSidePadding(
+              MediaQuery.sizeOf(context).width,
+            ),
+            24,
+          ),
           scrollCacheExtent: const ScrollCacheExtent.pixels(500),
           itemCount: sections.length,
           itemBuilder: (context, index) {
@@ -449,18 +468,23 @@ class _ViewMoreButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-      child: SizedBox(
-        width: double.infinity,
-        child: FilledButton.tonalIcon(
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white.withValues(alpha: 0.10),
-            foregroundColor: Colors.white,
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      padding: const EdgeInsets.only(top: 10),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
+              onPressed: onPressed,
+              icon: const Icon(FluentIcons.more_horizontal_24_regular),
+              label: Text(context.l10n!.tapToView),
+            ),
           ),
-          onPressed: onPressed,
-          icon: const Icon(FluentIcons.more_horizontal_24_regular),
-          label: Text(context.l10n!.tapToView),
         ),
       ),
     );

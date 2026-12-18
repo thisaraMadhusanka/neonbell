@@ -46,9 +46,14 @@ class NowPlayingControls extends StatelessWidget {
     required this.adjustedIconSize,
     required this.adjustedMiniIconSize,
     required this.metadata,
+    this.grouped = false,
   });
 
   final Size size;
+
+  /// Desktop: title/artist/progress/controls as one tight group
+  /// (no spacers spreading them over the column height).
+  final bool grouped;
   final dynamic audioId;
   final double adjustedIconSize;
   final double adjustedMiniIconSize;
@@ -85,7 +90,7 @@ class NowPlayingControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!isCompact) const Spacer(),
+            if (!isCompact && !grouped) const Spacer(),
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: isDesktop ? 16 : 24,
@@ -122,10 +127,11 @@ class NowPlayingControls extends StatelessWidget {
                 ],
               ),
             ),
-            if (!isCompact) const Spacer(),
+            if (!isCompact && !grouped) const Spacer(),
+            if (grouped) const SizedBox(height: 14),
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: isDesktop ? 400 : constraints.maxWidth,
+                maxWidth: isDesktop ? 480 : constraints.maxWidth,
               ),
               child: const PositionSlider(),
             ),
@@ -135,7 +141,7 @@ class NowPlayingControls extends StatelessWidget {
               iconSize: adjustedIconSize * iconScale,
               miniIconSize: adjustedMiniIconSize * iconScale,
             ),
-            if (!isCompact) const Spacer(),
+            if (!isCompact && !grouped) const Spacer(),
           ],
         );
       },
@@ -277,40 +283,43 @@ class PlayerControlButtons extends StatelessWidget {
                   : 0.45),
         );
 
+        // Spotify cluster: shuffle / prev / play / next / repeat as
+        // one centred group (shuffle & repeat pulled in next to
+        // prev/next instead of pinned to the far edges).
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-          child: Row(
-            children: <Widget>[
-              _buildShuffleButton(
-                context,
-                colorScheme,
-                miniControlSize,
-                buttonConstraints,
-                buttonPadding,
-              ),
-              SizedBox(width: buttonSpacing),
-              Expanded(
-                child: Center(
-                  child: _PlaybackControlsRow(
-                    colorScheme: colorScheme,
-                    buttonConstraints: buttonConstraints,
-                    buttonPadding: buttonPadding,
-                    controlIconSize: controlIconSize,
-                    buttonSpacing: buttonSpacing,
-                    minButtonSize: minButtonSize,
-                    playPadding: playPadding,
-                  ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _buildShuffleButton(
+                  context,
+                  colorScheme,
+                  miniControlSize,
+                  buttonConstraints,
+                  buttonPadding,
                 ),
-              ),
-              SizedBox(width: buttonSpacing),
-              _buildRepeatButton(
-                context,
-                colorScheme,
-                miniControlSize,
-                buttonConstraints,
-                buttonPadding,
-              ),
-            ],
+                SizedBox(width: buttonSpacing),
+                _PlaybackControlsRow(
+                  colorScheme: colorScheme,
+                  buttonConstraints: buttonConstraints,
+                  buttonPadding: buttonPadding,
+                  controlIconSize: controlIconSize,
+                  buttonSpacing: buttonSpacing,
+                  minButtonSize: minButtonSize,
+                  playPadding: playPadding,
+                ),
+                SizedBox(width: buttonSpacing),
+                _buildRepeatButton(
+                  context,
+                  colorScheme,
+                  miniControlSize,
+                  buttonConstraints,
+                  buttonPadding,
+                ),
+              ],
+            ),
           ),
         );
       },

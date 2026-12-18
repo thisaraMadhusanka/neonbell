@@ -36,6 +36,7 @@ import 'package:musify/utilities/mediaitem.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/playlist_dialogs.dart';
 import 'package:musify/widgets/glass_container.dart';
+import 'package:musify/widgets/now_playing/volume_control.dart';
 import 'package:musify/widgets/queue_list_view.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -62,6 +63,8 @@ class BottomActionsRow extends StatefulWidget {
 }
 
 class _BottomActionsRowState extends State<BottomActionsRow> {
+  bool _volumeExpanded = false;
+  double _lastAudibleVolume = 1;
   late final ValueNotifier<bool> _songLikeStatus;
   late final ValueNotifier<bool> _songOfflineStatus;
   String? get audioId => widget.metadata.extras?['ytid']?.toString();
@@ -161,9 +164,9 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
       builder: (context, snapshot) {
         final queue = snapshot.data ?? [];
 
-        // v1.1.4 (frosted-glass-glow skill: white 8% fill, 18% rim,
-        // legible without glow): only four clear white labelled
-        // actions in the liquid-glass pill. Sleep/EQ/Share/Lyrics
+        // Liquid-glass pill: Download / Like / Add / Queue labelled,
+        // Sound icon-only as the fifth item. Tapping Sound opens the
+        // volume slider bar above the pill. Sleep/EQ/Share/Lyrics
         // live in the top-right ⋮ menu (PlayerMoreMenu).
         final actions = <Widget>[
           if (!isRadioStation && !isLocalFile)
@@ -244,13 +247,63 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
             ),
         ];
 
-        return GlassContainer(
-          radius: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: actions,
-          ),
+        return StreamBuilder<double>(
+          stream: audioHandler.volumeStream,
+          initialData: audioHandler.volume,
+          builder: (context, volumeSnapshot) {
+            final volume = (volumeSnapshot.data ?? 1).clamp(0.0, 1.0);
+            if (volume > 0) _lastAudibleVolume = volume;
+            final reduceMotion = MediaQuery.disableAnimationsOf(context);
+            return TapRegion(
+              onTapOutside: (_) {
+                if (_volumeExpanded) {
+                  setState(() => _volumeExpanded = false);
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSize(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.bottomCenter,
+                    child: _volumeExpanded
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: VolumeSliderBar(
+                              volume: volume,
+                              onToggleMute: () => audioHandler.setVolume(
+                                volume <= 0 ? _lastAudibleVolume : 0,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  GlassContainer(
+                    radius: 26,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        ...actions,
+                        _soundAction(
+                          context,
+                          volume: volume,
+                          size: responsiveIconSize,
+                          activeColor: colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -270,7 +323,7 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
       onTap: onPressed,
       borderRadius: BorderRadius.circular(14),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -300,6 +353,40 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
     return ValueListenableBuilder<bool>(
       valueListenable: statusNotifier,
       builder: (_, isActive, __) => build(isActive),
+    );
+  }
+
+  /// Fifth pill item: Sound, icon only (no label). Tap opens /
+  /// closes the volume slider bar above the pill; long-press
+  /// mutes / unmutes.
+  Widget _soundAction(
+    BuildContext context, {
+    required double volume,
+    required double size,
+    required Color activeColor,
+  }) {
+    final color = _volumeExpanded ? activeColor : Colors.white;
+    return Semantics(
+      button: true,
+      label: 'Sound',
+      child: InkWell(
+        onTap: () => setState(() => _volumeExpanded = !_volumeExpanded),
+        onLongPress: () =>
+            audioHandler.setVolume(volume <= 0 ? _lastAudibleVolume : 0),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(volumeIconFor(volume), size: size, color: color),
+              // Label-height spacer: icon aligns with the labelled
+              // actions' icons, pill height unchanged.
+              const SizedBox(height: 15),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -523,6 +610,7 @@ Widget _buildTimeSelector({
         Row(
           children: [
             IconButton(
+              tooltip: 'Decrease',
               icon: const Icon(
                 FluentIcons.line_horizontal_1_24_regular,
                 color: Colors.white,
@@ -550,6 +638,7 @@ Widget _buildTimeSelector({
               ),
             ),
             IconButton(
+              tooltip: 'Increase',
               icon: const Icon(FluentIcons.add_24_regular, color: Colors.white),
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white.withValues(alpha: 0.12),

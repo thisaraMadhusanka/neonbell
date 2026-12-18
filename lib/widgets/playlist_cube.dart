@@ -65,17 +65,50 @@ class PlaylistCube extends StatelessWidget {
               right: typeLabelOffset,
               child: _buildLabel(context),
             ),
+          // Home/favourite cubes had no title at all — only the
+          // type chip — so a suggested playlist was unidentifiable
+          // unless its artwork carried text. Title sits on a
+          // bottom scrim inside the cube (shelf/hero cubes pass
+          // showTypeLabel: false and label outside / not at all).
+          if (showTypeLabel &&
+              playlist['image'] != null &&
+              (playlist['title']?.toString().trim().isNotEmpty ?? false))
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 24, 12, 10),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xB3000000)],
+                  ),
+                ),
+                child: Text(
+                  playlist['title'].toString().trim(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 
   Widget _buildLabel(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final isAlbum = playlist['isAlbum'] == true;
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.primary.withValues(alpha: 0.16),
+        color: Colors.black.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         gradient: LinearGradient(

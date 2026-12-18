@@ -23,6 +23,15 @@ Future<T> retry<T>(
       if (client != null && client.closed) {
         throw HttpClientClosedException();
       }
+      // A 403/429 (or any fatal 4xx) will not succeed by
+      // repeating the identical request 500ms later — it only
+      // hammers a refusing IP and deepens the block (the
+      // repeated FatalFailure player POSTs in the NEONBELL
+      // log). Surface it at once so the caller can rotate
+      // client / cool down. Only transient failures retry.
+      if (e is FatalFailureException || e is RequestLimitExceededException) {
+        rethrow;
+      }
       _logger.warning('Retrying after exception: $e', e, s);
       retryCount -= getExceptionCost(e);
       if (retryCount <= 0) {

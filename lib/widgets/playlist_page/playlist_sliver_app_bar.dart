@@ -23,6 +23,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 
 /// Pinned hero header for artist / playlist / user-songs / folder pages.
 ///
@@ -54,6 +55,10 @@ class PlaylistSliverAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final topPadding = MediaQuery.paddingOf(context).top;
+    // Back / actions / title align with the content column below
+    // (they used to sit at the window edge, 8px in, while rows
+    // started at the page margin or the centred 880 column).
+    final sidePadding = NeonBellSpacing.contentSidePadding(size.width);
     final expandedHeight = size.width > size.height ? 380.0 : 340.0;
 
     return SliverPersistentHeader(
@@ -66,6 +71,7 @@ class PlaylistSliverAppBar extends StatelessWidget {
         topPadding: topPadding,
         minExtent: topPadding + bandHeight,
         maxExtent: topPadding + expandedHeight,
+        sidePadding: sidePadding,
         titleColor: Theme.of(context).colorScheme.onSurface,
         canPop: Navigator.of(context).canPop(),
       ),
@@ -80,6 +86,7 @@ class _PlaylistHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.leading,
     required this.actions,
     required this.topPadding,
+    required this.sidePadding,
     required this.minExtent,
     required this.maxExtent,
     required this.titleColor,
@@ -91,6 +98,7 @@ class _PlaylistHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget? leading;
   final List<Widget>? actions;
   final double topPadding;
+  final double sidePadding;
   @override
   final double minExtent;
   @override
@@ -146,8 +154,10 @@ class _PlaylistHeaderDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
               Positioned(
-                left: 64,
-                right: 64,
+                // Clear of the 48px back/action buttons on both
+                // sides so a long title never runs under them.
+                left: sidePadding + 56,
+                right: sidePadding + 56,
                 bottom: titleBottom,
                 child: Text(
                   title,
@@ -164,7 +174,7 @@ class _PlaylistHeaderDelegate extends SliverPersistentHeaderDelegate {
                 ),
               ),
               Positioned(
-                left: 8,
+                left: sidePadding,
                 top: topPadding + (PlaylistSliverAppBar.bandHeight - 48) / 2,
                 width: 48,
                 height: 48,
@@ -174,7 +184,7 @@ class _PlaylistHeaderDelegate extends SliverPersistentHeaderDelegate {
               ),
               if (actions != null && actions!.isNotEmpty)
                 Positioned(
-                  right: 8,
+                  right: sidePadding,
                   top: topPadding + (PlaylistSliverAppBar.bandHeight - 48) / 2,
                   height: 48,
                   child: Row(
@@ -196,6 +206,7 @@ class _PlaylistHeaderDelegate extends SliverPersistentHeaderDelegate {
         leading != oldDelegate.leading ||
         actions != oldDelegate.actions ||
         topPadding != oldDelegate.topPadding ||
+        sidePadding != oldDelegate.sidePadding ||
         minExtent != oldDelegate.minExtent ||
         maxExtent != oldDelegate.maxExtent ||
         titleColor != oldDelegate.titleColor ||

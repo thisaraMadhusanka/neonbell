@@ -1,0 +1,1 @@
+NEONBELL v1.1.5: weekly listening report, beat light, audio quality and UI fixes.

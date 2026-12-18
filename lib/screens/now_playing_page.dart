@@ -67,7 +67,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               final metadata = snapshot.data!;
               return Column(
                 children: [
-                  _buildAppBar(context, metadata, showMore: !isLargeScreen),
+                  // Desktop hosts its own shared top row (down / ⋮ /
+                  // Queue / shuffle / Clear on one line).
+                  if (!isLargeScreen) _buildAppBar(context, metadata),
                   Expanded(
                     child: isLargeScreen
                         ? _DesktopLayout(
@@ -145,6 +147,7 @@ class _DesktopLayout extends StatefulWidget {
 
 class _DesktopLayoutState extends State<_DesktopLayout> {
   bool _queueVisible = true;
+  final _queueKey = GlobalKey<QueueWidgetState>();
 
   @override
   Widget build(BuildContext context) {
@@ -153,64 +156,145 @@ class _DesktopLayoutState extends State<_DesktopLayout> {
     final adjustedIconSize = widget.adjustedIconSize;
     final adjustedMiniIconSize = widget.adjustedMiniIconSize;
     final lyricsController = widget.lyricsController;
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          // Tap outside the queue (anywhere on the player side)
-          // auto-hides the queue panel.
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: _queueVisible
-                ? () => setState(() => _queueVisible = false)
-                : null,
-            child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
+        // One shared header line (Spotify-style): down arrow, ⋮,
+        // Queue title, shuffle and Clear all centre on this row.
+        SizedBox(
+          height: 62,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: PlayerMoreMenu(
-                    metadata: metadata,
-                    lyricsController: widget.lyricsController,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 Expanded(
-                  flex: 5,
-                  child: Center(
-                    child: NowPlayingArtwork(
-                      size: size,
-                      metadata: metadata,
-                      lyricsController: lyricsController,
-                    ),
+                  child: Row(
+                    children: [
+                      GlassIconButton(
+                        icon: FluentIcons.chevron_down_24_regular,
+                        size: 46,
+                        iconSize: 26,
+                        tooltip: 'Close player',
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      const Spacer(),
+                      PlayerMoreMenu(
+                        metadata: metadata,
+                        lyricsController: lyricsController,
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                   ),
                 ),
-                if (!(metadata.extras?['isLive'] ?? false))
+                if (_queueVisible)
                   Expanded(
-                    flex: 4,
-                    child: NowPlayingControls(
-                      size: size,
-                      audioId: metadata.extras?['ytid'],
-                      adjustedIconSize: adjustedIconSize,
-                      adjustedMiniIconSize: adjustedMiniIconSize,
-                      metadata: metadata,
+                    child: QueueHeaderBar.live(
+                      onShuffle: () async {
+                        await audioHandler.shuffleQueue();
+                        _queueKey.currentState?.scrollToCurrentSong();
+                      },
                     ),
                   ),
-                BottomActionsRow(
-                  metadata: metadata,
-                  iconSize: adjustedMiniIconSize,
-                  isLargeScreen: true,
-                  lyricsController: lyricsController,
-                  onQueueTap: () =>
-                      setState(() => _queueVisible = !_queueVisible),
-                ),
-                const SizedBox(height: 16),
               ],
-            ),
             ),
           ),
         ),
-        if (_queueVisible) const Expanded(child: QueueWidget()),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: Colors.white.withValues(alpha: 0.12),
+          indent: 16,
+          endIndent: 16,
+        ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                // Tap outside the queue (anywhere on the player
+                // side) auto-hides the queue panel.
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _queueVisible
+                      ? () => setState(() => _queueVisible = false)
+                      : null,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // One Spotify-style group: cover, title,
+                      // artist, progress + times, controls, bottom
+                      // bar — tight spacing, cover sized to fill
+                      // the height left by the rest of the group
+                      // (no huge empty gaps). Cover top stays at
+                      // content top + 16, aligned with the queue
+                      // current-row card top.
+                      const reserved = 372.0;
+                      final coverSize = (constraints.maxHeight - reserved)
+                          .clamp(200.0, 460.0)
+                          .clamp(0.0, constraints.maxWidth - 48);
+                      return Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: SizedBox(
+                              height: constraints.maxHeight,
+                              child: Column(
+                                children: [
+                                  const SizedBox(height: 16),
+                                  // Cover shrinks (FittedBox) when the
+                                  // volume bar opens above the bottom
+                                  // pill, instead of overflowing.
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: NowPlayingArtwork(
+                                          size: size,
+                                          metadata: metadata,
+                                          lyricsController: lyricsController,
+                                          sizeOverride: coverSize,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  if (!(metadata.extras?['isLive'] ?? false))
+                                    NowPlayingControls(
+                                      size: size,
+                                      audioId: metadata.extras?['ytid'],
+                                      adjustedIconSize: adjustedIconSize,
+                                      adjustedMiniIconSize:
+                                          adjustedMiniIconSize,
+                                      metadata: metadata,
+                                      grouped: true,
+                                    ),
+                                  const SizedBox(height: 16),
+                                  BottomActionsRow(
+                                    metadata: metadata,
+                                    iconSize: adjustedMiniIconSize,
+                                    isLargeScreen: true,
+                                    lyricsController: lyricsController,
+                                    onQueueTap: () => setState(
+                                      () => _queueVisible = !_queueVisible,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              if (_queueVisible)
+                Expanded(child: QueueWidget(key: _queueKey, showHeader: false)),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -246,7 +330,8 @@ class _MobileLayout extends StatelessWidget {
     final isLive = metadata.extras?['isLive'] ?? false;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      // 16 to line up with the app-bar row above it.
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
           const SizedBox(height: 8),
@@ -322,7 +407,6 @@ class _MobileLayout extends StatelessWidget {
                   isLargeScreen: isLargeScreen,
                   lyricsController: lyricsController,
                 ),
-                const SizedBox(height: 8),
               ],
             ),
           ),

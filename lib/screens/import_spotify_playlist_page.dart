@@ -8,10 +8,12 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/artist_service.dart' show ytMusicClient;
 import 'package:musify/services/playlists_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/formatter.dart';
 import 'package:musify/utilities/url_launcher.dart';
-import 'package:musify/widgets/mini_player.dart';
+import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
@@ -321,124 +323,128 @@ class _ImportSpotifyPlaylistPageState extends State<ImportSpotifyPlaylistPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.importSpotifyPlaylistTitle),
+        appBar: neonBellAppBar(
+          context,
+          title: context.l10n!.importSpotifyPlaylistTitle,
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(context.l10n!.importSpotifyPlaylistInstructions),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.06),
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                ),
-                onPressed: () => launchURL(
-                  Uri.parse(
-                    'https://www.chosic.com/spotify-playlist-exporter/',
+          padding: EdgeInsets.fromLTRB(
+            NeonBellSpacing.contentSidePadding(
+              MediaQuery.sizeOf(context).width,
+            ),
+            16,
+            NeonBellSpacing.contentSidePadding(
+              MediaQuery.sizeOf(context).width,
+            ),
+            32,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              // Form column capped at the shared 520 button width so the
+              // stretched form buttons match Play/Shuffle/All-songs.
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.l10n!.importSpotifyPlaylistInstructions),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.06),
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    onPressed: () => launchURL(
+                      Uri.parse(
+                        'https://www.chosic.com/spotify-playlist-exporter/',
+                      ),
+                    ),
+                    icon: const Icon(FluentIcons.open_24_regular),
+                    label: Text(context.l10n!.openChosicExporter),
                   ),
-                ),
-                icon: const Icon(FluentIcons.open_24_regular),
-                label: Text(context.l10n!.openChosicExporter),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.06),
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                ),
-                onPressed: _isImporting ? null : _chooseFile,
-                icon: const Icon(FluentIcons.document_add_24_regular),
-                label: Text(_fileName ?? context.l10n!.chooseCsvFile),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _playlistNameController,
-                enabled: !_isImporting,
-                decoration: InputDecoration(
-                  labelText: '${context.l10n!.playlistName} *',
-                  hintText: context.l10n!.spotifyPlaylistNameHint,
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.08),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.18),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.06),
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    onPressed: _isImporting ? null : _chooseFile,
+                    icon: const Icon(FluentIcons.document_add_24_regular),
+                    label: Text(_fileName ?? context.l10n!.chooseCsvFile),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _playlistNameController,
+                    enabled: !_isImporting,
+                    decoration: InputDecoration(
+                      labelText: '${context.l10n!.playlistName} *',
+                      hintText: context.l10n!.spotifyPlaylistNameHint,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _csvController,
-                enabled: !_isImporting,
-                minLines: 10,
-                maxLines: 18,
-                decoration: InputDecoration(
-                  labelText: context.l10n!.pasteCsv,
-                  hintText: context.l10n!.spotifyCsvHint,
-                  alignLabelWithHint: true,
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.08),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.18),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _csvController,
+                    enabled: !_isImporting,
+                    minLines: 10,
+                    maxLines: 18,
+                    decoration: InputDecoration(
+                      labelText: context.l10n!.pasteCsv,
+                      hintText: context.l10n!.spotifyCsvHint,
+                      alignLabelWithHint: true,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary
-                      .withValues(alpha: 0.16),
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                ),
-                onPressed: _isImporting ? null : _importPlaylist,
-                icon: _isImporting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(FluentIcons.arrow_upload_24_regular),
-                label: Text(
-                  _isImporting
-                      ? context.l10n!.spotifyPlaylistImporting
-                      : context.l10n!.importPlaylist,
-                ),
-              ),
-              if (_isImporting && _totalCount > 0) ...[
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    backgroundColor: Colors.white.withValues(alpha: 0.12),
-                    value: _processedCount / _totalCount,
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.42),
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    onPressed: _isImporting ? null : _importPlaylist,
+                    icon: _isImporting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(FluentIcons.arrow_upload_24_regular),
+                    label: Text(
+                      _isImporting
+                          ? context.l10n!.spotifyPlaylistImporting
+                          : context.l10n!.importPlaylist,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  context.l10n!.spotifyPlaylistProgress(
-                    _processedCount,
-                    _totalCount,
-                  ),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              const SizedBox(height: MiniPlayer.playerHeight + 24),
-            ],
+                  if (_isImporting && _totalCount > 0) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        backgroundColor: Colors.white.withValues(alpha: 0.12),
+                        value: _processedCount / _totalCount,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.l10n!.spotifyPlaylistProgress(
+                        _processedCount,
+                        _totalCount,
+                      ),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const MiniPlayerBottomSpace(),
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -36,8 +36,31 @@ abstract final class NeonBellSpacing {
   static const rowPaddingHorizontal = 12.0;
   static const rowPaddingVertical = 10.0;
 
+  /// Widest content column on desktop; every main page centres on
+  /// this instead of stretching rows/buttons edge to edge.
+  static const contentMaxWidth = 880.0;
+
+  /// Desktop navigation-rail width (Material default), subtracted
+  /// from the window width to get the real content width.
+  static const railWidth = 72.0;
+
   static double pageMargin(double width) =>
       width >= 600 ? pageMarginDesktop : pageMarginMobile;
+
+  /// Side padding for a page's content column, from the *window*
+  /// width: the 16/24 page margin, growing past it once the
+  /// content area (window minus the desktop rail) is wider than
+  /// [contentMaxWidth], so the column is 880 and centred in the
+  /// content area on every page. Computing this from the raw
+  /// window width (the old home/equalizer formula) made those
+  /// columns narrower than Settings' and misaligned with it.
+  static double contentSidePadding(double windowWidth, {bool hasRail = true}) {
+    final contentWidth =
+        windowWidth - (hasRail && windowWidth >= 600 ? railWidth : 0.0);
+    final centred = (contentWidth - contentMaxWidth) / 2;
+    final margin = pageMargin(windowWidth);
+    return centred > margin ? centred : margin;
+  }
 }
 
 abstract final class NeonBellShape {
@@ -121,6 +144,29 @@ abstract final class NeonBellGlass {
     borderRadius: BorderRadius.circular(radius),
     side: rimSide(scheme, alpha: rimAlpha),
   );
+
+  /// Border for one row of a grouped glass list (first row rounded
+  /// on top, last on the bottom, square in between — see
+  /// `getItemBorderRadius`). A full border on every row stacked
+  /// into a double-bright 2px seam between rows; here the sides
+  /// always draw, the rounded ends draw at full rim strength, and
+  /// the joins between rows get one faint hairline.
+  static Border groupedBorder(BorderRadius radius) {
+    // One uniform colour on every side: Flutter refuses to paint a
+    // borderRadius with non-uniform border colours (paint assert).
+    // The join is thinned by width instead of alpha: a 0.5px bottom
+    // on the upper row and no top border on the row below gives a
+    // single hairline seam instead of two stacked full borders.
+    final rim = Colors.white.withValues(alpha: 0.18);
+    return Border(
+      left: BorderSide(color: rim),
+      right: BorderSide(color: rim),
+      // BorderSide.none, not width 0: a 0-width solid side is a
+      // hairline border, which Flutter also refuses with a radius.
+      top: radius.topLeft.x > 0 ? BorderSide(color: rim) : BorderSide.none,
+      bottom: BorderSide(color: rim, width: radius.bottomLeft.x > 0 ? 1 : 0.5),
+    );
+  }
 
   /// Glass decoration: translucent fill, white rim, top sheen and a
   /// soft drop shadow. Used over a [BackdropFilter] for dialogs and
@@ -278,7 +324,10 @@ class GlassDialog extends StatelessWidget {
     this.titleTextStyle,
     this.content,
     this.actions,
-    this.actionsAlignment = MainAxisAlignment.end,
+    // Centred like confirmation/create/rename/update dialogs;
+    // end-aligned was the odd one out (edit playlist, sleep
+    // timer, add-to-playlist, update-available).
+    this.actionsAlignment = MainAxisAlignment.center,
   });
 
   final Widget? icon;

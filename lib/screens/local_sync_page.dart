@@ -32,6 +32,7 @@ import 'package:musify/services/local_sync/sync_data.dart';
 import 'package:musify/services/local_sync_service.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/platform_utils.dart';
@@ -39,8 +40,10 @@ import 'package:musify/widgets/bottom_sheet_bar.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/section_header.dart';
+import 'package:musify/widgets/spinner.dart';
 
 Map<SyncCategory, String> syncCategoryLabels(AppLocalizations l10n) => {
   SyncCategory.favourites: l10n.syncFavourites,
@@ -157,7 +160,7 @@ void showIncomingPairingDialog({BuildContext? inContext}) {
           // (content 24/16, actions 24, button gap 12).
           contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
           actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
           icon: Icon(
             _deviceIcon(request.clientName),
             color: theme.colorScheme.primary,
@@ -291,14 +294,13 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.syncTitle),
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.syncTitle),
         body: SingleChildScrollView(
-          padding: commonSingleChildScrollViewPadding,
+          padding: EdgeInsets.symmetric(
+            horizontal: NeonBellSpacing.contentSidePadding(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 880),
@@ -393,10 +395,26 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
       child: Column(
         children: [
-          Icon(
-            FluentIcons.shield_checkmark_24_regular,
-            size: 40,
-            color: colorScheme.primary,
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.16),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: const Icon(
+              FluentIcons.shield_checkmark_24_regular,
+              size: 40,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -630,7 +648,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
       case LocalSyncStatus.scanning:
         return _StatusCard(
           children: [
-            const CircularProgressIndicator(),
+            const Spinner(),
             const SizedBox(height: 16),
             Text(l10n.syncScanning, textAlign: TextAlign.center),
           ],
@@ -734,7 +752,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary
-                        .withValues(alpha: 0.16),
+                        .withValues(alpha: 0.42),
                     foregroundColor: Colors.white,
                     side: BorderSide(
                       color: Colors.white.withValues(alpha: 0.18),
@@ -786,7 +804,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary
-                    .withValues(alpha: 0.16),
+                    .withValues(alpha: 0.42),
                 foregroundColor: Colors.white,
                 side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               ),
@@ -798,10 +816,26 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
       case LocalSyncStatus.error:
         return _StatusCard(
           children: [
-            Icon(
-              FluentIcons.error_circle_24_regular,
-              size: 40,
-              color: theme.colorScheme.error,
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.error.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: Icon(
+                FluentIcons.error_circle_24_regular,
+                size: 40,
+                color: theme.colorScheme.error,
+              ),
             ),
             const SizedBox(height: 12),
             Text(_errorMessage(l10n, state, name), textAlign: TextAlign.center),
@@ -824,7 +858,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary
-                        .withValues(alpha: 0.16),
+                        .withValues(alpha: 0.42),
                     foregroundColor: Colors.white,
                     side: BorderSide(
                       color: Colors.white.withValues(alpha: 0.18),

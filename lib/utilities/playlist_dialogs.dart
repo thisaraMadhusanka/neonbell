@@ -272,7 +272,6 @@ void showCreatePlaylistDialog(
                 ],
               ],
             ),
-            actionsAlignment: MainAxisAlignment.center,
             actions: <Widget>[
               OutlinedButton(
                 onPressed: () => Navigator.pop(context),
@@ -464,7 +463,9 @@ void showAddToPlaylistDialog(
                             DialogItem(
                               icon: FluentIcons.text_bullet_list_24_filled,
                               iconColor: colorScheme.tertiary,
-                              iconBgColor: colorScheme.tertiaryContainer,
+                              iconBgColor: colorScheme.primary.withValues(
+                                alpha: 0.16,
+                              ),
                               leading: _playlistArtworkLeading(p, colorScheme),
                               label: p['title'] ?? '',
                               onTap: () {
@@ -501,7 +502,7 @@ void showAddToPlaylistDialog(
                   return DialogItem(
                     icon: FluentIcons.text_bullet_list_24_filled,
                     iconColor: colorScheme.tertiary,
-                    iconBgColor: colorScheme.tertiaryContainer,
+                    iconBgColor: colorScheme.primary.withValues(alpha: 0.16),
                     leading: _playlistArtworkLeading(playlist, colorScheme),
                     label: playlist['title'] ?? '',
                     onTap: () {

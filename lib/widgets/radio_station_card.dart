@@ -101,7 +101,7 @@ class _RadioStationCardState extends State<RadioStationCard> {
       child: GestureDetector(
         onTap: widget.onPressed,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               ClipRRect(
@@ -139,7 +139,7 @@ class _RadioStationCardState extends State<RadioStationCard> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,11 +173,14 @@ class _RadioStationCardState extends State<RadioStationCard> {
                 builder: (context, isFavorited, _) {
                   return IconButton.filledTonal(
                     onPressed: _handleFavoriteTap,
+                    tooltip: isFavorited
+                        ? 'Remove from favorites'
+                        : 'Add to favorites',
                     icon: Icon(
                       isFavorited
                           ? FluentIcons.heart_24_filled
                           : FluentIcons.heart_24_regular,
-                      size: 18,
+                      size: 20,
                     ),
                     style: IconButton.styleFrom(
                       backgroundColor: isFavorited
@@ -189,7 +192,7 @@ class _RadioStationCardState extends State<RadioStationCard> {
                       side: BorderSide(
                         color: Colors.white.withValues(alpha: 0.18),
                       ),
-                      minimumSize: const Size(36, 36),
+                      minimumSize: const Size(44, 44),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   );

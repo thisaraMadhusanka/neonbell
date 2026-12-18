@@ -33,15 +33,24 @@ import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
 
 class QueueWidget extends StatefulWidget {
-  const QueueWidget({super.key, this.isBottomSheet = false});
+  const QueueWidget({
+    super.key,
+    this.isBottomSheet = false,
+    this.showHeader = true,
+  });
 
   final bool isBottomSheet;
 
+  /// Desktop now-playing puts QueueHeaderBar in the shared top row
+  /// (aligned with the down arrow / ⋮), so the panel itself then
+  /// renders only the list.
+  final bool showHeader;
+
   @override
-  State<QueueWidget> createState() => _QueueWidgetState();
+  State<QueueWidget> createState() => QueueWidgetState();
 }
 
-class _QueueWidgetState extends State<QueueWidget> {
+class QueueWidgetState extends State<QueueWidget> {
   List<Map> _queue = [];
   late StreamSubscription<List<Map>> _subscription;
   late StreamSubscription<MediaItem?> _mediaSubscription;
@@ -59,7 +68,7 @@ class _QueueWidgetState extends State<QueueWidget> {
         });
         if (!_hasScrolledToInitial && queue.isNotEmpty) {
           _hasScrolledToInitial = true;
-          _scrollToCurrentSong();
+          scrollToCurrentSong();
         }
       }
     });
@@ -71,14 +80,18 @@ class _QueueWidgetState extends State<QueueWidget> {
         });
   }
 
-  void _scrollToCurrentSong() {
+  /// Scrolls so the currently-playing row's card top sits 16px below
+  /// the list top — the same offset as the cover image top in the
+  /// desktop player column, so the two align on one line.
+  void scrollToCurrentSong() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
       final currentIndex = audioHandler.currentQueueIndex;
       if (currentIndex <= 0) return;
-      const estimatedItemHeight = 68.0;
-      const topPadding = 4.0;
-      final targetOffset = currentIndex * estimatedItemHeight + topPadding;
+      // Item = 66 card + 4+4 tile padding; list top padding 12 and
+      // tile top padding 4 put card top at 16 - offset + index*74.
+      const estimatedItemHeight = 74.0;
+      final targetOffset = currentIndex * estimatedItemHeight;
       final clampedOffset = targetOffset.clamp(
         0.0,
         _scrollController.position.maxScrollExtent,
@@ -121,14 +134,16 @@ class _QueueWidgetState extends State<QueueWidget> {
 
     return Column(
       children: [
-        _buildHeader(context, colorScheme, textTheme, compact: false),
-        Divider(
-          height: 1,
-          thickness: 1,
-          color: Colors.white.withValues(alpha: 0.12),
-          indent: 8,
-          endIndent: 8,
-        ),
+        if (widget.showHeader) ...[
+          _buildHeader(context, colorScheme, textTheme, compact: false),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: Colors.white.withValues(alpha: 0.12),
+            indent: 8,
+            endIndent: 8,
+          ),
+        ],
         Expanded(
           child: _queue.isEmpty
               ? _buildEmptyState(context, colorScheme, textTheme)
@@ -174,102 +189,11 @@ class _QueueWidgetState extends State<QueueWidget> {
     TextTheme textTheme, {
     required bool compact,
   }) {
-    return Padding(
-      padding: compact
-          ? const EdgeInsets.only(bottom: 12)
-          : const EdgeInsets.fromLTRB(8, 8, 8, 16),
-      child: Row(
-        children: [
-          Container(
-            padding: EdgeInsets.all(compact ? 8 : 10),
-            decoration: BoxDecoration(
-              color: DynamicAccent.instance.accent.value.withValues(
-                alpha: 0.16,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: 0.16),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-            child: Icon(
-              FluentIcons.apps_list_24_regular,
-              color: Colors.white,
-              size: compact ? 20.0 : 22.0,
-            ),
-          ),
-          SizedBox(width: compact ? 12 : 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n!.queue,
-                  style: compact
-                      ? TextStyle(
-                          color: colorScheme.onSurface,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        )
-                      : textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                ),
-                if (_queue.isNotEmpty)
-                  Text(
-                    '${_queue.length} ${context.l10n!.songs.toLowerCase()}',
-                    style: compact
-                        ? TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 13,
-                          )
-                        : textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                  ),
-              ],
-            ),
-          ),
-          if (_queue.length > 1)
-            IconButton.filledTonal(
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.10),
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-              ),
-              onPressed: _shuffleQueue,
-              icon: const Icon(FluentIcons.arrow_shuffle_24_filled, size: 18),
-              tooltip: context.l10n!.shuffle,
-              visualDensity: VisualDensity.compact,
-            ),
-          if (_queue.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              onPressed: () => _confirmClearQueue(context),
-              icon: const Icon(FluentIcons.dismiss_24_regular, size: 18),
-              label: Text(context.l10n!.clear),
-              style: FilledButton.styleFrom(
-                backgroundColor: DynamicAccent.instance.accent.value.withValues(
-                  alpha: 0.16,
-                ),
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        ],
-      ),
+    return QueueHeaderBar(
+      queueLength: _queue.length,
+      compact: compact,
+      onShuffle: _shuffleQueue,
+      onClear: () => _confirmClearQueue(context),
     );
   }
 
@@ -285,7 +209,7 @@ class _QueueWidgetState extends State<QueueWidget> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
@@ -299,10 +223,10 @@ class _QueueWidgetState extends State<QueueWidget> {
                   ],
                 ),
               ),
-              child: Icon(
+              child: const Icon(
                 FluentIcons.music_note_1_24_regular,
-                color: colorScheme.onSurfaceVariant,
-                size: 32,
+                color: Colors.white,
+                size: 40,
               ),
             ),
             const SizedBox(height: 12),
@@ -349,9 +273,9 @@ class _QueueWidgetState extends State<QueueWidget> {
                   ],
                 ),
               ),
-              child: Icon(
+              child: const Icon(
                 FluentIcons.music_note_1_24_regular,
-                color: colorScheme.onSurfaceVariant,
+                color: Colors.white,
                 size: 40,
               ),
             ),
@@ -387,7 +311,12 @@ class _QueueWidgetState extends State<QueueWidget> {
       // padding; in the desktop panel keep the 8/24 list padding.
       padding: closeOnTap
           ? const EdgeInsets.only(top: 4, bottom: 4)
-          : const EdgeInsets.only(top: 4, bottom: 24, left: 8, right: 8),
+          : EdgeInsets.only(
+              top: 12,
+              bottom: MediaQuery.sizeOf(context).height * 0.45,
+              left: 8,
+              right: 8,
+            ),
       itemCount: _queue.length,
       onReorderItem: (oldIndex, newIndex) {
         final movingId =
@@ -450,6 +379,162 @@ class _QueueWidgetState extends State<QueueWidget> {
           },
         );
       },
+    );
+  }
+}
+
+/// Queue title + shuffle + Clear row. Standalone so the desktop
+/// now-playing top row can host it on the same line as the down
+/// arrow and the ⋮ menu (Spotify-style single header line).
+class QueueHeaderBar extends StatelessWidget {
+  const QueueHeaderBar({
+    super.key,
+    required this.queueLength,
+    required this.onShuffle,
+    required this.onClear,
+    this.compact = false,
+    this.inTopBar = false,
+  });
+
+  final int queueLength;
+  final VoidCallback onShuffle;
+  final VoidCallback onClear;
+  final bool compact;
+
+  /// In the desktop shared top row: no vertical padding, so Queue /
+  /// shuffle / Clear centre on the down-arrow line.
+  final bool inTopBar;
+
+  /// Desktop top-row variant: follows the live queue length itself.
+  static Widget live({required VoidCallback onShuffle}) {
+    return StreamBuilder<List<Map>>(
+      stream: audioHandler.queueAsMapStream,
+      builder: (context, snapshot) => QueueHeaderBar(
+        inTopBar: true,
+        queueLength: snapshot.data?.length ?? 0,
+        onShuffle: onShuffle,
+        onClear: () => confirmClearQueue(context),
+      ),
+    );
+  }
+
+  static void confirmClearQueue(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => ConfirmationDialog(
+        confirmationMessage: context.l10n!.clearQueueQuestion,
+        submitMessage: context.l10n!.clear,
+        isDangerous: true,
+        onCancel: () => Navigator.pop(context),
+        onSubmit: () {
+          Navigator.pop(context);
+          audioHandler.clearQueue();
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: inTopBar
+          ? const EdgeInsets.symmetric(horizontal: 8)
+          : compact
+          ? const EdgeInsets.only(bottom: 12)
+          : const EdgeInsets.fromLTRB(8, 8, 8, 16),
+      child: Row(
+        children: [
+          Container(
+            padding: EdgeInsets.all(compact ? 8 : 10),
+            decoration: BoxDecoration(
+              color: DynamicAccent.instance.accent.value.withValues(
+                alpha: 0.16,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: 0.16),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: Icon(
+              FluentIcons.apps_list_24_regular,
+              color: Colors.white,
+              size: compact ? 20.0 : 22.0,
+            ),
+          ),
+          SizedBox(width: compact ? 12 : 14),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.l10n!.queue,
+                  style: compact
+                      ? TextStyle(
+                          color: colorScheme.onSurface,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        )
+                      : textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                ),
+                if (queueLength > 0)
+                  Text(
+                    '$queueLength ${context.l10n!.songs.toLowerCase()}',
+                    style: compact
+                        ? TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                            fontSize: 13,
+                          )
+                        : textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                  ),
+              ],
+            ),
+          ),
+          if (queueLength > 1)
+            IconButton.filledTonal(
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
+              onPressed: onShuffle,
+              icon: const Icon(FluentIcons.arrow_shuffle_24_filled, size: 20),
+              tooltip: context.l10n!.shuffle,
+            ),
+          if (queueLength > 0) ...[
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              onPressed: onClear,
+              icon: const Icon(FluentIcons.dismiss_24_regular, size: 18),
+              label: Text(context.l10n!.clear),
+              style: FilledButton.styleFrom(
+                backgroundColor: DynamicAccent.instance.accent.value.withValues(
+                  alpha: 0.16,
+                ),
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

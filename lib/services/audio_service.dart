@@ -89,6 +89,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       ),
     );
 
+    // NEONBELL: restore persisted app volume (settings/appVolume).
+    if (Hive.isBoxOpen('settings')) {
+      final saved = Hive.box('settings').get('appVolume');
+      if (saved is num) {
+        unawaited(audioPlayer.setVolume(saved.toDouble().clamp(0.0, 1.0)));
+      }
+    }
     _androidAutoBrowser = AndroidAutoBrowser(this);
     _setupEventSubscriptions();
     if (isAndroidPlatform) {
@@ -1270,9 +1277,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       // Replacing the queue here used to reset the transition id, so the
       // in-flight load aborted as 'superseded' and nothing played.
       if (replace && _inFlightLoadFuture != null && songs.isNotEmpty) {
-        final startIdx = (startIndex != null &&
-                startIndex >= 0 &&
-                startIndex < songs.length)
+        final startIdx =
+            (startIndex != null && startIndex >= 0 && startIndex < songs.length)
             ? startIndex
             : 0;
         if (songs[startIdx]['ytid']?.toString() == _inFlightLoadYtid) {
@@ -2008,7 +2014,11 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   Future<void> setVolume(double value) async {
     try {
-      await audioPlayer.setVolume(value.clamp(0.0, 1.0));
+      final clamped = value.clamp(0.0, 1.0);
+      await audioPlayer.setVolume(clamped);
+      if (Hive.isBoxOpen('settings')) {
+        unawaited(Hive.box('settings').put('appVolume', clamped));
+      }
     } catch (e, stackTrace) {
       logger.log('Error in setVolume()', error: e, stackTrace: stackTrace);
     }
@@ -2474,7 +2484,22 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     final songId = song['ytid']?.toString();
     if (songId == null || songId.isEmpty) return false;
 
-    if (invalidateCache) await invalidateSongStreamCache(songId);
+    // Cooldown (rate-limit or repeated 403): a fresh-URL retry
+    // is exactly the hammering the cooldown exists to stop.
+    // Stay put; the user can tap again after it expires.
+    if (youtubeRateLimitCooldownActive) {
+      logger.log('Fresh-URL retry skipped: YouTube cooldown active.');
+      return false;
+    }
+
+    if (invalidateCache) {
+      await invalidateSongStreamCache(songId);
+      // The cached URL just failed playback (typically a
+      // googlevideo 403): forget/demote the client that
+      // minted it so the fresh resolve rotates to a different
+      // client instead of re-minting the same refused URL.
+      forgetClientForSong(songId);
+    }
 
     final freshUrl = await fetchSongStreamUrl(songId, song['isLive'] ?? false);
     if (freshUrl == null || freshUrl.isEmpty) return false;

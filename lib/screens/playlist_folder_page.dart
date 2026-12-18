@@ -21,10 +21,10 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/playlist_utils.dart';
@@ -82,6 +82,9 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                     // Themed popup menu (glass, radius 20, rim 18%).
                     PopupMenuButton<String>(
                       surfaceTintColor: Colors.transparent,
+                      tooltip: MaterialLocalizations.of(context)
+                          .showMenuTooltip,
+                      icon: const Icon(FluentIcons.more_vertical_24_regular),
                       itemBuilder: (context) => [
                         buildPopupMenuItem<String>(
                           value: 'add',
@@ -122,10 +125,24 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
                   ],
                 ),
                 if (playlists.isEmpty)
-                  SliverFillRemaining(child: _buildEmptyState())
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _buildEmptyState(),
+                  )
                 else
                   SliverPadding(
-                    padding: commonListViewBottomPadding,
+                    // Same content column as every other list page;
+                    // this list used to run edge to edge.
+                    padding: EdgeInsets.fromLTRB(
+                      NeonBellSpacing.contentSidePadding(
+                        MediaQuery.sizeOf(context).width,
+                      ),
+                      0,
+                      NeonBellSpacing.contentSidePadding(
+                        MediaQuery.sizeOf(context).width,
+                      ),
+                      8,
+                    ),
                     sliver: SliverList.builder(
                       itemCount: playlists.length,
                       itemBuilder: (context, index) {
@@ -226,10 +243,27 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              FluentIcons.folder_24_regular,
-              size: 64,
-              color: Theme.of(context).colorScheme.onSurface.withAlpha(120),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.16),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: const Icon(
+                FluentIcons.folder_24_regular,
+                size: 40,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -267,7 +301,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
           // (content 24/16, actions 24, button gap 12).
           contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
           actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
           icon: Container(
             width: 56,
             height: 56,
@@ -309,6 +343,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
               },
             ),
           ),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -345,7 +380,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
         // (content 24/16, actions 24, button gap 12).
         contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
         actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
         icon: Icon(
           FluentIcons.folder_24_regular,
           color: colorScheme.primary,
@@ -365,14 +400,12 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
               FluentIcons.text_field_20_regular,
               color: colorScheme.onSurfaceVariant,
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.08),
           ),
           initialValue: newName,
           autofocus: true,
           onChanged: (value) => newName = value,
         ),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -384,7 +417,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: 0.16),
+                  .withValues(alpha: 0.42),
               foregroundColor: Colors.white,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
             ),

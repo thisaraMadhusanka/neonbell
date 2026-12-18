@@ -25,8 +25,11 @@ import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/services/audio_service.dart' show EqualizerBands;
 import 'package:musify/services/settings_manager.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
+import 'package:musify/widgets/spinner.dart';
 
 class EqualizerPage extends StatefulWidget {
   const EqualizerPage({super.key});
@@ -193,53 +196,30 @@ class _EqualizerPageState extends State<EqualizerPage> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    // One content column for every width: 16px margins on
-    // phones, 20px on larger screens, capped at 880px and
-    // centred on desktop (same cap as Settings) so cards,
-    // presets and sliders never stretch edge to edge or clip.
-    // The back/reset buttons align to the same column edges.
+    // One content column for every width: 16/24 page margins,
+    // capped at 880 and centred on desktop (same column as
+    // Settings) so cards, presets and sliders never stretch
+    // edge to edge. Opened from Settings the rail is beside the
+    // page; opened from the player it is not, so the inset
+    // accounts for the rail only in the shell route.
     final width = MediaQuery.sizeOf(context).width;
-    final contentInset = width > 920
-        ? (width - 880) / 2
-        : (width < 600 ? 16.0 : 20.0);
-    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    final inShell =
+        ModalRoute.of(context)?.settings.name?.startsWith('/settings') ?? false;
+    final contentInset = NeonBellSpacing.contentSidePadding(
+      width,
+      hasRail: inShell,
+    );
 
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        // The title band owns its space: body content always
+        // Same transparent title band as every other page (this
+        // was the only frosted/bordered one); body content always
         // starts below it, never underneath the title/back.
-        // ignore: avoid_redundant_argument_values
-        extendBodyBehindAppBar: false,
-        appBar: AppBar(
-          // Frosted-glass title band (white 8% fill, 18% rim)
-          // so scrolled content reads as passing under glass,
-          // not colliding with the title.
-          backgroundColor: Colors.white.withValues(alpha: 0.08),
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          elevation: 0,
-          centerTitle: true,
-          shape: Border(
-            bottom: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-          ),
-          leadingWidth: contentInset + 48,
-          leading: canPop
-              ? Padding(
-                  padding: EdgeInsets.only(left: contentInset),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      icon: const Icon(FluentIcons.arrow_left_24_regular),
-                      tooltip: MaterialLocalizations.of(context)
-                          .backButtonTooltip,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                )
-              : null,
-          title: Text(context.l10n!.equalizer),
-          actionsPadding: EdgeInsets.only(right: contentInset),
+        appBar: neonBellAppBar(
+          context,
+          title: context.l10n!.equalizer,
+          sidePaddingOverride: contentInset,
           actions: [
             IconButton(
               icon: const Icon(FluentIcons.arrow_clockwise_24_filled),
@@ -257,7 +237,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
           ],
         ),
         body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Spinner()
             : _bands == null
             ? Center(
                 child: Padding(
@@ -387,9 +367,13 @@ class _EqualizerPageState extends State<EqualizerPage> {
                             return FilledButton(
                               onPressed: () => _applyPreset(presetId),
                               style: FilledButton.styleFrom(
+                                // Active preset reads at glass-accent
+                                // strength (0.42, like primary
+                                // buttons); 0.16 was barely
+                                // distinguishable from inactive.
                                 backgroundColor: isActive
                                     ? colorScheme.primary.withValues(
-                                        alpha: 0.16,
+                                        alpha: 0.42,
                                       )
                                     : Colors.white.withValues(alpha: 0.08),
                                 foregroundColor: Colors.white,
@@ -417,7 +401,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.18),
                       ),
@@ -456,7 +440,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                   elevation: 0,
                                   surfaceTintColor: Colors.transparent,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(16),
                                     side: BorderSide(
                                       color: Colors.white.withValues(
                                         alpha: 0.18,

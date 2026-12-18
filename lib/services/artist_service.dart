@@ -22,6 +22,7 @@
 import 'dart:async';
 
 import 'package:musify/constants/artist_constants.dart';
+import 'package:musify/constants/clients.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/proxy_manager.dart';
@@ -186,14 +187,41 @@ Future<Map<String, dynamic>?> getArtistProfile(
         'cache',
         _artistChannelCacheKey(lookup),
       );
-      final profile = await _artistPageOf(
-        knownChannel?.toString() ?? lookup,
-        forceRefresh: forceRefresh,
-        cacheResult: cacheResult,
-        preferredName: preferredName,
-        preferredImage: preferredImage,
-      );
-      if (profile != null) return profile;
+      Map<String, dynamic>? profile;
+      try {
+        profile = await _artistPageOf(
+          knownChannel?.toString() ?? lookup,
+          forceRefresh: forceRefresh,
+          cacheResult: cacheResult,
+          preferredName: preferredName,
+          preferredImage: preferredImage,
+        );
+      } catch (e, stackTrace) {
+        // A timed-out / 403 browse used to abort the whole
+        // load and leave a blank artist page. Fall through to
+        // the resolve/search route below instead (one extra
+        // route, not a retry loop); a 403 also starts the
+        // cooldown so playback does not hammer the same IP.
+        if (isYoutubeForbiddenError(e)) noteYoutubeForbidden();
+        logger.log(
+          'Artist browse failed for $lookup; trying search fallback',
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
+      if (profile != null && !_isEmptyArtistProfile(profile)) return profile;
+      if (profile != null) {
+        // Browse answered but with no songs/releases (empty
+        // page): try the search route for a fuller profile,
+        // and only show the empty one if that also fails.
+        final fallback = await _searchFallbackArtistProfile(
+          preferredName ?? profile['title']?.toString(),
+          excludeIds: {lookup, profile['ytid']?.toString() ?? ''},
+          forceRefresh: forceRefresh,
+          cacheResult: cacheResult,
+        );
+        return fallback ?? profile;
+      }
     }
 
     final artist = await resolveArtist(
@@ -217,13 +245,25 @@ Future<Map<String, dynamic>?> getArtistProfile(
     // looked up: a channel that has no artist page of its own is a channel that
     // uploads for many artists, and which one this is was decided by the name
     // of the song it was opened from, not by the channel.
-    return await _artistPageOf(
+    final profile = await _artistPageOf(
       artist['ytid']?.toString() ?? lookup,
       forceRefresh: forceRefresh,
       cacheResult: cacheResult,
       artist: artist,
     );
+    if (profile == null || !_isEmptyArtistProfile(profile)) return profile;
+    // Resolved artist, but its page has no songs/releases:
+    // one search fallback to a different candidate before
+    // showing the (retryable) empty state.
+    final fallback = await _searchFallbackArtistProfile(
+      preferredName ?? profile['title']?.toString(),
+      excludeIds: {lookup, profile['ytid']?.toString() ?? ''},
+      forceRefresh: forceRefresh,
+      cacheResult: cacheResult,
+    );
+    return fallback ?? profile;
   } catch (e, stackTrace) {
+    if (isYoutubeForbiddenError(e)) noteYoutubeForbidden();
     logger.log(
       'Error fetching artist profile for $artistId',
       error: e,
@@ -231,6 +271,63 @@ Future<Map<String, dynamic>?> getArtistProfile(
     );
     return null;
   }
+}
+
+/// A profile with nothing to show: no top songs and no
+/// releases. Rendering it as-is is the blank artist page.
+bool _isEmptyArtistProfile(Map<String, dynamic> profile) =>
+    asMapList(profile['topSongs']).isEmpty &&
+    asMapList(profile['releases']).isEmpty;
+
+/// Search fallback for an empty/failed artist page: search
+/// the name, try at most two DIFFERENT candidates, return
+/// the first profile that actually has songs or releases.
+/// Bounded on purpose — no search loop against a refusing IP.
+Future<Map<String, dynamic>?> _searchFallbackArtistProfile(
+  String? name, {
+  required Set<String> excludeIds,
+  required bool forceRefresh,
+  required bool cacheResult,
+}) async {
+  final query = name?.trim() ?? '';
+  if (query.isEmpty || youtubeRateLimitCooldownActive) return null;
+  try {
+    final candidates = await searchVerifiedArtists(query);
+    var tried = 0;
+    for (final candidate in candidates) {
+      final candidateId = candidate['ytid']?.toString() ?? '';
+      if (candidateId.isEmpty || excludeIds.contains(candidateId)) continue;
+      if (++tried > 2) break;
+      try {
+        final profile = await _artistPageOf(
+          candidateId,
+          forceRefresh: forceRefresh,
+          cacheResult: cacheResult,
+          artist: candidate,
+        );
+        if (profile != null && !_isEmptyArtistProfile(profile)) {
+          return profile;
+        }
+      } catch (e, stackTrace) {
+        if (isYoutubeForbiddenError(e)) {
+          noteYoutubeForbidden();
+          return null;
+        }
+        logger.log(
+          'Artist search-fallback candidate $candidateId failed',
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  } catch (e, stackTrace) {
+    logger.log(
+      'Artist search fallback failed for "$query"',
+      error: e,
+      stackTrace: stackTrace,
+    );
+  }
+  return null;
 }
 
 /// Loads the artist page from cache or API.

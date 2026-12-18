@@ -137,9 +137,37 @@ abstract final class BeatSensor {
   static int? _activeSessionId;
   static bool _starting = false;
   static int? _failedSessionId;
+  static DateTime? _failedAt;
   static DateTime? _zeroSince;
+  static DateTime? _lastFrameAt;
   static Timer? _startTimer;
   static Timer? _stopTimer;
+  static Timer? _retryTimer;
+  static Timer? _frameWatchdog;
+
+  /// A failed/silent session is retried after this cooldown
+  /// instead of being blacklisted for the session's lifetime:
+  /// ExoPlayer's session id usually survives track changes, so
+  /// a permanent blacklist (e.g. from a quiet intro tripping the
+  /// zero-signal watchdog) killed the real sensor until restart.
+  static const Duration _retryCooldown = Duration(seconds: 12);
+
+  static bool get _failedCoolingDown =>
+      _failedSessionId != null &&
+      _failedSessionId == _sessionId &&
+      _failedAt != null &&
+      DateTime.now().difference(_failedAt!) < _retryCooldown;
+
+  static void _markFailed(int? sessionId) {
+    _failedSessionId = sessionId;
+    _failedAt = DateTime.now();
+    _retryTimer?.cancel();
+    _retryTimer = Timer(_retryCooldown, () {
+      _failedSessionId = null;
+      _failedAt = null;
+      if (_playing) _scheduleStart();
+    });
+  }
   static StreamSubscription<dynamic>? _eventSubscription;
 
   static bool _hiveBool(String key, {required bool defaultValue}) {
@@ -215,14 +243,24 @@ abstract final class BeatSensor {
         }
       }
     });
-    sessionIds.distinct().listen((id) {
-      if (id == _sessionId) return;
-      _sessionId = id;
-      // A new real session is a fresh chance after a
-      // failed/silent one. Session 0 is never attached to.
-      if (id != null && id != 0) _failedSessionId = null;
-      if (_playing) _scheduleStart();
-    });
+    sessionIds.distinct().listen(seedSessionId);
+  }
+
+  /// Record the current ExoPlayer session id. The stream does
+  /// not reliably replay to a late listener, so bass_spectrum
+  /// also seeds the one-shot `androidAudioSessionId` future at
+  /// attach time; without this, attaching mid-song could wait
+  /// forever for a session change that never comes. A new real
+  /// session is a fresh chance after a failed/silent one.
+  /// Session 0 (global mix) is never attached to.
+  static void seedSessionId(int? id) {
+    if (id == _sessionId) return;
+    _sessionId = id;
+    if (id != null && id != 0 && _failedSessionId != id) {
+      _failedSessionId = null;
+      _failedAt = null;
+    }
+    if (_playing) _scheduleStart();
   }
 
   static void setEnabled(bool value) {
@@ -243,6 +281,7 @@ abstract final class BeatSensor {
       // [_startDelay] of ready playback.
       _hivePut(_askedKey, false);
       _failedSessionId = null;
+      _failedAt = null;
       // Explicit user action in Settings: ask RIGHT NOW, even
       // while paused. Previously this only reset the flag and
       // waited for 4s of ready playback, so toggling appeared
@@ -287,7 +326,7 @@ abstract final class BeatSensor {
     final sessionId = _sessionId;
     if (sessionId != null && sessionId != 0) {
       if (active.value && _activeSessionId == sessionId) return;
-      if (_failedSessionId == sessionId) return;
+      if (_failedCoolingDown) return;
     }
     // No real session id yet: still schedule, so the one-time
     // permission prompt appears on first ready play even if the
@@ -307,7 +346,7 @@ abstract final class BeatSensor {
     final sessionId = _sessionId;
     if (sessionId != null && sessionId != 0) {
       if (active.value && _activeSessionId == sessionId) return;
-      if (_failedSessionId == sessionId) return;
+      if (_failedCoolingDown) return;
     }
     // The full ready+playing delay must have elapsed; a timer
     // scheduled before a pause/skip must not prompt early.
@@ -360,7 +399,7 @@ abstract final class BeatSensor {
               .timeout(const Duration(seconds: 3)) ??
           false;
       if (!started) {
-        _failedSessionId = sessionId;
+        _markFailed(sessionId);
         if (_activeSessionId == sessionId) {
           _activeSessionId = null;
           active.value = false;
@@ -375,12 +414,14 @@ abstract final class BeatSensor {
       }
       _activeSessionId = sessionId;
       _zeroSince = null;
+      _lastFrameAt = DateTime.now();
       active.value = true;
+      _armFrameWatchdog();
     } on Object {
       // PlatformException, MissingPluginException, timeout, or
       // anything else: silent fallback to the simulated beat.
       // Playback is never affected by this sensor.
-      _failedSessionId = sessionId;
+      _markFailed(sessionId);
       if (_activeSessionId == sessionId) {
         _activeSessionId = null;
         active.value = false;
@@ -390,8 +431,25 @@ abstract final class BeatSensor {
     }
   }
 
+  /// If the Visualizer reports started but no FFT frames ever
+  /// arrive (some OEM/session combos), [active] would suppress
+  /// the simulated beat and the light would sit dead. Give up
+  /// after 3s without a frame; the retry cooldown re-attaches.
+  static void _armFrameWatchdog() {
+    _frameWatchdog?.cancel();
+    _frameWatchdog = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!active.value) return;
+      final last = _lastFrameAt;
+      if (last != null &&
+          DateTime.now().difference(last) > const Duration(seconds: 3)) {
+        unawaited(_fail());
+      }
+    });
+  }
+
   static void _onBands(dynamic event) {
     if (event is! Map) return;
+    _lastFrameAt = DateTime.now();
     double read(String key) =>
         ((event[key] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
     final next = BeatBands(
@@ -411,11 +469,14 @@ abstract final class BeatSensor {
     if (_playing &&
         _activeSessionId != null &&
         _activeSessionId == _sessionId &&
-        next.peak < 0.01) {
+        next.peak < 0.008) {
       _zeroSince ??= DateTime.now();
+      // 6s, not 3.5s: a quiet intro/breakdown is not a dead
+      // session, and giving up now only costs a 12s-cooldown
+      // retry, not the whole session.
       if (DateTime.now().difference(_zeroSince!) >
-          const Duration(milliseconds: 3500)) {
-        _failedSessionId = _activeSessionId;
+          const Duration(seconds: 6)) {
+        _markFailed(_activeSessionId);
         unawaited(_stop());
       }
     } else {
@@ -424,7 +485,7 @@ abstract final class BeatSensor {
   }
 
   static Future<void> _fail() async {
-    _failedSessionId = _activeSessionId ?? _sessionId;
+    _markFailed(_activeSessionId ?? _sessionId);
     await _stop();
   }
 
@@ -433,6 +494,8 @@ abstract final class BeatSensor {
     _startTimer = null;
     _stopTimer?.cancel();
     _stopTimer = null;
+    _frameWatchdog?.cancel();
+    _frameWatchdog = null;
     active.value = false;
     _activeSessionId = null;
     bands.value = BeatBands.silent;

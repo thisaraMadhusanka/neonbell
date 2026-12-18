@@ -31,8 +31,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  // Default size like the reference screenshot; user can scale up.
+  // Size/origin are logical px (Create DPI-scales them), so centre
+  // using the system DPI.
+  const double scale = GetDpiForSystem() / 96.0;
+  const int screen_w = static_cast<int>(GetSystemMetrics(SM_CXSCREEN) / scale);
+  const int screen_h = static_cast<int>(GetSystemMetrics(SM_CYSCREEN) / scale);
+  Win32Window::Size size(1100, 700);
+  Win32Window::Point origin((screen_w - size.width) / 2 > 0
+                                ? (screen_w - size.width) / 2
+                                : 10,
+                            (screen_h - size.height) / 2 > 0
+                                ? (screen_h - size.height) / 2
+                                : 10);
   if (!window.Create(L"NEONBELL", origin, size)) {
     return EXIT_FAILURE;
   }

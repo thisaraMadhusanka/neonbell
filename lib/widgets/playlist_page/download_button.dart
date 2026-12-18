@@ -103,10 +103,7 @@ class _PlaylistDownloadButtonState extends State<PlaylistDownloadButton> {
                 foregroundColor: Theme.of(context).colorScheme.primary,
                 side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
               ),
-              icon: Icon(
-                FluentIcons.arrow_download_off_24_filled,
-                color: Theme.of(context).colorScheme.onPrimary,
-              ),
+              icon: const Icon(FluentIcons.arrow_download_off_24_filled),
               iconSize: 24,
               onPressed: () =>
                   showRemoveOfflinePlaylistDialog(context, playlistId),
@@ -177,6 +174,12 @@ class _PlaylistDownloadButtonState extends State<PlaylistDownloadButton> {
           if (!progress.isCancelled)
             IconButton(
               icon: const Icon(FluentIcons.dismiss_24_filled, size: 16),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                side: BorderSide.none,
+              ),
               onPressed: () =>
                   offlinePlaylistService.cancelDownload(context, playlistId),
               tooltip: context.l10n!.cancel,

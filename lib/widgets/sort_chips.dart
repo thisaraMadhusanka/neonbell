@@ -59,40 +59,35 @@ class SortChips<T extends Enum> extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
         child: Row(
+          spacing: 8,
           children: sortTypes.map((type) {
             final isSelected = currentSortType == type;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                selected: isSelected,
-                showCheckmark: false,
-                label: Text(
-                  sortTypeToString(type),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    color: isSelected
-                        ? onAccent
-                        : Colors.white.withValues(alpha: 0.85),
-                  ),
+            return FilterChip(
+              selected: isSelected,
+              showCheckmark: false,
+              label: Text(
+                sortTypeToString(type),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  color: isSelected
+                      ? onAccent
+                      : Colors.white.withValues(alpha: 0.85),
                 ),
-                backgroundColor: accent.withValues(alpha: 0.10),
-                selectedColor: accent,
-                side: BorderSide(
-                  color: accent.withValues(alpha: isSelected ? 0.55 : 0.30),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                onSelected: (_) {
-                  if (currentSortType == type) return;
-                  onSelected(type);
-                },
               ),
+              backgroundColor: accent.withValues(alpha: 0.10),
+              selectedColor: accent,
+              side: BorderSide(
+                color: accent.withValues(alpha: isSelected ? 0.55 : 0.30),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              onSelected: (_) {
+                if (currentSortType == type) return;
+                onSelected(type);
+              },
             );
           }).toList(),
         ),

@@ -123,7 +123,6 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
           ),
         ],
       ),
-      actionsAlignment: MainAxisAlignment.center,
       actions: <Widget>[
         OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),

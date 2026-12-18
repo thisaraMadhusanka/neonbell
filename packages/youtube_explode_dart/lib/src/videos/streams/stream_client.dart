@@ -139,8 +139,12 @@ class StreamClient {
             headers: clientRequestHeaders(client),
           );
           if (response.statusCode == 403) {
-            throw YoutubeExplodeException(
+            // Typed as a fatal 403 (not a plain exception) so
+            // retry() does not repeat it up to five times and
+            // callers can rotate client / start a cooldown.
+            throw FatalFailureException(
               'Video $videoId returned 403 (stream: ${streams.first.tag})',
+              403,
             );
           }
           uniqueStreams.addAll(streams);

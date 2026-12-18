@@ -70,15 +70,22 @@ Widget _glassSheet(BuildContext context, Widget child) {
 Widget _sheetHandle(BuildContext context) {
   final colorScheme = Theme.of(context).colorScheme;
   return Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 12),
+    padding: const EdgeInsets.only(top: 6, bottom: 6),
     child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => Navigator.pop(context),
+      // 44x5 visual handle inside a 44x29 tap target.
       child: Container(
         width: 44,
-        height: 5,
-        decoration: BoxDecoration(
-          color: colorScheme.onSurface.withValues(alpha: 0.35),
-          borderRadius: BorderRadius.circular(999),
+        height: 29,
+        alignment: Alignment.center,
+        child: Container(
+          width: 44,
+          height: 5,
+          decoration: BoxDecoration(
+            color: colorScheme.onSurface.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(999),
+          ),
         ),
       ),
     ),
@@ -93,6 +100,8 @@ PersistentBottomSheetController? showCustomBottomSheet(
 
   final controller = showBottomSheet(
     enableDrag: true,
+    // Cap + centre on desktop instead of a full-width slab.
+    constraints: const BoxConstraints(maxWidth: 640),
     context: context,
     backgroundColor: Colors.transparent,
     elevation: 0,
@@ -145,6 +154,7 @@ PersistentBottomSheetController? showCustomBottomSheet(
 /// that need a barrier; [showCustomBottomSheet] stays the default.
 Future<T?> showGlassModalBottomSheet<T>(BuildContext context, Widget content) {
   return showModalBottomSheet<T>(
+    constraints: const BoxConstraints(maxWidth: 640),
     context: context,
     backgroundColor: Colors.transparent,
     elevation: 0,

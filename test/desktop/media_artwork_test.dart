@@ -168,7 +168,7 @@ void main() {
   });
 
   test('pruning bounds total bytes as well as file count', () async {
-    final folder = await Directory('${directory.path}/musify-media-artwork')
+    final folder = await Directory('${directory.path}/neonbell-media-artwork')
         .create();
     for (var i = 0; i < 3; i++) {
       final name = sha256.convert(utf8.encode('large-$i'));

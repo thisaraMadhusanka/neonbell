@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="com.gokadzev.musify">
+    package="com.thisaramadhusanka.neonbell">
 
 
     <!-- Permissions -->
@@ -54,7 +54,7 @@
         <!-- MainActivity extends AudioServiceActivity (audio_service
              pattern) and registers the NEONBELL beat-sensor channels. -->
         <activity
-            android:name="com.gokadzev.musify.MainActivity"
+            android:name="com.thisaramadhusanka.neonbell.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:allowCrossUidActivitySwitchFromBelow="false"

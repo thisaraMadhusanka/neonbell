@@ -271,6 +271,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
             iconSize: 18,
             visualDensity: VisualDensity.compact,
             color: dimmed,
+            tooltip: 'Lyrics earlier',
             style: IconButton.styleFrom(
               backgroundColor: Colors.white.withValues(alpha: 0.08),
               side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
@@ -280,15 +281,20 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> {
           ),
           GestureDetector(
             onTap: () => _changeOffset(Duration.zero),
-            child: Text(
-              _offsetLabel,
-              style: TextStyle(fontSize: 12, color: dimmed),
+            child: Padding(
+              // Bigger tap target for resetting the offset.
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Text(
+                _offsetLabel,
+                style: TextStyle(fontSize: 12, color: dimmed),
+              ),
             ),
           ),
           IconButton(
             iconSize: 18,
             visualDensity: VisualDensity.compact,
             color: dimmed,
+            tooltip: 'Lyrics later',
             style: IconButton.styleFrom(
               backgroundColor: Colors.white.withValues(alpha: 0.08),
               side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),

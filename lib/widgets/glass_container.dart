@@ -124,6 +124,12 @@ class GlassIconButton extends StatelessWidget {
         child: IconButton(
           onPressed: onPressed,
           tooltip: tooltip,
+          // The glass container is the disc; the themed IconButton
+          // disc inside it drew a second ring.
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            side: BorderSide.none,
+          ),
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           icon: Icon(

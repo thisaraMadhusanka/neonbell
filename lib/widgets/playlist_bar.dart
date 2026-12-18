@@ -30,6 +30,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
+import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/artwork_provider.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/offline_playlist_dialogs.dart';
@@ -68,8 +69,8 @@ class PlaylistBar extends StatelessWidget {
   final bool showBuildActions;
   final BorderRadius borderRadius;
 
-  static const double artworkSize = 60;
-  static const double iconSize = 27;
+  static const double artworkSize = 52;
+  static const double iconSize = 26;
 
   static const likeStatusToIconMapper = {
     true: FluentIcons.heart_off_24_regular,
@@ -97,227 +98,240 @@ class PlaylistBar extends StatelessWidget {
         ? normalizeArtistDisplayTitle(playlistTitle)
         : playlistTitle;
     Map<dynamic, dynamic>? updatedPlaylist;
-    return Material(
-      // Fake glass row: translucent fill + hairline, no blur in lists.
-      color: Colors.white.withValues(alpha: 0.08),
-      shape: RoundedRectangleBorder(
+    return DecoratedBox(
+      // Fake glass row: translucent fill + sheen + grouped
+      // border, no blur in lists.
+      decoration: BoxDecoration(
         borderRadius: borderRadius,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+        border: NeonBellGlass.groupedBorder(borderRadius),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.10),
+            Colors.white.withValues(alpha: 0.06),
+          ],
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed ?? _getDefaultOnPressed(context, updatedPlaylist),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          child: Row(
-            children: [
-              if (isFolder)
-                _buildFolderIcon(colorScheme)
-              else
-                _buildPlaylistIcon(colorScheme),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        if (!isFolder && _resolvedPlaylistId != null)
-                          ValueListenableBuilder<List<String>>(
-                            valueListenable: pinnedPlaylistIds,
-                            builder: (_, ids, __) {
-                              if (!ids.contains(_resolvedPlaylistId)) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: Icon(
-                                  FluentIcons.pin_24_filled,
-                                  size: 13,
-                                  color: colorScheme.primary,
-                                ),
-                              );
-                            },
-                          ),
-                        Expanded(
-                          child: Text(
-                            displayTitle,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                              color: colorScheme.onSurface,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed ?? _getDefaultOnPressed(context, updatedPlaylist),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            child: Row(
+              children: [
+                if (isFolder)
+                  _buildFolderIcon(colorScheme)
+                else
+                  _buildPlaylistIcon(colorScheme),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          if (!isFolder && _resolvedPlaylistId != null)
+                            ValueListenableBuilder<List<String>>(
+                              valueListenable: pinnedPlaylistIds,
+                              builder: (_, ids, __) {
+                                if (!ids.contains(_resolvedPlaylistId)) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: Icon(
+                                    FluentIcons.pin_24_filled,
+                                    size: 13,
+                                    color: colorScheme.primary,
+                                  ),
+                                );
+                              },
                             ),
-                            overflow: TextOverflow.ellipsis,
+                          Expanded(
+                            child: Text(
+                              displayTitle,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                                color: colorScheme.onSurface,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
+                        ],
+                      ),
+                      if (isFolder) ...[
+                        const SizedBox(height: 3),
+                        _buildFolderSubtitle(context) ??
+                            const SizedBox.shrink(),
                       ],
-                    ),
-                    if (isFolder) ...[
-                      const SizedBox(height: 3),
-                      _buildFolderSubtitle(context) ?? const SizedBox.shrink(),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (showBuildActions) ...[
-                const SizedBox(width: 4),
-                OverflowMenuButton<String>(
-                  onSelected: (String value) {
-                    switch (value) {
-                      case 'like':
-                        if (_resolvedPlaylistId != null) {
-                          final isLiked = isPlaylistAlreadyLiked(
-                            _resolvedPlaylistId,
-                          );
-                          unawaited(
-                            updatePlaylistLikeStatus(
-                              _resolvedPlaylistId!,
-                              !isLiked,
-                              playlistData: playlistData,
-                            ),
-                          );
-                        }
-                        break;
-                      case 'pin':
-                        if (_resolvedPlaylistId != null) {
-                          final pinned = togglePinnedPlaylist(
-                            _resolvedPlaylistId!,
-                            context,
-                          );
-                          if (!pinned &&
-                              !isPlaylistPinned(_resolvedPlaylistId!) &&
-                              pinnedPlaylistIds.value.length >=
-                                  pinnedPlaylistsLimit) {
-                            showToast(
-                              context,
-                              context.l10n!.pinnedPlaylistsLimit,
+                if (showBuildActions) ...[
+                  const SizedBox(width: 4),
+                  OverflowMenuButton<String>(
+                    onSelected: (String value) {
+                      switch (value) {
+                        case 'like':
+                          if (_resolvedPlaylistId != null) {
+                            final isLiked = isPlaylistAlreadyLiked(
+                              _resolvedPlaylistId,
+                            );
+                            unawaited(
+                              updatePlaylistLikeStatus(
+                                _resolvedPlaylistId!,
+                                !isLiked,
+                                playlistData: playlistData,
+                              ),
                             );
                           }
-                        }
-                        break;
-                      case 'delete':
-                        if (onDelete != null) onDelete!();
-                        break;
-                      case 'moveToFolder':
-                        _showMoveToFolderDialog(context);
-                        break;
-                      case 'edit':
-                        if (isFolder) {
-                          _handleEditFolder(context);
-                        } else {
-                          _handleEdit(context);
-                        }
-                        break;
-                      case 'add_to_playlist':
-                        _handleAddPlaylistToPlaylist(context);
-                        break;
-                      case 'remove_offline':
+                          break;
+                        case 'pin':
+                          if (_resolvedPlaylistId != null) {
+                            final pinned = togglePinnedPlaylist(
+                              _resolvedPlaylistId!,
+                              context,
+                            );
+                            if (!pinned &&
+                                !isPlaylistPinned(_resolvedPlaylistId!) &&
+                                pinnedPlaylistIds.value.length >=
+                                    pinnedPlaylistsLimit) {
+                              showToast(
+                                context,
+                                context.l10n!.pinnedPlaylistsLimit,
+                              );
+                            }
+                          }
+                          break;
+                        case 'delete':
+                          if (onDelete != null) onDelete!();
+                          break;
+                        case 'moveToFolder':
+                          _showMoveToFolderDialog(context);
+                          break;
+                        case 'edit':
+                          if (isFolder) {
+                            _handleEditFolder(context);
+                          } else {
+                            _handleEdit(context);
+                          }
+                          break;
+                        case 'add_to_playlist':
+                          _handleAddPlaylistToPlaylist(context);
+                          break;
+                        case 'remove_offline':
+                          if (playlistData != null &&
+                              playlistData!['ytid'] != null) {
+                            showRemoveOfflinePlaylistDialog(
+                              context,
+                              playlistData!['ytid'].toString(),
+                            );
+                          }
+                          break;
+                      }
+                    },
+                    itemBuilder: (BuildContext context) {
+                      final isUserCreated =
+                          playlistData?['source'] == 'user-created';
+                      final pinnedIds = pinnedPlaylistIds.value;
+
+                      final isPinned =
+                          _resolvedPlaylistId != null &&
+                          pinnedIds.contains(_resolvedPlaylistId);
+
+                      final isLiked =
+                          _resolvedPlaylistId != null &&
+                          isPlaylistAlreadyLiked(_resolvedPlaylistId);
+
+                      final isOffline =
+                          playlistData != null &&
+                          (playlistData!['downloadedAt'] != null ||
+                              playlistData!['isOffline'] == true);
+
+                      return [
+                        if (!isFolder && _resolvedPlaylistId != null)
+                          buildPopupMenuItem<String>(
+                            value: 'pin',
+                            icon: isPinned
+                                ? FluentIcons.pin_off_24_regular
+                                : FluentIcons.pin_24_regular,
+                            label: isPinned
+                                ? context.l10n!.unpinFromLibrary
+                                : context.l10n!.pinToLibrary,
+                            colorScheme: colorScheme,
+                          ),
+                        if (!isFolder && (onDelete == null || !isUserCreated))
+                          buildPopupMenuItem<String>(
+                            value: 'like',
+                            icon: likeStatusToIconMapper[isLiked]!,
+                            label: isLiked
+                                ? context.l10n!.removeFromLikedPlaylists
+                                : context.l10n!.addToLikedPlaylists,
+                            colorScheme: colorScheme,
+                          ),
+                        if (_canAddToPlaylist)
+                          buildPopupMenuItem<String>(
+                            value: 'add_to_playlist',
+                            icon: FluentIcons.album_add_24_regular,
+                            label: context.l10n!.addToPlaylist,
+                            colorScheme: colorScheme,
+                          ),
+                        if (isOffline)
+                          buildPopupMenuItem<String>(
+                            value: 'remove_offline',
+                            icon: FluentIcons.cloud_off_24_regular,
+                            label: context.l10n!.removeOffline,
+                            colorScheme: colorScheme,
+                            iconColor: colorScheme.error,
+                          ),
                         if (playlistData != null &&
-                            playlistData!['ytid'] != null) {
-                          showRemoveOfflinePlaylistDialog(
-                            context,
-                            playlistData!['ytid'].toString(),
-                          );
-                        }
-                        break;
-                    }
-                  },
-                  itemBuilder: (BuildContext context) {
-                    final isUserCreated =
-                        playlistData?['source'] == 'user-created';
-                    final pinnedIds = pinnedPlaylistIds.value;
-
-                    final isPinned =
-                        _resolvedPlaylistId != null &&
-                        pinnedIds.contains(_resolvedPlaylistId);
-
-                    final isLiked =
-                        _resolvedPlaylistId != null &&
-                        isPlaylistAlreadyLiked(_resolvedPlaylistId);
-
-                    final isOffline =
-                        playlistData != null &&
-                        (playlistData!['downloadedAt'] != null ||
-                            playlistData!['isOffline'] == true);
-
-                    return [
-                      if (!isFolder && _resolvedPlaylistId != null)
-                        buildPopupMenuItem<String>(
-                          value: 'pin',
-                          icon: isPinned
-                              ? FluentIcons.pin_off_24_regular
-                              : FluentIcons.pin_24_regular,
-                          label: isPinned
-                              ? context.l10n!.unpinFromLibrary
-                              : context.l10n!.pinToLibrary,
-                          colorScheme: colorScheme,
-                        ),
-                      if (!isFolder && (onDelete == null || !isUserCreated))
-                        buildPopupMenuItem<String>(
-                          value: 'like',
-                          icon: likeStatusToIconMapper[isLiked]!,
-                          label: isLiked
-                              ? context.l10n!.removeFromLikedPlaylists
-                              : context.l10n!.addToLikedPlaylists,
-                          colorScheme: colorScheme,
-                        ),
-                      if (_canAddToPlaylist)
-                        buildPopupMenuItem<String>(
-                          value: 'add_to_playlist',
-                          icon: FluentIcons.album_add_24_regular,
-                          label: context.l10n!.addToPlaylist,
-                          colorScheme: colorScheme,
-                        ),
-                      if (isOffline)
-                        buildPopupMenuItem<String>(
-                          value: 'remove_offline',
-                          icon: FluentIcons.cloud_off_24_regular,
-                          label: context.l10n!.removeOffline,
-                          colorScheme: colorScheme,
-                          iconColor: colorScheme.error,
-                        ),
-                      if (playlistData != null &&
-                          !isFolder &&
-                          (playlistData!['source'] == 'user-created' ||
-                              playlistData!['source'] == 'user-youtube'))
-                        buildPopupMenuItem<String>(
-                          value: 'moveToFolder',
-                          icon: FluentIcons.folder_24_regular,
-                          label: context.l10n!.moveToFolder,
-                          colorScheme: colorScheme,
-                        ),
-                      if (playlistData != null &&
-                          (isFolder ||
-                              playlistData!['source'] == 'user-created'))
-                        buildPopupMenuItem<String>(
-                          value: 'edit',
-                          icon: FluentIcons.edit_24_regular,
-                          label: isFolder
-                              ? context.l10n!.editFolder
-                              : context.l10n!.editPlaylist,
-                          colorScheme: colorScheme,
-                        ),
-                      if (onDelete != null)
-                        buildPopupMenuItem<String>(
-                          value: 'delete',
-                          icon: FluentIcons.delete_24_regular,
-                          label: isFolder
-                              ? context.l10n!.deleteFolder
-                              : context.l10n!.deletePlaylist,
-                          colorScheme: colorScheme,
-                          iconColor: isFolder
-                              ? colorScheme.error
-                              : colorScheme.primary,
-                          labelStyle: isFolder
-                              ? TextStyle(color: colorScheme.error)
-                              : null,
-                        ),
-                    ];
-                  },
-                ),
+                            !isFolder &&
+                            (playlistData!['source'] == 'user-created' ||
+                                playlistData!['source'] == 'user-youtube'))
+                          buildPopupMenuItem<String>(
+                            value: 'moveToFolder',
+                            icon: FluentIcons.folder_24_regular,
+                            label: context.l10n!.moveToFolder,
+                            colorScheme: colorScheme,
+                          ),
+                        if (playlistData != null &&
+                            (isFolder ||
+                                playlistData!['source'] == 'user-created'))
+                          buildPopupMenuItem<String>(
+                            value: 'edit',
+                            icon: FluentIcons.edit_24_regular,
+                            label: isFolder
+                                ? context.l10n!.editFolder
+                                : context.l10n!.editPlaylist,
+                            colorScheme: colorScheme,
+                          ),
+                        if (onDelete != null)
+                          buildPopupMenuItem<String>(
+                            value: 'delete',
+                            icon: FluentIcons.delete_24_regular,
+                            label: isFolder
+                                ? context.l10n!.deleteFolder
+                                : context.l10n!.deletePlaylist,
+                            colorScheme: colorScheme,
+                            iconColor: isFolder
+                                ? colorScheme.error
+                                : colorScheme.primary,
+                            labelStyle: isFolder
+                                ? TextStyle(color: colorScheme.error)
+                                : null,
+                          ),
+                      ];
+                    },
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -381,7 +395,7 @@ class PlaylistBar extends StatelessWidget {
           // (content 24/16, actions 24, button gap 12).
           contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
           actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
           icon: Container(
             width: 56,
             height: 56,
@@ -484,24 +498,22 @@ class PlaylistBar extends StatelessWidget {
               },
             ),
           ),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
                 ),
-                child: Text(
-                  context.l10n!.cancel,
-                  style: TextStyle(
-                    color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+              ),
+              child: Text(
+                context.l10n!.cancel,
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -680,7 +692,7 @@ class PlaylistBar extends StatelessWidget {
         // (content 24/16, actions 24, button gap 12).
         contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
         actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
         icon: Icon(
           FluentIcons.folder_24_regular,
           color: colorScheme.primary,
@@ -700,14 +712,12 @@ class PlaylistBar extends StatelessWidget {
               FluentIcons.text_field_20_regular,
               color: colorScheme.onSurfaceVariant,
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.08),
           ),
           initialValue: folderName,
           autofocus: true,
           onChanged: (value) => folderName = value,
         ),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -719,7 +729,7 @@ class PlaylistBar extends StatelessWidget {
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: 0.16),
+                  .withValues(alpha: 0.42),
               foregroundColor: Colors.white,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
             ),

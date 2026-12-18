@@ -40,6 +40,7 @@ import 'package:musify/utilities/playlist_dialogs.dart';
 import 'package:musify/utilities/playlist_utils.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_bar.dart';
 import 'package:musify/widgets/section_header.dart';
@@ -122,12 +123,7 @@ class _LibraryPageState extends State<LibraryPage> {
         return NeonBellBackground(
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              surfaceTintColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(context.l10n!.library),
-              backgroundColor: Colors.transparent,
-            ),
+            appBar: neonBellAppBar(context, title: context.l10n!.library),
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -185,15 +181,10 @@ class _LibraryPageState extends State<LibraryPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.library),
-          backgroundColor: Colors.transparent,
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.library),
         body: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: NeonBellSpacing.pageMargin(
+            horizontal: NeonBellSpacing.contentSidePadding(
               MediaQuery.sizeOf(context).width,
             ),
           ),
@@ -289,7 +280,6 @@ class _LibraryPageState extends State<LibraryPage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
                             onPressed: _showCreateFolderDialog,
                             icon: Icon(
                               FluentIcons.folder_add_24_regular,
@@ -297,9 +287,10 @@ class _LibraryPageState extends State<LibraryPage> {
                             ),
                             tooltip: context.l10n!.createFolder,
                           ),
+                          const SizedBox(width: 8),
                           IconButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
                             onPressed: () => showCreatePlaylistDialog(context),
+                            tooltip: context.l10n!.addPlaylist,
                             icon: Icon(
                               FluentIcons.add_24_regular,
                               color: colorScheme.onSurfaceVariant,
@@ -405,8 +396,8 @@ class _LibraryPageState extends State<LibraryPage> {
                 title: context.l10n!.addedPlaylists,
                 icon: FluentIcons.add_circle_24_filled,
                 actionButton: IconButton(
-                  padding: const EdgeInsets.only(right: 5),
                   onPressed: () => showCreatePlaylistDialog(context),
+                  tooltip: context.l10n!.addPlaylist,
                   icon: Icon(
                     FluentIcons.add_24_regular,
                     color: colorScheme.onSurfaceVariant,
@@ -420,7 +411,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   child: Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
@@ -438,7 +429,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         ),
                         child: const Icon(
                           FluentIcons.text_bullet_list_24_regular,
-                          size: 28,
+                          size: 32,
                           color: Colors.white,
                         ),
                       ),
@@ -653,7 +644,7 @@ class _LibraryPageState extends State<LibraryPage> {
         // (content 24/16, actions 24, button gap 12).
         contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
         actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
         icon: Container(
           width: 56,
           height: 56,
@@ -682,9 +673,6 @@ class _LibraryPageState extends State<LibraryPage> {
               FluentIcons.folder_20_regular,
               color: colorScheme.onSurfaceVariant,
             ),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.08),
           ),
           onChanged: (value) {
             folderName = value;
@@ -698,16 +686,13 @@ class _LibraryPageState extends State<LibraryPage> {
               backgroundColor: Colors.white.withValues(alpha: 0.06),
               foregroundColor: Colors.white,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
             ),
             child: Text(context.l10n!.cancel),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: 0.16),
+                  .withValues(alpha: 0.42),
               foregroundColor: Colors.white,
               side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
             ),

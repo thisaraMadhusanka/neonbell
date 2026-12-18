@@ -82,7 +82,7 @@ class _NeonBellWindowsTitleBarState extends State<NeonBellWindowsTitleBar>
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 42,
+      height: 38,
       decoration: BoxDecoration(
         color: NeonBellColors.surface.withValues(alpha: 0.92),
         border: Border(
@@ -112,13 +112,11 @@ class _NeonBellWindowsTitleBarState extends State<NeonBellWindowsTitleBar>
                 padding: const EdgeInsets.only(left: 14),
                 child: Row(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.asset(
-                        'assets/icons/ic_launcher.png',
-                        width: 22,
-                        height: 22,
-                      ),
+                    // Asset itself has rounded transparent corners.
+                    Image.asset(
+                      'assets/icons/ic_launcher.png',
+                      width: 20,
+                      height: 20,
                     ),
                     const SizedBox(width: 10),
                     const Text(
@@ -189,7 +187,7 @@ class _TitleBarButtonState extends State<_TitleBarButton> {
         ? NeonBellColors.error.withValues(alpha: 0.85)
         : Colors.white.withValues(alpha: 0.16);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 5),
       child: Semantics(
         button: true,
         label: widget.tooltip,
@@ -199,19 +197,19 @@ class _TitleBarButtonState extends State<_TitleBarButton> {
           child: Material(
             color: background,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
             ),
             child: InkWell(
               onTapDown: (_) => widget.onPressed(),
               onTap: () {},
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               child: SizedBox(
-                width: 44,
-                height: 32,
+                width: 38,
+                height: 28,
                 child: Icon(
                   widget.icon,
-                  size: 16,
+                  size: 13,
                   color: NeonBellColors.onSurface,
                 ),
               ),

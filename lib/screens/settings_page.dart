@@ -53,6 +53,7 @@ import 'package:musify/widgets/bottom_sheet_bar.dart';
 import 'package:musify/widgets/confirmation_dialog.dart';
 import 'package:musify/widgets/custom_bar.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
+import 'package:musify/widgets/neonbell_app_bar.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/section_header.dart';
 import 'package:musify/widgets/shapes/four_sided_cookie_shape.dart';
@@ -86,26 +87,14 @@ class SettingsPage extends StatelessWidget {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          title: Text(context.l10n!.settings),
-          backgroundColor: Colors.transparent,
-        ),
+        appBar: neonBellAppBar(context, title: context.l10n!.settings),
         body: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
-            horizontal: NeonBellSpacing.pageMargin(
+            horizontal: NeonBellSpacing.contentSidePadding(
               MediaQuery.sizeOf(context).width,
             ),
           ),
-          child: isDesktopPlatform
-              ? Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 880),
-                    child: content,
-                  ),
-                )
-              : content,
+          child: content,
         ),
       ),
     );
@@ -641,6 +630,11 @@ class SettingsPage extends StatelessWidget {
         CustomBar(
           context.l10n!.restoreUserData,
           FluentIcons.cloud_add_24_regular,
+          // Last row of the group when the mobile-only download
+          // row below is absent (desktop group ended square).
+          borderRadius: !isFdroidBuild && isMobilePlatform
+              ? BorderRadius.zero
+              : commonCustomBarRadiusLast,
           onTap: () async {
             var storageChanged = false;
             try {
@@ -734,16 +728,16 @@ class SettingsPage extends StatelessWidget {
               Uri.parse('https://github.com/thisaraMadhusanka/neonbell'),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   FourSidedCookieShape(
-                    size: 44,
+                    size: 52,
                     color: Colors.white.withValues(alpha: 0.14),
                     child: const Icon(
                       FluentIcons.heart_24_filled,
                       color: Colors.white,
-                      size: 24,
+                      size: 26,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -752,7 +746,7 @@ class SettingsPage extends StatelessWidget {
                       context.l10n!.sponsorProject,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -824,9 +818,9 @@ class SettingsPage extends StatelessWidget {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 10,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
+            crossAxisCount: 6,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
           ),
           itemCount: availableColors.length,
           itemBuilder: (context, index) {
@@ -1099,8 +1093,9 @@ class SettingsPage extends StatelessWidget {
           titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
           contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
           actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          buttonPadding: const EdgeInsets.symmetric(horizontal: 24),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 6),
           content: SizedBox(width: 420, height: height, child: content),
+          actionsAlignment: MainAxisAlignment.center,
           actions: [
             OutlinedButton(
               style: NeonBellGlass.outlinedStyle(

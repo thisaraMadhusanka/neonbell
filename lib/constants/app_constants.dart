@@ -23,7 +23,6 @@ import 'package:material_ui/material_ui.dart';
 
 const recommendedCubesNumber = 8;
 
-const commonSingleChildScrollViewPadding = EdgeInsets.symmetric(horizontal: 10);
 var commonBarRadius = BorderRadius.circular(16);
 var commonBarTitleStyle = const TextStyle(
   fontSize: 15,
