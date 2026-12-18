@@ -91,20 +91,17 @@ class _UserSongsPageState extends State<UserSongsPage> {
     return NeonBellBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: Padding(
-          padding: commonSingleChildScrollViewPadding,
-          child: ValueListenableBuilder(
-            valueListenable: widget.page == 'liked'
-                ? userLikedSongsList
-                : widget.page == 'offline'
-                ? userOfflineSongs
-                : userRecentlyPlayed,
-            builder: (_, songsList, __) => _buildCustomScrollView(
-              title,
-              icon,
-              songsList.length,
-              isOfflineSongs,
-            ),
+        body: ValueListenableBuilder(
+          valueListenable: widget.page == 'liked'
+              ? userLikedSongsList
+              : widget.page == 'offline'
+              ? userOfflineSongs
+              : userRecentlyPlayed,
+          builder: (_, songsList, __) => _buildCustomScrollView(
+            title,
+            icon,
+            songsList.length,
+            isOfflineSongs,
           ),
         ),
       ),
@@ -130,21 +127,33 @@ class _UserSongsPageState extends State<UserSongsPage> {
           title: title,
           artwork: PlaylistHeroArtwork({'title': title}, cubeIcon: icon),
         ),
-        SliverToBoxAdapter(
-          child: _buildHeaderSection(title, icon, songsLength, isOfflineSongs),
-        ),
-        buildSongList(title),
-        if (songsLength == 0)
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height:
-                  MediaQuery.sizeOf(context).width >
-                      MediaQuery.sizeOf(context).height
-                  ? 320
-                  : 280,
-            ),
+        SliverPadding(
+          padding: commonSingleChildScrollViewPadding,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: _buildHeaderSection(
+                  title,
+                  icon,
+                  songsLength,
+                  isOfflineSongs,
+                ),
+              ),
+              buildSongList(title),
+              if (songsLength == 0)
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height:
+                        MediaQuery.sizeOf(context).width >
+                            MediaQuery.sizeOf(context).height
+                        ? 320
+                        : 280,
+                  ),
+                ),
+              const SliverMiniPlayerBottomSpace(),
+            ],
           ),
-        const SliverMiniPlayerBottomSpace(),
+        ),
       ],
     );
   }

@@ -33,6 +33,7 @@ import 'package:musify/widgets/dialog_item.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_bar.dart';
+import 'package:musify/widgets/playlist_page/playlist_sliver_app_bar.dart';
 import 'package:musify/widgets/popup_menu_item.dart';
 
 class PlaylistFolderPage extends StatefulWidget {
@@ -74,38 +75,9 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             backgroundColor: Colors.transparent,
             body: CustomScrollView(
               slivers: [
-                SliverAppBar(
-                  backgroundColor: Colors.black.withValues(alpha: 0.45),
-                  surfaceTintColor: Colors.transparent,
-                  scrolledUnderElevation: 0,
-                  toolbarHeight: 72,
-                  shape: Border(
-                    bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.18),
-                    ),
-                  ),
-                  pinned: true,
-                  expandedHeight: 320,
-                  flexibleSpace: FlexibleSpaceBar(
-                    centerTitle: true,
-                    expandedTitleScale: 1.35,
-                    titlePadding: const EdgeInsetsDirectional.only(
-                      start: 64,
-                      end: 64,
-                      bottom: 16,
-                    ),
-                    title: Text(
-                      _folderName,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.onSurface,
-                        letterSpacing: 0,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    background: _buildHeader(context, playlists.length),
-                  ),
+                PlaylistSliverAppBar(
+                  title: _folderName,
+                  artwork: _buildHeader(context, playlists.length),
                   actions: [
                     // Themed popup menu (glass, radius 20, rim 18%).
                     PopupMenuButton<String>(
@@ -188,7 +160,7 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
     final theme = Theme.of(context);
     return Container(
       alignment: Alignment.center,
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 56),
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

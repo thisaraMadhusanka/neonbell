@@ -225,64 +225,70 @@ class _ArtistPageState extends State<ArtistPage> {
       builder: (context, _) => NeonBellBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: Padding(
-            padding: commonSingleChildScrollViewPadding,
-            child: CustomScrollView(
-              slivers: [
-                PlaylistSliverAppBar(
-                  title: _artistTitle,
-                  artwork: PlaylistHeroArtwork(
-                    _artist!,
-                    cubeIcon: FluentIcons.person_24_filled,
-                  ),
+          // No outer horizontal padding: the pinned title band spans
+          // full width like Settings; content slivers carry the margin.
+          body: CustomScrollView(
+            slivers: [
+              PlaylistSliverAppBar(
+                title: _artistTitle,
+                artwork: PlaylistHeroArtwork(
+                  _artist!,
+                  cubeIcon: FluentIcons.person_24_filled,
                 ),
-                SliverToBoxAdapter(child: _buildHeaderSection()),
-                SliverToBoxAdapter(child: _buildTopSongsSection()),
-                SliverToBoxAdapter(child: _buildAllSongsButton()),
-                if (_albums.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: ArtistShelf(
-                        title: context.l10n!.albums,
-                        icon: FluentIcons.cd_16_regular,
-                        items: _albums,
-                        subtitleOf: _releaseSubtitle,
-                        onTap: _openRelease,
+              ),
+              SliverPadding(
+                padding: commonSingleChildScrollViewPadding,
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(child: _buildHeaderSection()),
+                    SliverToBoxAdapter(child: _buildTopSongsSection()),
+                    SliverToBoxAdapter(child: _buildAllSongsButton()),
+                    if (_albums.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: ArtistShelf(
+                            title: context.l10n!.albums,
+                            icon: FluentIcons.cd_16_regular,
+                            items: _albums,
+                            subtitleOf: _releaseSubtitle,
+                            onTap: _openRelease,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                if (_singles.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: ArtistShelf(
-                        title: context.l10n!.singlesAndEps,
-                        icon: FluentIcons.music_note_2_24_regular,
-                        items: _singles,
-                        subtitleOf: _releaseSubtitle,
-                        onTap: _openRelease,
+                    if (_singles.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: ArtistShelf(
+                            title: context.l10n!.singlesAndEps,
+                            icon: FluentIcons.music_note_2_24_regular,
+                            items: _singles,
+                            subtitleOf: _releaseSubtitle,
+                            onTap: _openRelease,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                if (_relatedArtists.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: ArtistShelf(
-                        title: context.l10n!.suggestedArtists,
-                        icon: FluentIcons.person_24_regular,
-                        items: _relatedArtists,
-                        cubeIcon: FluentIcons.person_24_filled,
-                        circular: true,
-                        onTap: _openArtist,
+                    if (_relatedArtists.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: ArtistShelf(
+                            title: context.l10n!.suggestedArtists,
+                            icon: FluentIcons.person_24_regular,
+                            items: _relatedArtists,
+                            cubeIcon: FluentIcons.person_24_filled,
+                            circular: true,
+                            onTap: _openArtist,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                const SliverToBoxAdapter(child: MiniPlayerBottomSpace()),
-              ],
-            ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                    const SliverToBoxAdapter(child: MiniPlayerBottomSpace()),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -408,41 +408,51 @@ class _HomePageState extends State<HomePage> {
       body: NeonBellBackground(
         child: SafeArea(
           bottom: false,
-          // Lazy slivers: only visible track rows are built (the old
-          // shrinkWrap list built ~100 rows up front).
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
+          // Title band fixed above the scroll view (like Settings):
+          // NEONBELL title stays sticky, content scrolls below it and
+          // never under / over the title.
+          child: Column(
+            children: [
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                sliver: SliverToBoxAdapter(
-                  child: _NeonBellHeader(phonkOnly: isPhonkOnly),
+                child: _NeonBellHeader(phonkOnly: isPhonkOnly),
+              ),
+              Expanded(
+                // Lazy slivers: only visible track rows are built.
+                child: CustomScrollView(
+                  slivers: [
+                    if (isPhonkOnly) ...[
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildCategoryChips(),
+                        ),
+                      ),
+                      ..._buildPhonkFeedSlivers(sidePadding),
+                    ] else ...[
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildSuggestedPlaylists(playlistHeight),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildRecommendedSongs(),
+                        ),
+                      ),
+                    ],
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: sidePadding),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildFavorites(playlistHeight),
+                      ),
+                    ),
+                    const SliverMiniPlayerBottomSpace(),
+                  ],
                 ),
               ),
-              if (isPhonkOnly) ...[
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                  sliver: SliverToBoxAdapter(child: _buildCategoryChips()),
-                ),
-                ..._buildPhonkFeedSlivers(sidePadding),
-              ] else ...[
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                  sliver: SliverToBoxAdapter(
-                    child: _buildSuggestedPlaylists(playlistHeight),
-                  ),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                  sliver: SliverToBoxAdapter(child: _buildRecommendedSongs()),
-                ),
-              ],
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: sidePadding),
-                sliver: SliverToBoxAdapter(
-                  child: _buildFavorites(playlistHeight),
-                ),
-              ),
-              const SliverMiniPlayerBottomSpace(),
             ],
           ),
         ),
