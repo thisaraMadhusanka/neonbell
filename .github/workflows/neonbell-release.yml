@@ -133,16 +133,69 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
       - run: flutter pub get
       - run: flutter build ${{ matrix.platform }} --release --dart-define=NEONBELL_BUILD=${{ github.run_number }}
+      # SignPath Foundation (free OSS code signing) — OPTIONAL and
+      # conditional: until the application is approved and the
+      # SIGNPATH_* variables/secret below are set, these steps are
+      # skipped and the Windows bundle ships unsigned, exactly as
+      # before. After approval set repository VARIABLES
+      # SIGNPATH_ORG_ID, SIGNPATH_PROJECT_SLUG,
+      # SIGNPATH_SIGNING_POLICY_SLUG and secret SIGNPATH_API_TOKEN.
+      # Foundation terms require manual approval of every release
+      # in the SignPath dashboard while this step waits.
+      # See ~/workspace signing-guide / docs/SECURITY.md.
+      - name: Upload unsigned Windows bundle for SignPath
+        id: upload-unsigned-windows
+        if: runner.os == 'Windows' && vars.SIGNPATH_ORG_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEONBELL-windows-unsigned
+          path: build/windows/x64/runner/Release/*
+      - name: Sign Windows bundle with SignPath
+        if: runner.os == 'Windows' && vars.SIGNPATH_ORG_ID != ''
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORG_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-windows.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-windows
       - name: Archive Linux bundle
         if: runner.os == 'Linux'
         run: tar -czf NEONBELL-linux-x64.tar.gz -C build/linux/x64/release/bundle .
       - name: Archive Windows bundle
         if: runner.os == 'Windows'
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath NEONBELL-windows-x64.zip
+        run: |
+          if (Test-Path signed-windows/NEONBELL.exe) {
+            Compress-Archive -Path signed-windows/* -DestinationPath NEONBELL-windows-x64.zip
+          } else {
+            Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath NEONBELL-windows-x64.zip
+          }
+      # Installer (in addition to the portable zip): per-user Inno
+      # Setup install with Desktop + Start Menu shortcuts and an
+      # Installed-apps/uninstall entry, no admin prompt.
+      # Script: windows/installer/neonbell.iss
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          choco install innosetup --no-progress -y
+          $version = (Select-String -Path lib/constants/version.dart -Pattern "const appVersion = '(.+)';").Matches[0].Groups[1].Value
+          if (Test-Path signed-windows/NEONBELL.exe) { $src = "$PWD\signed-windows" } else { $src = "$PWD\build\windows\x64\runner\Release" }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$version" "/DSourceDir=$src" windows\installer\neonbell.iss
+          if (-not (Test-Path NEONBELL-windows-setup.exe)) { throw "Installer was not produced" }
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
         with:
-          name: NEONBELL-${{ matrix.platform }}
-          path: NEONBELL-${{ matrix.platform }}-x64.${{ matrix.platform == 'linux' && 'tar.gz' || 'zip' }}
+          name: NEONBELL-linux
+          path: NEONBELL-linux-x64.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: NEONBELL-windows
+          path: |
+            NEONBELL-windows-x64.zip
+            NEONBELL-windows-setup.exe
 
   release:
     name: Publish Release
@@ -168,5 +221,41 @@ jobs:
           body: |
             NEONBELL v${{ steps.version.outputs.version }} — Phonk only. Cowbell loud.
             Auto-built from commit ${{ github.sha }}.
-            Android: NEONBELL-android.apk · Windows: NEONBELL-windows-x64.zip · Linux: NEONBELL-linux-x64.tar.gz
+            Android: NEONBELL-android.apk · Windows: NEONBELL-windows-setup.exe (installer) or NEONBELL-windows-x64.zip (portable) · Linux: NEONBELL-linux-x64.tar.gz
           files: dist/*
+
+  readme-images:
+    # README binaries (icon + screenshots) travel as base64 text
+    # under tools/readme-images/ because pushes are text-only.
+    # Decode them into docs/ and commit back so the README renders
+    # on GitHub. [skip ci] prevents a release loop; runs only when
+    # the decoded files actually changed.
+    name: Sync README images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Decode README images and commit if changed
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib
+          pairs = [
+              ('tools/readme-images/icon.png.b64', 'docs/icon.png'),
+              ('tools/readme-images/home.jpg.b64', 'docs/screenshots/home.jpg'),
+              ('tools/readme-images/now-playing.jpg.b64', 'docs/screenshots/now-playing.jpg'),
+          ]
+          for src, dst in pairs:
+              data = base64.b64decode(pathlib.Path(src).read_bytes())
+              out = pathlib.Path(dst)
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_bytes(data)
+              print(dst, len(data))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/icon.png docs/screenshots/home.jpg docs/screenshots/now-playing.jpg
+          if git diff --cached --quiet; then
+            echo "README images already up to date."
+          else
+            git commit -m "Sync README images [skip ci]"
+            git push
+          fi
