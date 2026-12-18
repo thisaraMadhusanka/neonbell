@@ -593,8 +593,20 @@ class PlayerMoreMenu extends StatelessWidget {
         height: 46,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.08),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          // Darker fill + stronger rim: white-on-glass was invisible
+          // over the bright background (glass-on-glass).
+          color: Colors.black.withValues(alpha: 0.38),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.45),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: const Icon(
           FluentIcons.more_vertical_24_regular,

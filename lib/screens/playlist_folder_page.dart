@@ -75,9 +75,15 @@ class _PlaylistFolderPageState extends State<PlaylistFolderPage> {
             body: CustomScrollView(
               slivers: [
                 SliverAppBar(
-                  backgroundColor: Colors.transparent,
+                  backgroundColor: Colors.black.withValues(alpha: 0.45),
                   surfaceTintColor: Colors.transparent,
                   scrolledUnderElevation: 0,
+                  toolbarHeight: 72,
+                  shape: Border(
+                    bottom: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
                   pinned: true,
                   expandedHeight: 320,
                   flexibleSpace: FlexibleSpaceBar(

@@ -34,9 +34,16 @@ class PlaylistSliverAppBar extends StatelessWidget {
     final screenSize = MediaQuery.sizeOf(context);
 
     return SliverAppBar(
-      backgroundColor: Colors.transparent,
+      // Dark glass band so the pinned title stays clear when content
+      // (search pill, song rows) scrolls under it — transparent let
+      // text overlap unreadably (glass-on-glass).
+      backgroundColor: Colors.black.withValues(alpha: 0.45),
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
+      toolbarHeight: 72,
+      shape: Border(
+        bottom: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
       leading: leading,
       pinned: true,
       expandedHeight: screenSize.width > screenSize.height ? 380 : 340,

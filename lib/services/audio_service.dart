@@ -190,13 +190,25 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   // Derived player streams.
   late final Stream<PositionData> _positionDataStream =
-      Rx.combineLatest3<Duration, Duration, Duration?, PositionData>(
-        audioPlayer.positionStream,
-        audioPlayer.bufferedPositionStream,
-        audioPlayer.durationStream,
-        (position, bufferedPosition, duration) =>
-            PositionData(position, bufferedPosition, duration ?? Duration.zero),
-      ).distinct((prev, curr) {
+      Rx.merge<PositionData>([
+        Rx.combineLatest3<Duration, Duration, Duration?, PositionData>(
+          audioPlayer.positionStream,
+          audioPlayer.bufferedPositionStream,
+          audioPlayer.durationStream,
+          (position, bufferedPosition, duration) => PositionData(
+            position,
+            bufferedPosition,
+            duration ?? Duration.zero,
+          ),
+        ),
+        // Desktop (mpv): position events can stall while audio plays,
+        // leaving the progress bar stuck at 00:00. Sample the player
+        // position on a ticker while playing so the bar always moves.
+        Stream<PositionData>.periodic(
+          const Duration(milliseconds: 500),
+          (_) => currentPositionData,
+        ).where((_) => audioPlayer.playing),
+      ]).distinct((prev, curr) {
         return (prev.position - curr.position).abs() < _positionDataThreshold &&
             prev.duration == curr.duration &&
             (prev.bufferedPosition - curr.bufferedPosition).abs() <

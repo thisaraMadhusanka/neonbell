@@ -67,7 +67,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               final metadata = snapshot.data!;
               return Column(
                 children: [
-                  _buildAppBar(context, metadata),
+                  _buildAppBar(context, metadata, showMore: !isLargeScreen),
                   Expanded(
                     child: isLargeScreen
                         ? _DesktopLayout(
@@ -95,7 +95,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     );
   }
 
-  Widget _buildAppBar(BuildContext context, MediaItem metadata) {
+  Widget _buildAppBar(
+    BuildContext context,
+    MediaItem metadata, {
+    bool showMore = true,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
@@ -108,10 +112,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             onPressed: () => Navigator.pop(context),
           ),
           const Spacer(),
-          PlayerMoreMenu(
-            metadata: metadata,
-            lyricsController: _lyricsController,
-          ),
+          // Desktop: ⋮ lives at the top-right of the player column
+          // (above the Repeat button), not over the queue panel.
+          if (showMore)
+            PlayerMoreMenu(
+              metadata: metadata,
+              lyricsController: _lyricsController,
+            ),
         ],
       ),
     );
@@ -160,7 +167,14 @@ class _DesktopLayoutState extends State<_DesktopLayout> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
               children: [
-                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: PlayerMoreMenu(
+                    metadata: metadata,
+                    lyricsController: widget.lyricsController,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Expanded(
                   flex: 5,
                   child: Center(
