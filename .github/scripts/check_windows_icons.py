@@ -13,7 +13,7 @@ def main():
     resources = root / "windows/runner/resources"
     canonical = root / "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
     assert (resources / "app_icon.png").read_bytes() == canonical.read_bytes()
-    assert (executable.parent / "musify-icon.png").read_bytes() == canonical.read_bytes()
+    assert (executable.parent / "neonbell-icon.png").read_bytes() == canonical.read_bytes()
 
     ico = (resources / "app_icon.ico").read_bytes()
     reserved, kind, count = struct.unpack_from("<HHH", ico)

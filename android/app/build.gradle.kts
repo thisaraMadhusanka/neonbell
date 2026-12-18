@@ -68,15 +68,24 @@ android {
         }
     }
 
+    // NEONBELL release signing: own keystore from key.properties
+    // (local) or environment variables (CI secrets). When neither is
+    // present the release build falls back to the debug key so CI
+    // still produces an installable APK — but a debug-signed APK is
+    // what triggers Play Protect "unknown/harmful app" warnings, so
+    // public releases should always be signed with the real key.
+    // See docs/SECURITY.md. Never commit key.jks or key.properties.
+    val hasReleaseKeystore =
+        file("key.jks").exists() || System.getenv("KEYSTORE_PATH") != null
     signingConfigs {
         create("release") {
-            // From decoded key
-            storeFile = file("key.jks")
-
-            // From key.properties
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storePassword = keystoreProperties["storePassword"] as String?
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "key.jks")
+            keyAlias = (keystoreProperties["keyAlias"] as String?)
+                ?: System.getenv("KEY_ALIAS")
+            keyPassword = (keystoreProperties["keyPassword"] as String?)
+                ?: System.getenv("KEY_PASSWORD")
+            storePassword = (keystoreProperties["storePassword"] as String?)
+                ?: System.getenv("KEYSTORE_PASSWORD")
         }
     }
 
@@ -93,7 +102,11 @@ android {
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

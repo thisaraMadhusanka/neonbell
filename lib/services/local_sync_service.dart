@@ -39,7 +39,7 @@ import 'package:musify/services/local_sync/sync_security.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/platform_utils.dart';
 
-/// Another Musify instance that answered a discovery broadcast.
+/// Another NEONBELL instance that answered a discovery broadcast.
 class DiscoveredSyncDevice {
   const DiscoveredSyncDevice({
     required this.ip,
@@ -64,7 +64,7 @@ class PairedSyncDevice {
 
   factory PairedSyncDevice.fromMap(Map map) => PairedSyncDevice(
     deviceId: map['deviceId']?.toString() ?? '',
-    name: map['name']?.toString() ?? 'Musify',
+    name: map['name']?.toString() ?? 'NEONBELL',
     secret: map['secret']?.toString() ?? '',
   );
 
@@ -313,8 +313,8 @@ class LocalSyncService {
   int? get serverPort => _httpServer?.port;
 
   String get deviceName => isAndroidPlatform
-      ? 'Musify (Android $_shortId)'
-      : 'Musify (${Platform.localHostname})';
+      ? 'NEONBELL (Android $_shortId)'
+      : 'NEONBELL (${Platform.localHostname})';
 
   Future<void> initialise() async {
     if (_initialised || !isSupportedPlatform) return;
@@ -1935,7 +1935,7 @@ class LocalSyncService {
         )
         .take(_maxDiscoveryNameRunes);
     final cleaned = String.fromCharCodes(kept).trim();
-    return cleaned.isEmpty ? 'Musify' : cleaned;
+    return cleaned.isEmpty ? 'NEONBELL' : cleaned;
   }
 
   /// The limited broadcast plus each interface's /24 broadcast.

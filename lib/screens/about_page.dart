@@ -84,7 +84,7 @@ class AboutPage extends StatelessWidget {
                         ),
                       ),
                       child: const Text(
-                        'v$appVersion · build $neonbellBuild',
+                        appVersionLabel,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 15,

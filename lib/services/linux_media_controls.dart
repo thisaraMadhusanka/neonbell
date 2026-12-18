@@ -26,7 +26,7 @@ class LinuxMediaControls extends DBusObject {
     DBusClient? bus,
     String? name,
   }) : _bus = bus ?? DBusClient.session(),
-       name = name ?? 'org.mpris.MediaPlayer2.musify.instance$pid',
+       name = name ?? 'org.mpris.MediaPlayer2.neonbell.instance$pid',
        super(DBusObjectPath('/org/mpris/MediaPlayer2'));
 
   static const rootInterface = 'org.mpris.MediaPlayer2';
@@ -117,8 +117,8 @@ class LinuxMediaControls extends DBusObject {
     'CanQuit': const DBusBoolean(false),
     'CanRaise': DBusBoolean(raise != null),
     'HasTrackList': const DBusBoolean(false),
-    'Identity': const DBusString('Musify'),
-    'DesktopEntry': const DBusString('musify'),
+    'Identity': const DBusString('NEONBELL'),
+    'DesktopEntry': const DBusString('com.thisaramadhusanka.neonbell'),
     'SupportedUriSchemes': DBusArray.string([]),
     'SupportedMimeTypes': DBusArray.string([]),
   };

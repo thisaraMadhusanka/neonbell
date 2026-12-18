@@ -2,6 +2,7 @@
 
 #include <dwmapi.h>
 #include <flutter_windows.h>
+#include <windowsx.h>
 
 #include "resource.h"
 
@@ -51,6 +52,60 @@ void EnableFullDpiSupportIfAvailable(HWND hwnd) {
     enable_non_client_dpi_scaling(hwnd);
   }
   FreeLibrary(user32_module);
+}
+
+// NEONBELL frameless window: WM_NCCALCSIZE removes the native
+// caption bar (the app draws its own glass title bar), while
+// WS_OVERLAPPEDWINDOW keeps Aero snap, shadows and resize. The
+// Flutter child covers the whole client area, so it is subclassed
+// to return HTTRANSPARENT over the resize-border ring; the
+// top-level window then answers WM_NCHITTEST with the resize codes
+// and Windows runs the sizing loop on the top-level window.
+
+LONG ResizeBorderWidth(HWND hwnd) {
+  UINT dpi = GetDpiForWindow(hwnd);
+  if (dpi == 0) {
+    dpi = 96;
+  }
+  return MulDiv(8, static_cast<int>(dpi), 96);
+}
+
+LRESULT BorderHitTest(HWND hwnd, POINT point) {
+  if (IsZoomed(hwnd)) {
+    return HTCLIENT;
+  }
+  RECT rect;
+  GetWindowRect(hwnd, &rect);
+  const LONG border = ResizeBorderWidth(hwnd);
+  const bool left = point.x < rect.left + border;
+  const bool right = point.x >= rect.right - border;
+  const bool top = point.y < rect.top + border;
+  const bool bottom = point.y >= rect.bottom - border;
+  if (top && left) return HTTOPLEFT;
+  if (top && right) return HTTOPRIGHT;
+  if (bottom && left) return HTBOTTOMLEFT;
+  if (bottom && right) return HTBOTTOMRIGHT;
+  if (left) return HTLEFT;
+  if (right) return HTRIGHT;
+  if (top) return HTTOP;
+  if (bottom) return HTBOTTOM;
+  return HTCLIENT;
+}
+
+WNDPROC g_child_wndproc = nullptr;
+HWND g_parent_window = nullptr;
+
+LRESULT CALLBACK ChildWndProc(HWND hwnd,
+                              UINT message,
+                              WPARAM wparam,
+                              LPARAM lparam) {
+  if (message == WM_NCHITTEST && g_parent_window != nullptr) {
+    const POINT point = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+    if (BorderHitTest(g_parent_window, point) != HTCLIENT) {
+      return HTTRANSPARENT;
+    }
+  }
+  return CallWindowProc(g_child_wndproc, hwnd, message, wparam, lparam);
 }
 
 }  // namespace
@@ -160,6 +215,14 @@ bool Win32Window::Create(const std::wstring& title,
 
   UpdateTheme(window);
 
+  // Frameless (see WM_NCCALCSIZE): extending the frame by 1px at
+  // the bottom keeps the DWM drop shadow without a caption bar.
+  const MARGINS margins = {0, 0, 0, 1};
+  DwmExtendFrameIntoClientArea(window, &margins);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                   SWP_NOACTIVATE);
+
   return OnCreate();
 }
 
@@ -193,6 +256,31 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_NCCALCSIZE: {
+      // Client area = whole window (no native title bar). When
+      // maximized, inset by the frame thickness so content is not
+      // clipped off-screen.
+      RECT* rect = wparam == TRUE
+                       ? &reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam)->rgrc[0]
+                       : reinterpret_cast<RECT*>(lparam);
+      if (IsZoomed(hwnd)) {
+        const LONG frame_x =
+            GetSystemMetrics(SM_CXFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+        const LONG frame_y =
+            GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+        rect->left += frame_x;
+        rect->right -= frame_x;
+        rect->top += frame_y;
+        rect->bottom -= frame_y;
+      }
+      return 0;
+    }
+
+    case WM_NCHITTEST: {
+      const POINT point = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      return BorderHitTest(hwnd, point);
+    }
+
     case WM_DESTROY:
       window_handle_ = nullptr;
       Destroy();
@@ -255,6 +343,14 @@ Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {
 void Win32Window::SetChildContent(HWND content) {
   child_content_ = content;
   SetParent(content, window_handle_);
+
+  // Let resize-border hit tests fall through to the top-level
+  // window (see ChildWndProc above).
+  g_parent_window = window_handle_;
+  if (g_child_wndproc == nullptr) {
+    g_child_wndproc = reinterpret_cast<WNDPROC>(SetWindowLongPtr(
+        content, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(ChildWndProc)));
+  }
   RECT frame = GetClientArea();
 
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,

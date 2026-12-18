@@ -51,6 +51,24 @@ class JustAudioMediaKit extends JustAudioPlatform {
   /// [the related issue](https://github.com/Pato05/just_audio_media_kit/issues/11) for more information
   static bool prefetchPlaylist = false;
 
+  static JustAudioMediaKit? _instance;
+
+  /// The mpv audio filter chain last set through [setAudioFilter],
+  /// re-applied to players created afterwards.
+  static String? _audioFilter;
+
+  /// Sets the mpv `af` audio filter chain on every live player and
+  /// remembers it for players created later (the equalizer can be
+  /// configured before the first track creates a player). An empty
+  /// string clears the chain.
+  static Future<void> setAudioFilter(String filter) async {
+    _audioFilter = filter;
+    final players = _instance?._players.values.toList() ?? const [];
+    for (final player in players) {
+      await player.setAudioFilter(filter);
+    }
+  }
+
   static final _logger = Logger('JustAudioMediaKit');
   final _players = HashMap<String, MediaKitPlayer>();
 
@@ -84,7 +102,8 @@ class JustAudioMediaKit extends JustAudioPlatform {
 
   /// Registers the plugin with [JustAudioPlatform]
   static void registerWith() {
-    JustAudioPlatform.instance = JustAudioMediaKit();
+    _instance = JustAudioMediaKit();
+    JustAudioPlatform.instance = _instance!;
   }
 
   @override
@@ -100,6 +119,10 @@ class JustAudioMediaKit extends JustAudioPlatform {
     final player = MediaKitPlayer(request.id);
     _players[request.id] = player;
     await player.ready();
+    final filter = _audioFilter;
+    if (filter != null && filter.isNotEmpty) {
+      await player.setAudioFilter(filter);
+    }
     _logger.fine('player ready! (players: $_players)');
     return player;
   }

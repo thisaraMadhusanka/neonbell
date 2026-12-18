@@ -188,7 +188,7 @@ class SettingsPage extends StatelessWidget {
             'Check for updates',
             FluentIcons.arrow_sync_circle_24_regular,
             description:
-                'NEONBELL build $neonbellBuild — updates from '
+                'NEONBELL $appVersionLabel — updates from '
                 'our GitHub releases',
             backgroundColor: Colors.white.withValues(alpha: 0.08),
             iconColor: accent,
@@ -214,11 +214,7 @@ class SettingsPage extends StatelessWidget {
               : null,
           onTap: () => _showAccentColorPicker(context),
         ),
-        CustomBar(
-          context.l10n!.themeMode,
-          FluentIcons.weather_sunny_28_regular,
-          onTap: () => _showThemeModePicker(context),
-        ),
+        // NEONBELL is dark-only by design; no theme-mode picker.
         CustomBar(
           context.l10n!.language,
           FluentIcons.translate_24_regular,
@@ -229,7 +225,8 @@ class SettingsPage extends StatelessWidget {
           FluentIcons.music_note_1_24_regular,
           onTap: () => _showAudioQualityPicker(context),
         ),
-        if (isAndroidPlatform)
+        // Equalizer: Android hardware EQ + desktop mpv EQ.
+        if (isAndroidPlatform || isDesktopPlatform)
           CustomBar(
             context.l10n!.equalizer,
             FluentIcons.data_histogram_24_regular,
@@ -916,68 +913,6 @@ class SettingsPage extends StatelessWidget {
     );
     showToast(context, context.l10n!.accentChangeMsg);
     _closePicker(context);
-  }
-
-  void _showThemeModePicker(BuildContext context) {
-    final availableModes = [ThemeMode.system, ThemeMode.light, ThemeMode.dark];
-    final modeIcons = [
-      if (isDesktopPlatform)
-        FluentIcons.desktop_24_regular
-      else
-        FluentIcons.phone_24_regular,
-      FluentIcons.weather_sunny_24_regular,
-      FluentIcons.weather_moon_24_regular,
-    ];
-    final modeNames = [
-      context.l10n!.themeModeSystem,
-      context.l10n!.themeModeLight,
-      context.l10n!.themeModeDark,
-    ];
-
-    Widget buildModeBar(int index) {
-      final mode = availableModes[index];
-
-      return BottomSheetBar(
-        modeNames[index],
-        () {
-          addOrUpdateData<int>('settings', 'themeIndex', mode.index);
-          Musify.updateAppState(context, newThemeMode: mode);
-          _closePicker(context);
-        },
-        themeMode == mode,
-        icon: modeIcons[index],
-      );
-    }
-
-    if (isDesktopPlatform) {
-      _showPickerDialog(
-        context,
-        title: context.l10n!.themeMode,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var index = 0; index < availableModes.length; index++)
-              buildModeBar(index),
-          ],
-        ),
-      );
-      return;
-    }
-
-    showCustomBottomSheet(
-      context,
-      GlassContainer(
-        radius: 24,
-        padding: const EdgeInsets.all(8),
-        child: ListView.builder(
-          shrinkWrap: true,
-          physics: const BouncingScrollPhysics(),
-          padding: commonListViewBottomPadding,
-          itemCount: availableModes.length,
-          itemBuilder: (context, index) => buildModeBar(index),
-        ),
-      ),
-    );
   }
 
   void _showCountryPicker(BuildContext context) {

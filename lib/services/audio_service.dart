@@ -26,6 +26,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:musify/constants/clients.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/position_data.dart';
@@ -41,6 +42,25 @@ import 'package:musify/utilities/mediaitem.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/queue_entry_utils.dart';
 import 'package:rxdart/rxdart.dart';
+
+/// Platform-neutral equalizer bands for the equalizer page: Android
+/// reports its hardware bands, desktop (mpv) uses fixed octave bands.
+class EqualizerBands {
+  const EqualizerBands({
+    required this.frequencies,
+    required this.gains,
+    required this.minDecibels,
+    required this.maxDecibels,
+  });
+
+  /// Centre frequency of each band, in Hz.
+  final List<double> frequencies;
+
+  /// Current gain of each band, in dB.
+  final List<double> gains;
+  final double minDecibels;
+  final double maxDecibels;
+}
 
 class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   MusifyAudioHandler() {
@@ -93,6 +113,27 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   late final AudioPlayer audioPlayer;
   late final AndroidAutoBrowser _androidAutoBrowser;
   bool _equalizerInitialized = false;
+  Timer? _desktopEqualizerApplyTimer;
+
+  /// Desktop equalizer bands (mpv lavfi biquads, one octave wide).
+  static const List<double> desktopEqualizerFrequencies = [
+    31,
+    62,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
+  ];
+  static const double desktopEqualizerMinDecibels = -12;
+  static const double desktopEqualizerMaxDecibels = 12;
+
+  /// True where an equalizer backend exists: Android hardware EQ or
+  /// the desktop mpv filter chain. iOS has neither.
+  bool get equalizerSupported => _androidEqualizer != null || isDesktopPlatform;
   Future<bool>? _equalizerInitFuture;
   DateTime _equalizerRetryNotBefore = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -533,6 +574,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
       // Initialize equalizer once at startup
       unawaited(_ensureEqualizerConfigured());
+      if (isDesktopPlatform) {
+        unawaited(_applyDesktopEqualizer());
+      }
     } catch (e, stackTrace) {
       logger.log(
         'Error initializing audio session',
@@ -623,7 +667,88 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     }
   }
 
+  /// Bands for the equalizer page, or null when no backend is ready
+  /// (Android before playback starts, or iOS).
+  Future<EqualizerBands?> getEqualizerBands() async {
+    if (isDesktopPlatform) {
+      return EqualizerBands(
+        frequencies: desktopEqualizerFrequencies,
+        gains: _desktopEqualizerGains(),
+        minDecibels: desktopEqualizerMinDecibels,
+        maxDecibels: desktopEqualizerMaxDecibels,
+      );
+    }
+    final params = await getEqualizerParameters();
+    if (params == null) return null;
+    return EqualizerBands(
+      frequencies: params.bands.map((band) => band.centerFrequency).toList(),
+      gains: params.bands.map((band) => band.gain).toList(),
+      minDecibels: params.minDecibels,
+      maxDecibels: params.maxDecibels,
+    );
+  }
+
+  List<double> _desktopEqualizerGains() {
+    final saved = equalizerBandGains.value;
+    return List<double>.generate(
+      desktopEqualizerFrequencies.length,
+      (i) => i < saved.length
+          ? saved[i].clamp(
+              desktopEqualizerMinDecibels,
+              desktopEqualizerMaxDecibels,
+            )
+          : 0,
+    );
+  }
+
+  /// Pushes the saved desktop gains to mpv as a lavfi equalizer
+  /// chain (one biquad per non-flat band). Disabled or flat clears
+  /// the filter chain entirely, so playback is bit-identical.
+  Future<void> _applyDesktopEqualizer() async {
+    try {
+      final gains = _desktopEqualizerGains();
+      final filters = <String>[
+        if (equalizerEnabled.value)
+          for (var i = 0; i < gains.length; i++)
+            if (gains[i].abs() >= 0.05)
+              'equalizer=f=${desktopEqualizerFrequencies[i].round()}:width_type=o:width=1:g=${gains[i].toStringAsFixed(1)}',
+      ];
+      await JustAudioMediaKit.setAudioFilter(
+        filters.isEmpty ? '' : 'lavfi=[${filters.join(',')}]',
+      );
+    } catch (e, stackTrace) {
+      logger.log(
+        'Failed to apply desktop equalizer',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// Coalesces bursts (preset = one call per band) into one mpv
+  /// filter update.
+  void _scheduleDesktopEqualizerApply() {
+    _desktopEqualizerApplyTimer?.cancel();
+    _desktopEqualizerApplyTimer = Timer(
+      const Duration(milliseconds: 120),
+      () => unawaited(_applyDesktopEqualizer()),
+    );
+  }
+
+  void _saveEqualizerGains(List<double> gains) {
+    equalizerBandGains.value = gains;
+    unawaited(
+      addOrUpdateData<List<double>>('settings', 'equalizerBandGains', gains),
+    );
+  }
+
   Future<void> setEqualizerEnabled(bool enabled) async {
+    if (isDesktopPlatform) {
+      equalizerEnabled.value = enabled;
+      unawaited(addOrUpdateData<bool>('settings', 'equalizerEnabled', enabled));
+      await _applyDesktopEqualizer();
+      return;
+    }
     final equalizer = _androidEqualizer;
     if (equalizer == null) return;
 
@@ -643,6 +768,17 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   }
 
   Future<void> setEqualizerBandGain(int index, double gain) async {
+    if (isDesktopPlatform) {
+      if (index < 0 || index >= desktopEqualizerFrequencies.length) return;
+      final gains = _desktopEqualizerGains();
+      gains[index] = gain.clamp(
+        desktopEqualizerMinDecibels,
+        desktopEqualizerMaxDecibels,
+      );
+      _saveEqualizerGains(gains);
+      _scheduleDesktopEqualizerApply();
+      return;
+    }
     final equalizer = _androidEqualizer;
     if (equalizer == null) return;
 
@@ -673,6 +809,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   }
 
   Future<void> resetEqualizerBands() async {
+    if (isDesktopPlatform) {
+      _saveEqualizerGains(
+        List<double>.filled(desktopEqualizerFrequencies.length, 0),
+      );
+      _scheduleDesktopEqualizerApply();
+      return;
+    }
     final equalizer = _androidEqualizer;
     if (equalizer == null) return;
 
@@ -1632,7 +1775,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
     await playPlaylistSong(
       playlist: {
-        'title': 'Musify',
+        'title': 'NEONBELL',
         'source': 'system-recent',
         'list': [normalisedSong],
       },

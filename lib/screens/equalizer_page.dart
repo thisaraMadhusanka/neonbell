@@ -20,11 +20,11 @@
  */
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/audio_service.dart' show EqualizerBands;
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
@@ -37,7 +37,7 @@ class EqualizerPage extends StatefulWidget {
 }
 
 class _EqualizerPageState extends State<EqualizerPage> {
-  AndroidEqualizerParameters? _params;
+  EqualizerBands? _bands;
   List<double> _gains = [];
   bool _enabled = equalizerEnabled.value;
   bool _isLoading = true;
@@ -78,7 +78,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
 
   // Get preset gains for the current number of bands
   List<double> _getPresetGains(String preset) {
-    final bandCount = _params?.bands.length ?? 0;
+    final bandCount = _bands?.frequencies.length ?? 0;
     if (bandCount == 0) return [];
 
     // Normalize band index to 0-1 range for frequency distribution
@@ -157,13 +157,13 @@ class _EqualizerPageState extends State<EqualizerPage> {
 
   Future<void> _loadEqualizer() async {
     try {
-      final params = await audioHandler.getEqualizerParameters();
+      final bands = await audioHandler.getEqualizerBands();
       if (!mounted) return;
 
-      if (params != null) {
+      if (bands != null) {
         setState(() {
-          _params = params;
-          _gains = params.bands.map((band) => band.gain).toList();
+          _bands = bands;
+          _gains = List<double>.of(bands.gains);
           _enabled = equalizerEnabled.value;
           _isLoading = false;
         });
@@ -209,10 +209,10 @@ class _EqualizerPageState extends State<EqualizerPage> {
               tooltip: context.l10n!.equalizerResetBands,
               onPressed: () async {
                 await audioHandler.resetEqualizerBands();
-                final params = _params;
-                if (!mounted || params == null) return;
+                final bands = _bands;
+                if (!mounted || bands == null) return;
                 setState(() {
-                  _gains = List<double>.filled(params.bands.length, 0);
+                  _gains = List<double>.filled(bands.frequencies.length, 0);
                   _activePreset = null;
                 });
               },
@@ -221,7 +221,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : _params == null
+            : _bands == null
             ? Center(
                 child: Padding(
                   padding: commonSingleChildScrollViewPadding,
@@ -394,14 +394,15 @@ class _EqualizerPageState extends State<EqualizerPage> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Column(
-                            children: List.generate(_params!.bands.length, (
+                            children: List.generate(_bands!.frequencies.length, (
                               index,
                             ) {
-                              final band = _params!.bands[index];
+                              final frequency = _bands!.frequencies[index];
                               final gain = _gains[index];
-                              final min = _params!.minDecibels;
-                              final max = _params!.maxDecibels;
-                              final isLast = index == _params!.bands.length - 1;
+                              final min = _bands!.minDecibels;
+                              final max = _bands!.maxDecibels;
+                              final isLast =
+                                  index == _bands!.frequencies.length - 1;
 
                               return Padding(
                                 padding: EdgeInsets.only(
@@ -433,9 +434,7 @@ class _EqualizerPageState extends State<EqualizerPage> {
                                               MainAxisAlignment.spaceBetween,
                                           children: [
                                             Text(
-                                              _formatFrequency(
-                                                band.centerFrequency,
-                                              ),
+                                              _formatFrequency(frequency),
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .titleSmall

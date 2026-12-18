@@ -68,7 +68,7 @@ final usePureBlackColor = ValueNotifier<bool>(
 // NEONBELL: when true, home + search show phonk only; when false,
 // all songs (generic suggested/recommended home, unscoped search).
 final phonkOnly = ValueNotifier<bool>(
-  Hive.box('settings').get('phonkOnly', defaultValue: true),
+  Hive.box('settings').get('phonkOnly', defaultValue: false),
 );
 
 final offlineMode = ValueNotifier<bool>(
@@ -196,7 +196,7 @@ void reloadSettingsFromStorage() {
     'usePureBlackColor',
     defaultValue: false,
   );
-  phonkOnly.value = settings.get('phonkOnly', defaultValue: true);
+  phonkOnly.value = settings.get('phonkOnly', defaultValue: false);
   offlineMode.value = settings.get('offlineMode', defaultValue: false);
   wrappedEnabled.value = settings.get('wrappedEnabled', defaultValue: true);
   sponsorBlockSupport.value = settings.get(

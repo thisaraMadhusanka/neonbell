@@ -623,7 +623,7 @@ class _LocalSyncPageState extends State<LocalSyncPage> {
   Widget _buildStatus(BuildContext context, LocalSyncState state) {
     final theme = Theme.of(context);
     final l10n = context.l10n!;
-    final name = state.activeDevice?.name ?? 'Musify';
+    final name = state.activeDevice?.name ?? 'NEONBELL';
 
     switch (state.status) {
       case LocalSyncStatus.idle:
@@ -945,7 +945,10 @@ class _Pill extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
           ),
         ],
       ),

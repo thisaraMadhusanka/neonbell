@@ -167,7 +167,7 @@ class _RecapBrandHeader extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     const Text(
-                      'Musify',
+                      'NEONBELL',
                       maxLines: 1,
                       style: TextStyle(
                         color: Colors.white,

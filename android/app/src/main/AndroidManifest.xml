@@ -17,6 +17,7 @@
          falls back to the simulated beat. No audio is recorded or
          stored — only band levels are computed on-device. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- NEONBELL in-app update: install downloaded release APK -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

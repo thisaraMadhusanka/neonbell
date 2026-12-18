@@ -245,7 +245,7 @@ class _WrappedPageState extends State<WrappedPage> {
                     context,
                     key: _cardKeys[_index],
                     fileName:
-                        'musify-${summary.year}-wrapped-${_index + 1}.png',
+                        'neonbell-${summary.year}-wrapped-${_index + 1}.png',
                   )
                 : null,
             icon: const Icon(FluentIcons.share_24_regular),
@@ -397,7 +397,7 @@ class _StoryCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           const Text(
-                            'Musify',
+                            'NEONBELL',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,

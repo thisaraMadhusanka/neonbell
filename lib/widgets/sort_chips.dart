@@ -21,6 +21,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
+import 'package:musify/widgets/horizontal_wheel_scroll.dart';
 
 typedef SortTypeToStringConverter<T> = String Function(T type);
 typedef OnSortTypeSelected<T> = void Function(T type);
@@ -52,43 +53,49 @@ class SortChips<T extends Enum> extends StatelessWidget {
         ? Colors.black
         : Colors.white;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: sortTypes.map((type) {
-          final isSelected = currentSortType == type;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              selected: isSelected,
-              showCheckmark: false,
-              label: Text(
-                sortTypeToString(type),
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: isSelected
-                      ? onAccent
-                      : Colors.white.withValues(alpha: 0.85),
+    return HorizontalWheelScroll(
+      builder: (controller) => SingleChildScrollView(
+        controller: controller,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: sortTypes.map((type) {
+            final isSelected = currentSortType == type;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                selected: isSelected,
+                showCheckmark: false,
+                label: Text(
+                  sortTypeToString(type),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    color: isSelected
+                        ? onAccent
+                        : Colors.white.withValues(alpha: 0.85),
+                  ),
                 ),
+                backgroundColor: accent.withValues(alpha: 0.10),
+                selectedColor: accent,
+                side: BorderSide(
+                  color: accent.withValues(alpha: isSelected ? 0.55 : 0.30),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                onSelected: (_) {
+                  if (currentSortType == type) return;
+                  onSelected(type);
+                },
               ),
-              backgroundColor: accent.withValues(alpha: 0.10),
-              selectedColor: accent,
-              side: BorderSide(
-                color: accent.withValues(alpha: isSelected ? 0.55 : 0.30),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              onSelected: (_) {
-                if (currentSortType == type) return;
-                onSelected(type);
-              },
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }

@@ -401,6 +401,12 @@ class MediaKitPlayer extends AudioPlayerPlatform {
         .then((_) => ConcatenatingMoveResponse());
   }
 
+  /// Sets the mpv audio filter chain (`af` property), e.g. a lavfi
+  /// equalizer chain. An empty string clears all filters. Used by
+  /// NEONBELL for the desktop equalizer.
+  Future<void> setAudioFilter(String filter) =>
+      setProperty(_player, 'af', filter);
+
   /// Release the resources used by this player.
   Future<void> release() async {
     _logger.info('releasing player resources');

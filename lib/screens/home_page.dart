@@ -50,6 +50,7 @@ import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/async_loader.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/glass_container.dart';
+import 'package:musify/widgets/horizontal_wheel_scroll.dart';
 import 'package:musify/widgets/mini_player_bottom_space.dart';
 import 'package:musify/widgets/neonbell_background.dart';
 import 'package:musify/widgets/playlist_cube.dart';
@@ -448,38 +449,43 @@ class _HomePageState extends State<HomePage> {
     return DynamicAccentBuilder(
       builder: (context, accent) => SizedBox(
         height: 44,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          itemCount: PhonkCategories.all.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            final category = PhonkCategories.all[index];
-            final selected = category.label == _category.label;
-            return ChoiceChip(
-              label: Text(category.label),
-              selected: selected,
-              showCheckmark: false,
-              labelStyle: TextStyle(
-                color: selected
-                    ? (accent.computeLuminance() > 0.35
-                          ? Colors.black
-                          : Colors.white)
-                    : NeonBellColors.onSurface,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-              selectedColor: accent,
-              backgroundColor: Colors.white.withValues(alpha: 0.08),
-              side: BorderSide(
-                color: selected ? accent : Colors.white.withValues(alpha: 0.18),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
-              ),
-              onSelected: (_) => unawaited(_loadCategory(category)),
-            );
-          },
+        child: HorizontalWheelScroll(
+          builder: (controller) => ListView.separated(
+            controller: controller,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            itemCount: PhonkCategories.all.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final category = PhonkCategories.all[index];
+              final selected = category.label == _category.label;
+              return ChoiceChip(
+                label: Text(category.label),
+                selected: selected,
+                showCheckmark: false,
+                labelStyle: TextStyle(
+                  color: selected
+                      ? (accent.computeLuminance() > 0.35
+                            ? Colors.black
+                            : Colors.white)
+                      : NeonBellColors.onSurface,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+                selectedColor: accent,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                side: BorderSide(
+                  color: selected
+                      ? accent
+                      : Colors.white.withValues(alpha: 0.18),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                onSelected: (_) => unawaited(_loadCategory(category)),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -878,20 +884,23 @@ class _HomePageState extends State<HomePage> {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: playlistHeight),
       child: isLargeScreen
-          ? ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: itemsNumber,
-              itemBuilder: (context, index) {
-                final playlist = playlists[index];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: GestureDetector(
-                    onTap: () =>
-                        context.push('/home/playlist/${playlist['ytid']}'),
-                    child: PlaylistCube(playlist, size: playlistHeight),
-                  ),
-                );
-              },
+          ? HorizontalWheelScroll(
+              builder: (controller) => ListView.builder(
+                controller: controller,
+                scrollDirection: Axis.horizontal,
+                itemCount: itemsNumber,
+                itemBuilder: (context, index) {
+                  final playlist = playlists[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: GestureDetector(
+                      onTap: () =>
+                          context.push('/home/playlist/${playlist['ytid']}'),
+                      child: PlaylistCube(playlist, size: playlistHeight),
+                    ),
+                  );
+                },
+              ),
             )
           : CarouselView.weighted(
               flexWeights: const <int>[3, 2, 1],

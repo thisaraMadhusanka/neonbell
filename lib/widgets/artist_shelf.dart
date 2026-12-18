@@ -21,6 +21,7 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:musify/widgets/horizontal_wheel_scroll.dart';
 import 'package:musify/widgets/playlist_cube.dart';
 import 'package:musify/widgets/section_header.dart';
 
@@ -66,12 +67,15 @@ class ArtistShelf extends StatelessWidget {
           // A horizontal list has to be given a height, and the labels below
           // the artwork are as tall as the text scale makes them.
           height: cubeSize + _labelsHeight(context),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) =>
-                _buildCube(context, items[index], cubeSize),
+          child: HorizontalWheelScroll(
+            builder: (controller) => ListView.separated(
+              controller: controller,
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) =>
+                  _buildCube(context, items[index], cubeSize),
+            ),
           ),
         ),
       ],

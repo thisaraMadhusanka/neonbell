@@ -21,6 +21,7 @@
 
 import 'package:audio_service/audio_service.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
@@ -32,6 +33,7 @@ import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/utilities/flutter_bottom_sheet.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/utilities/mediaitem.dart';
+import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/playlist_dialogs.dart';
 import 'package:musify/widgets/glass_container.dart';
 import 'package:musify/widgets/queue_list_view.dart';
@@ -173,6 +175,16 @@ class _BottomActionsRowState extends State<BottomActionsRow> {
               tooltip: l10n.makeOffline,
             ),
           _buildSleepTimerButton(context, colorScheme, responsiveIconSize),
+          // Equalizer entry (Android + desktop; iOS has no backend).
+          if (isAndroidPlatform || isDesktopPlatform)
+            _buildSimpleActionButton(
+              context: context,
+              icon: FluentIcons.data_histogram_24_regular,
+              colorScheme: colorScheme,
+              size: responsiveIconSize,
+              onPressed: () => context.push('/settings/equalizer'),
+              tooltip: l10n.equalizer,
+            ),
           if (!offlineMode.value && !isRadioStation && !isLocalFile)
             _buildSimpleActionButton(
               context: context,

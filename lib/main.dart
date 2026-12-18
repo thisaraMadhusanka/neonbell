@@ -56,6 +56,8 @@ import 'package:musify/utilities/language_utils.dart';
 import 'package:musify/utilities/platform_utils.dart';
 import 'package:musify/utilities/playlist_utils.dart';
 import 'package:musify/utilities/sharing_intent.dart';
+import 'package:musify/widgets/horizontal_wheel_scroll.dart';
+import 'package:musify/widgets/windows_title_bar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
@@ -101,10 +103,17 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
   /// restarts AnimatedTheme's tween and rebuilds every Theme dependent.
   DynamicPalette? _themedPalette;
   ThemeData? _cachedTheme;
+  bool? _themedPureBlack;
+  Brightness? _themedBrightness;
 
   ThemeData _themeFor(DynamicPalette palette) {
-    if (_cachedTheme == null || _themedPalette != palette) {
+    if (_cachedTheme == null ||
+        _themedPalette != palette ||
+        _themedPureBlack != usePureBlackColor.value ||
+        _themedBrightness != brightness) {
       _themedPalette = palette;
+      _themedPureBlack = usePureBlackColor.value;
+      _themedBrightness = brightness;
       _cachedTheme = getAppTheme(
         ColorScheme.fromSeed(seedColor: palette.accent, brightness: brightness),
         palette: palette,
@@ -296,6 +305,21 @@ class _MusifyState extends State<Musify> with WidgetsBindingObserver {
           ),
           child: MaterialApp.router(
             title: 'NEONBELL',
+            // Desktop: mouse/trackpad drag-scroll everywhere.
+            scrollBehavior: const NeonBellScrollBehavior(),
+            // Windows is frameless natively; the app draws its own
+            // glass title bar. Other platforms keep native chrome.
+            builder: (context, child) {
+              if (!isWindowsPlatform || child == null) {
+                return child ?? const SizedBox.shrink();
+              }
+              return Column(
+                children: [
+                  const NeonBellWindowsTitleBar(),
+                  Expanded(child: child),
+                ],
+              );
+            },
             debugShowCheckedModeBanner: false,
             themeMode: ThemeMode.dark,
             darkTheme: theme,
@@ -372,7 +396,7 @@ Future<void> initialisation() async {
         builder: MusifyAudioHandler.new,
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'com.gokadzev.musify',
-          androidNotificationChannelName: 'Musify',
+          androidNotificationChannelName: 'NEONBELL',
           androidNotificationIcon: 'drawable/ic_launcher_foreground',
           androidShowNotificationBadge: true,
           androidStopForegroundOnPause: false,
@@ -393,7 +417,7 @@ Future<void> initialisation() async {
       );
     } else {
       // Use the desktop audio backend without mobile service plugins.
-      JustAudioMediaKit.title = 'Musify';
+      JustAudioMediaKit.title = 'NEONBELL';
       JustAudioMediaKit.ensureInitialized();
       audioHandler = MusifyAudioHandler();
     }

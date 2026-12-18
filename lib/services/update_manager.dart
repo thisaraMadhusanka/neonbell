@@ -52,10 +52,10 @@ const _snoozeDuration = Duration(hours: 24);
 
 /// NEONBELL in-app update check against our own GitHub releases.
 ///
-/// Auto (launch): throttled to once/6h, snoozed per build for 24h
+/// Auto (launch): throttled to once/6h, snoozed per version for 24h
 /// after dismiss, silent on failure. Manual (Settings): bypasses
 /// throttle/snooze and reports up-to-date / errors.
-/// A newer build shows a glass snackbar toast; tapping Update
+/// A newer version shows a glass snackbar toast; tapping Update
 /// downloads the APK in-app with progress and opens the Android
 /// installer (desktop: opens the release asset).
 Future<void> checkAppUpdates({
@@ -83,17 +83,17 @@ Future<void> checkAppUpdates({
     }
     final release = json.decode(res.body) as Map<String, dynamic>;
     final tag = (release['tag_name'] ?? '').toString();
-    final latestBuild = int.tryParse(tag.replaceFirst('build-', ''));
-    if (latestBuild == null || latestBuild <= neonbellBuild) {
+    final latest = NeonbellVersion.tryParseTag(tag);
+    if (latest == null || latest <= currentNeonbellVersion) {
       if (manual && context != null && context.mounted) {
-        _toast(context, 'NEONBELL build $neonbellBuild — up to date');
+        _toast(context, 'NEONBELL $appVersionLabel — up to date');
       }
       return;
     }
     if (!manual) {
-      final snoozedBuild = await getData('settings', 'updateSnoozedBuild');
+      final snoozedVersion = await getData('settings', 'updateSnoozedVersion');
       final snoozeUntil = await getData('settings', 'updateSnoozeUntilMs');
-      if (snoozedBuild == latestBuild &&
+      if (snoozedVersion == latest.identity &&
           snoozeUntil is int &&
           now < snoozeUntil) {
         return;
@@ -112,22 +112,25 @@ Future<void> checkAppUpdates({
         duration: const Duration(seconds: 30),
         showCloseIcon: true,
         content: Text(
-          'NEONBELL build $latestBuild available '
-          '(you have build $neonbellBuild)$summary',
+          latest.label == appVersionLabel
+              ? 'A newer NEONBELL ${latest.label} update is '
+                    'available$summary'
+              : 'NEONBELL ${latest.label} available '
+                    '(you have $appVersionLabel)$summary',
         ),
         action: SnackBarAction(
           label: 'Update',
-          onPressed: () => _downloadAndInstall(ctx, release, latestBuild),
+          onPressed: () => _downloadAndInstall(ctx, release, latest),
         ),
       ),
     );
     unawaited(
       controller.closed.then((reason) async {
         if (reason != SnackBarClosedReason.action) {
-          await addOrUpdateData<int>(
+          await addOrUpdateData<String>(
             'settings',
-            'updateSnoozedBuild',
-            latestBuild,
+            'updateSnoozedVersion',
+            latest.identity,
           );
           await addOrUpdateData<int>(
             'settings',
@@ -155,7 +158,7 @@ void _toast(BuildContext context, String text) {
 Future<void> _downloadAndInstall(
   BuildContext context,
   Map<String, dynamic> release,
-  int build,
+  NeonbellVersion version,
 ) async {
   final url = neonbellDownloadUrl(release);
   if (!isAndroidPlatform) {
@@ -179,7 +182,7 @@ Future<void> _downloadAndInstall(
           ),
           const SizedBox(height: 16),
           Text(
-            'Downloading NEONBELL build $build…',
+            'Downloading NEONBELL ${version.label}…',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
@@ -210,7 +213,7 @@ Future<void> _downloadAndInstall(
   );
   try {
     final dir = await getApplicationSupportDirectory();
-    final file = File('${dir.path}/NEONBELL-build-$build.apk');
+    final file = File('${dir.path}/NEONBELL-${version.label}.apk');
     final client = http.Client();
     try {
       final response = await client.send(http.Request('GET', Uri.parse(url)));
@@ -317,27 +320,14 @@ void showUpdateCheckDialog(BuildContext context) {
   );
 }
 
-bool isLatestVersionHigher(String appVersion, String latestVersion) {
-  final parsedAppVersion = appVersion.split('.');
-  final parsedAppLatestVersion = latestVersion.split('.');
-  final length = parsedAppVersion.length > parsedAppLatestVersion.length
-      ? parsedAppVersion.length
-      : parsedAppLatestVersion.length;
-  for (var i = 0; i < length; i++) {
-    final value1 = i < parsedAppVersion.length
-        ? int.parse(parsedAppVersion[i])
-        : 0;
-    final value2 = i < parsedAppLatestVersion.length
-        ? int.parse(parsedAppLatestVersion[i])
-        : 0;
-    if (value2 > value1) {
-      return true;
-    } else if (value2 < value1) {
-      return false;
-    }
-  }
-
-  return false;
+/// Whether [latestVersion] (a release tag or version string, in
+/// either the `v1.1.0+9` or legacy `build-8` scheme) is newer than
+/// [currentVersion]. Semantic version compared first, then build.
+bool isLatestVersionHigher(String currentVersion, String latestVersion) {
+  final current = NeonbellVersion.tryParseTag(currentVersion);
+  final latest = NeonbellVersion.tryParseTag(latestVersion);
+  if (current == null || latest == null) return false;
+  return latest > current;
 }
 
 Future<String> getCPUArchitecture() async {

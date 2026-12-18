@@ -219,7 +219,7 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
           ? () => shareRecapImage(
               context,
               key: shareKey,
-              fileName: 'musify-$monthKey-recap.png',
+              fileName: 'neonbell-$monthKey-recap.png',
             )
           : null,
       child: Column(
@@ -255,7 +255,7 @@ class _TimeMachinePageState extends State<TimeMachinePage> {
           ? () => shareRecapImage(
               context,
               key: _yearShareKey,
-              fileName: 'musify-$year-recap.png',
+              fileName: 'neonbell-$year-recap.png',
             )
           : null,
       child: Column(
