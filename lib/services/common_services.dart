@@ -112,7 +112,9 @@ void reloadSongLibraryStateFromStorage() {
 // the log ends in RequestLimitExceeded, and repeating ten
 // client requests per song only deepens IP rate limiting; the
 // caller surfaces the failure and home falls back to preview.
-const Duration _manifestClientTimeout = Duration(seconds: 9);
+const Duration _manifestClientTimeout = Duration(
+  seconds: 30,
+); // Musify original
 const Duration _proxyManifestTimeout = Duration(seconds: 4);
 // googlevideo URLs live ~6h (expire param); trust the cache
 // for 5h instead of 1h — every re-resolve is another player

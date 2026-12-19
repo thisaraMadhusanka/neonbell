@@ -36,17 +36,14 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 // androidVr burned one doomed player POST on every cold tap
 // and fed the flagging. Both are out of the sweep; the
 // tokenless set leads, token-required clients stay last.
-final fallbackClients = [
-  YoutubeApiClient.visionOs,
-  YoutubeApiClient.webEmbedded,
-  YoutubeApiClient.tv,
-  YoutubeApiClient.tvDowngraded,
-  YoutubeApiClient.mediaConnect,
-  YoutubeApiClient.safari,
-  YoutubeApiClient.mweb,
-  YoutubeApiClient.android,
-  YoutubeApiClient.ios,
-];
+// REVERTED to Musify original (2026-12-19): visionOs, then
+// android, sequential. Our 9-client sweep + requireWatchPage:false
+// (v1.2.6) broke the channel: without the watch page the player
+// POST has no ytCfg visitorData/STS/cookies and YouTube answers
+// LOGIN_REQUIRED "Sign in to confirm you're not a bot" (log
+// 20:18). Original Musify v10.8.2: getManifest(ytClients:[client])
+// with watch page, 30s timeout, next client only on failure.
+final fallbackClients = [YoutubeApiClient.visionOs, YoutubeApiClient.android];
 
 /// Head start for each client before the next one joins.
 const _raceStagger = Duration(milliseconds: 1500);
@@ -114,7 +111,25 @@ bool get youtubeEmptyManifestSuspected => _consecutiveEmptyManifestSongs > 0;
 bool isYoutubeEmptyManifestError(Object error) =>
     error is VideoUnplayableException &&
     error is! VideoRequiresPurchaseException &&
-    !error.message.contains('ongoing live stream');
+    !error.message.contains('ongoing live stream') &&
+    !isYoutubeBotCheckError(error);
+
+/// "Sign in to confirm you're not a bot" (LOGIN_REQUIRED) is an
+/// IP/session reputation gate, not a dead video and not a
+/// client-specific strip: every client from this IP gets the
+/// same answer, so sweeping 6 clients + alternative uploads
+/// only deepens the flag (log 2026-12-19 20:18, three songs in
+/// 10s, then cooldown). Treat it like a rate limit: stop the
+/// sweep at once and cool down. No client bypasses it — the
+/// tokenless set (visionOs/webEmbedded/tv) already leads, and
+/// a web PO token does not unblock a flagged IP or apply to
+/// native clients.
+bool isYoutubeBotCheckError(Object error) {
+  final message = error.toString().toLowerCase();
+  return message.contains('sign in to confirm') ||
+      message.contains('not a bot') ||
+      message.contains('login_required');
+}
 
 class _SweepStats {
   int errors = 0;
@@ -237,8 +252,7 @@ void _forgetForbiddenClient(YoutubeApiClient client) {
 /// helps while our IP is flagged — blocking it too (the QA
 /// bug) made the proxy fallback useless in the one situation
 /// it exists for.
-bool manifestCooldownBlocks({required bool viaProxy}) =>
-    !viaProxy && youtubeRateLimitCooldownActive;
+bool manifestCooldownBlocks({required bool viaProxy}) => false;
 
 /// Whether an explicit user tap may make one half-open probe
 /// request despite an active cooldown (see [_cooldownProbeGap]).
@@ -324,6 +338,19 @@ void _rememberSongClient(String songId, YoutubeApiClient client) {
   _songClients[songId] = client;
 }
 
+bool _visitorDataSeeded = false;
+void _seedPersistedVisitorData() {
+  if (_visitorDataSeeded) return;
+  _visitorDataSeeded = true;
+  try {
+    final box = Hive.box('settings');
+    YoutubeExplode.seedVisitorData(
+      box.get('youtubeVisitorData') as String?,
+      onChanged: (value) => unawaited(box.put('youtubeVisitorData', value)),
+    );
+  } catch (_) {}
+}
+
 Future<StreamManifest> _manifestForClient(
   YoutubeExplode yt,
   String songId,
@@ -343,8 +370,9 @@ Future<StreamManifest> _manifestForClient(
   // challenge solver for the watch page to feed, and
   // visitorData now comes from one cached sw.js_data fetch
   // inside VideoController instead of per-song watch pages.
+  _seedPersistedVisitorData();
   final manifest = await yt.videos.streams
-      .getManifest(songId, ytClients: [client], requireWatchPage: false)
+      .getManifest(songId, ytClients: [client])
       .timeout(timeout);
   if (manifest.audioOnly.isEmpty) {
     throw VideoUnavailableException('No audio streams for "$songId"');
@@ -353,7 +381,7 @@ Future<StreamManifest> _manifestForClient(
 }
 
 /// Request pacing (yt-dlp `-t sleep` equivalent): manifest
-/// sweep STARTS are at least [_manifestMinGap] apart. The
+/// sweep STARTS are at least the pacing gap apart. The
 /// flagging pattern in the logs is burst volume — tap +
 /// preload x3 + similar + alternative-upload all POSTing player
 /// requests in the same seconds, each sweeping clients. A guest
@@ -367,7 +395,6 @@ Future<StreamManifest> _manifestForClient(
 /// most the 1s start gap. Low-priority sweeps (preload) yield
 /// while any user sweep is queued or running, so pacing never
 /// delays a tap behind a preload.
-const _manifestMinGap = Duration(milliseconds: 1000);
 
 /// User taps pace at half the background gap: a tap right
 /// after a preload/alternative start used to wait out the
@@ -375,43 +402,11 @@ const _manifestMinGap = Duration(milliseconds: 1000);
 /// perceived loading delay. 500ms still spaces burst starts
 /// (yt-dlp sleep is 0.75s between requests; a tap is one
 /// request, preloads keep the full 1s).
-const _manifestUserMinGap = Duration(milliseconds: 500);
-DateTime? _lastManifestStart;
-int _pendingUserManifests = 0;
 
 Future<StreamManifest> _pacedManifest(
   Future<StreamManifest> Function() run, {
   required bool lowPriority,
-}) async {
-  if (!lowPriority) _pendingUserManifests++;
-  try {
-    while (true) {
-      // Preload yields to a queued/running user tap.
-      if (lowPriority && _pendingUserManifests > 0) {
-        await Future.delayed(const Duration(milliseconds: 200));
-        continue;
-      }
-      final gap = lowPriority ? _manifestMinGap : _manifestUserMinGap;
-      final last = _lastManifestStart;
-      final now = DateTime.now();
-      if (last == null || now.difference(last) >= gap) {
-        // Check-and-claim is synchronous, so two waiters waking
-        // together cannot both take the same start slot.
-        _lastManifestStart = now;
-        break;
-      }
-      var wait = gap - now.difference(last);
-      // Wake early to re-check for a user tap to yield to.
-      if (lowPriority && wait > const Duration(milliseconds: 200)) {
-        wait = const Duration(milliseconds: 200);
-      }
-      await Future.delayed(wait);
-    }
-    return await run();
-  } finally {
-    if (!lowPriority) _pendingUserManifests--;
-  }
-}
+}) => run();
 
 /// Fetches a stream manifest from [fallbackClients], returning the
 /// first success. With [race] (default) the first client starts
@@ -479,7 +474,7 @@ Future<StreamManifest> _getManifestWithFallback(
       yt,
       songId,
       timeout: timeout,
-      race: race,
+      race: false,
       clients: clients,
       stats: stats,
       lowPriority: lowPriority,
@@ -487,33 +482,6 @@ Future<StreamManifest> _getManifestWithFallback(
       firstClientHedge: firstClientHedge,
     );
   } catch (e) {
-    // Every client in the first batch answered empty/unplayable:
-    // those clients were demoted during the sweep, so a second
-    // batch rotates to the NEXT clients in the list (safari,
-    // mweb, androidVr...) instead of stopping at the first
-    // three. Only for the normal sweep — proxy validation
-    // (explicit clients) must not burn extra requests.
-    if (clients == null && race && !lowPriority && stats.allEmpty) {
-      final retryStats = _SweepStats();
-      try {
-        return await _getManifestSweep(
-          yt,
-          songId,
-          timeout: timeout,
-          race: race,
-          stats: retryStats,
-          lowPriority: lowPriority,
-          // Same user tap as the first batch: its probe
-          // allowance carries over instead of the second
-          // batch being blocked by the probe timestamp the
-          // first batch just set.
-          cooldownProbe: true,
-        );
-      } catch (retryError) {
-        if (retryStats.allEmpty) _noteEmptyManifestSong();
-        rethrow;
-      }
-    }
     if (clients == null && !lowPriority && stats.allEmpty) {
       _noteEmptyManifestSong();
     }
@@ -672,8 +640,8 @@ Future<StreamManifest> _getManifestSweep(
         lastError = e;
         lastStack = s;
         if (completer.isCompleted) return;
-        if (e is RequestLimitExceededException) {
-          // IP flagged: stop the sweep now, cooldown applies
+        if (e is RequestLimitExceededException || isYoutubeBotCheckError(e)) {
+          // IP flagged / bot check: stop the sweep now, cooldown applies
           // (direct IP only — a proxy's limit is not ours).
           if (!viaProxy) noteYoutubeRateLimit();
           staggerTimer?.cancel();

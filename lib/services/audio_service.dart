@@ -984,6 +984,37 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     }
   }
 
+  /// Emit a non-loading playback state after a failed load.
+  /// The optimistic loading state is not backed by the player,
+  /// so _updatePlaybackState's change detection can see "no
+  /// change" (player already paused/idle) and leave the UI
+  /// spinner + disabled play button stuck forever (user log
+  /// 2026-12-19 20:18: bot-check failure, loading never ended).
+  void _resetLoadingState() {
+    final playerState = audioPlayer.processingState;
+    playbackState.add(
+      PlaybackState(
+        controls: _controls(false),
+        systemActions: const {
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+        },
+        androidCompactActionIndices: const [0, 1, 3],
+        processingState:
+            playerState == ProcessingState.loading ||
+                playerState == ProcessingState.buffering
+            ? AudioProcessingState.idle
+            : (_processingStateMap[playerState] ?? AudioProcessingState.idle),
+        updatePosition: audioPlayer.position,
+        bufferedPosition: audioPlayer.bufferedPosition,
+        speed: audioPlayer.speed,
+        queueIndex: _hasCurrentQueueIndex ? _currentQueueIndex : null,
+        updateTime: DateTime.now(),
+      ),
+    );
+  }
+
   void _handleProcessingStateChange(ProcessingState state) {
     try {
       if (state == ProcessingState.completed) {
@@ -1048,6 +1079,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       // Cooldown is not a song error: no auto-skip storm, stay put.
       logger.log('Playback paused: YouTube rate-limit cooldown active.');
       _lastError = null;
+      _resetLoadingState();
       unawaited(pause());
       return;
     }
@@ -1074,6 +1106,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
     if (_consecutiveErrors >= _maxConsecutiveErrors) {
       logger.log('Max consecutive errors reached. Stopping playback.');
+      _resetLoadingState();
       unawaited(stop());
       return;
     }
@@ -1090,6 +1123,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       });
     } else {
       _lastError = null;
+      _resetLoadingState();
     }
   }
 
@@ -1747,6 +1781,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       if (currentTransitionId == _currentLoadingTransitionId) {
         _currentLoadingIndex = -1;
         _currentLoadingTransitionId = -1;
+        // Failed load: never leave the optimistic loading
+        // spinner up (retry-skip will emit its own loading).
+        if (!started) _resetLoadingState();
       }
     }
     return started;

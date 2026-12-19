@@ -44,24 +44,21 @@ class VideoController {
           }
         }
     };
-    // visitorData for EVERY client, not just IOS: it is the
-    // signed-out visitor token Metrolist/InnerTune persist to
-    // satisfy YouTube's bot check without login. It used to
-    // arrive via a per-song watch-page fetch; that page is
-    // the bot-wall surface and its failure ("Video 'x' is
-    // unavailable" on a consent/bot page) blocked every song
-    // before the player POST. One cached sw.js_data fetch
-    // per app run replaces it. Fail-soft: no token is better
-    // than no manifest attempt.
+    // Musify original: visitorData only for IOS; other clients
+    // get visitor identity from the watch page ytCfg/cookies.
+    // Injecting a sw.js_data identity into visionOs/android
+    // mismatched the watch-page session and fed bot checks.
     String? visitorData;
-    try {
-      visitorData = await _extractVisitorData(httpClient, client)
-          .timeout(const Duration(seconds: 4));
-    } catch (_) {
-      visitorData = null;
-    }
-    if (visitorData != null && visitorData.isNotEmpty) {
-      body['context']!['client']!['visitorData'] = visitorData;
+    if (body['context']!['client']['clientName'] == 'IOS') {
+      try {
+        visitorData = await _extractVisitorData(httpClient, client)
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        visitorData = null;
+      }
+      if (visitorData != null && visitorData.isNotEmpty) {
+        body['context']!['client']!['visitorData'] = visitorData;
+      }
     }
 
     final content = await httpClient.postString(
@@ -93,6 +90,22 @@ class VideoController {
   // concurrent taps into one sw.js_data request.
   static String? _visitorData;
   static Future<String>? _visitorDataInFlight;
+  static void Function(String)? onVisitorDataChanged;
+
+  /// Seed a persisted visitor identity (Metrolist/InnerTune
+  /// persist visitorData across launches; a fresh identity
+  /// every launch looks like a new bot session). [onChanged]
+  /// fires when a fresh token is fetched so the app can store
+  /// it. Seeding never overwrites an identity already in use.
+  static void seedVisitorData(
+    String? value, {
+    void Function(String)? onChanged,
+  }) {
+    if (onChanged != null) onVisitorDataChanged = onChanged;
+    if (_visitorData == null && value != null && value.isNotEmpty) {
+      _visitorData = value;
+    }
+  }
 
   Future<String> _extractVisitorData(
       YoutubeHttpClient http, YoutubeApiClient client) {
@@ -121,6 +134,10 @@ class VideoController {
     final data = json.decode(response) as List<dynamic>;
     final value = data[0][2][0][0][13];
 
-    return _visitorData = value;
+    _visitorData = value;
+    try {
+      onVisitorDataChanged?.call(value);
+    } catch (_) {}
+    return value;
   }
 }

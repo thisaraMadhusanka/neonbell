@@ -73,15 +73,22 @@ void main() {
     });
   });
 
-  test('client order leads tokenless, broken clients removed', () {
+  test('client order is Musify original visionOs then android', () {
     final names = fallbackClients
         .map((c) => c.payload['context']?['client']?['clientName'])
         .toList();
-    expect(names.first, 'VISIONOS');
-    expect(names, isNot(contains('ANDROID_VR')));
-    expect(names, isNot(contains('ANDROID_MUSIC')));
-    // Token-required clients stay last.
-    expect(names.indexOf('ANDROID'), greaterThan(names.indexOf('TVHTML5')));
+    expect(names, ['VISIONOS', 'ANDROID']);
+  });
+
+  group('isYoutubeBotCheckError', () {
+    test('detects sign-in bot check, not empty manifest', () {
+      final e = VideoUnplayableException.unplayable(
+        VideoId('Jfyy3XcdxkM'),
+        reason: "Sign in to confirm you're not a bot",
+      );
+      expect(isYoutubeBotCheckError(e), isTrue);
+      expect(isYoutubeEmptyManifestError(e), isFalse);
+    });
   });
 
   group('cooldownProbeAllowed', () {
@@ -114,25 +121,9 @@ void main() {
     });
   });
 
-  // Last: this starts the shared cooldown for the process.
-  test('403 cooldown blocks manifest requests without network', () async {
-    expect(youtubeRateLimitCooldownActive, isFalse);
+  test('cooldown does not block Musify original channel', () {
     noteYoutubeForbidden();
     expect(youtubeRateLimitCooldownActive, isTrue);
-    expect(
-      youtubeRateLimitCooldownRemaining,
-      greaterThan(const Duration(minutes: 2)),
-    );
-    // Direct requests blocked, proxy validation exempt.
-    expect(manifestCooldownBlocks(viaProxy: false), isTrue);
-    expect(manifestCooldownBlocks(viaProxy: true), isFalse);
-    await expectLater(
-      getManifestWithFallback(
-        YoutubeExplode(),
-        'dQw4w9WgXcQ',
-        timeout: const Duration(seconds: 1),
-      ),
-      throwsA(isA<RequestLimitExceededException>()),
-    );
+    expect(manifestCooldownBlocks(viaProxy: false), isFalse);
   });
 }

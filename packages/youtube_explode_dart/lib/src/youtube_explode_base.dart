@@ -4,6 +4,7 @@ import 'reverse_engineering/challenges/js_challenge.dart';
 import 'reverse_engineering/youtube_http_client.dart';
 import 'search/search_client.dart';
 import 'videos/video_client.dart';
+import 'videos/video_controller.dart';
 
 /// Library entry point.
 class YoutubeExplode {
@@ -34,6 +35,14 @@ class YoutubeExplode {
     channels = ChannelClient(_httpClient);
     search = SearchClient(_httpClient);
   }
+
+  /// Seed/persist the signed-out visitor identity used for
+  /// player requests (see VideoController.seedVisitorData).
+  static void seedVisitorData(
+    String? value, {
+    void Function(String)? onChanged,
+  }) =>
+      VideoController.seedVisitorData(value, onChanged: onChanged);
 
   /// Closes the HttpClient assigned to this [YoutubeHttpClient].
   /// Should be called after this is not used anymore.
