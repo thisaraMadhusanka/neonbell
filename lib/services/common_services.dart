@@ -112,8 +112,8 @@ void reloadSongLibraryStateFromStorage() {
 // the log ends in RequestLimitExceeded, and repeating ten
 // client requests per song only deepens IP rate limiting; the
 // caller surfaces the failure and home falls back to preview.
-const Duration _manifestClientTimeout = Duration(seconds: 12);
-const Duration _proxyManifestTimeout = Duration(seconds: 8);
+const Duration _manifestClientTimeout = Duration(seconds: 9);
+const Duration _proxyManifestTimeout = Duration(seconds: 4);
 // googlevideo URLs live ~6h (expire param); trust the cache
 // for 5h instead of 1h — every re-resolve is another player
 // POST toward the flagging limit. A URL that dies early is
@@ -129,7 +129,11 @@ const Duration _urlExpiryMargin = Duration(minutes: 15);
 /// AFTER the direct sweep fails — a different IP is exactly
 /// what helps when our IP is flagged/cooldown. Preloads never
 /// use the fallback: background songs must not burn proxy
-/// validations. Fallback is hard-capped at 8s.
+/// validations. Default OFF since 2026-12-19 (dead-proxy
+/// validation was delaying every failure); when a user does
+/// enable it, the fallback is hard-capped at 4s and a circuit
+/// breaker in ProxyManager stops repeat attempts after a
+/// fully-dead proxy race.
 Future<StreamManifest?> _fetchStreamManifest(
   String songId, {
   bool lowPriority = false,
@@ -213,7 +217,11 @@ Future<List> fetchSongsList(String searchQuery) async {
   if (youtubeRateLimitCooldownActive) return [];
   try {
     // If not in cache, perform the search
-    final List<Video> searchResults = await ytClient.search.search(searchQuery);
+    // Bounded: an unbounded search hung the tap (home resolve
+    // and alternative-upload both await this) on slow data.
+    final List<Video> searchResults = await ytClient.search
+        .search(searchQuery)
+        .timeout(const Duration(seconds: 6));
     final songsList = searchResults
         .map((video) => returnSongLayout(0, video))
         .toList();

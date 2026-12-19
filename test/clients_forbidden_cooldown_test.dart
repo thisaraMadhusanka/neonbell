@@ -84,6 +84,36 @@ void main() {
     expect(names.indexOf('ANDROID'), greaterThan(names.indexOf('TVHTML5')));
   });
 
+  group('cooldownProbeAllowed', () {
+    final now = DateTime(2026, 12, 19, 11, 5);
+    test('user tap probes once per gap, background never', () {
+      expect(
+        cooldownProbeAllowed(lowPriority: false, now: now, lastProbeAt: null),
+        isTrue,
+      );
+      expect(
+        cooldownProbeAllowed(
+          lowPriority: false,
+          now: now,
+          lastProbeAt: now.subtract(const Duration(seconds: 61)),
+        ),
+        isTrue,
+      );
+      expect(
+        cooldownProbeAllowed(
+          lowPriority: false,
+          now: now,
+          lastProbeAt: now.subtract(const Duration(seconds: 30)),
+        ),
+        isFalse,
+      );
+      expect(
+        cooldownProbeAllowed(lowPriority: true, now: now, lastProbeAt: null),
+        isFalse,
+      );
+    });
+  });
+
   // Last: this starts the shared cooldown for the process.
   test('403 cooldown blocks manifest requests without network', () async {
     expect(youtubeRateLimitCooldownActive, isFalse);

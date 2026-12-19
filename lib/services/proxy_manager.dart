@@ -59,12 +59,15 @@ class ProxyManager {
     // free proxy would break search and every tap. Enabling
     // the setting only arms getSongManifestViaProxy.
     useProxy.addListener(() {
-      if (!useProxy.value) _disableProxyClient();
+      if (!useProxy.value) {
+        _proxyBreakerUntil = null;
+        _disableProxyClient();
+      }
     });
   }
   // Timeout constants
   static const int _validateDirectTimeout = 5;
-  static const int _fetchProxyTimeoutSeconds = 6;
+  static const int _fetchProxyTimeoutSeconds = 4;
   static const int _proxyRefreshIntervalMinutes = 60;
 
   // Regex patterns (compiled once)
@@ -490,7 +493,22 @@ class ProxyManager {
   Future<StreamManifest?>? _proxyFallbackInFlight;
   String? _proxyFallbackSongId;
 
+  /// Circuit breaker: after a fallback race where every
+  /// candidate proxy was dead/flagged (the normal outcome for
+  /// free public lists — user log 2026-12-19: a dozen
+  /// validation timeouts in a row), do not burn another
+  /// multi-second validation race on the next tap. The proxy
+  /// path stays closed for [_proxyBreakerCooldown]; a success
+  /// resets it. Toggling the setting off also resets it, so
+  /// re-enabling is a deliberate fresh try.
+  static const Duration _proxyBreakerCooldown = Duration(minutes: 30);
+  DateTime? _proxyBreakerUntil;
+
   Future<StreamManifest?> getSongManifestViaProxy(String songId) {
+    final breakerUntil = _proxyBreakerUntil;
+    if (breakerUntil != null && DateTime.now().isBefore(breakerUntil)) {
+      return Future<StreamManifest?>.value();
+    }
     // One proxy fallback at a time: the caller's 8s cap can
     // abandon a slow validation, and the next tap must not stack
     // a second 4-proxy race on top of the still-running one.
@@ -500,10 +518,19 @@ class ProxyManager {
           ? inFlight
           : Future<StreamManifest?>.value();
     }
-    final future = _getSongManifestViaProxy(songId).whenComplete(() {
-      _proxyFallbackInFlight = null;
-      _proxyFallbackSongId = null;
-    });
+    final future = _getSongManifestViaProxy(songId)
+        .then((manifest) {
+          if (manifest == null) {
+            _proxyBreakerUntil = DateTime.now().add(_proxyBreakerCooldown);
+          } else {
+            _proxyBreakerUntil = null;
+          }
+          return manifest;
+        })
+        .whenComplete(() {
+          _proxyFallbackInFlight = null;
+          _proxyFallbackSongId = null;
+        });
     _proxyFallbackInFlight = future;
     _proxyFallbackSongId = songId;
     return future;
@@ -525,12 +552,12 @@ class ProxyManager {
   }) async {
     if (!useProxy.value && !allowWhenDisabled) return null;
     // Fast-fail parallel race: at most 4 candidate proxies at
-    // once inside a 6s budget, first success wins. Sequential
+    // once inside a 3.5s budget, first success wins. Sequential
     // validation of dead proxies is what hung playback in the
     // build4 log; parallel through different IPs also spreads
     // the YouTube requests instead of stacking them on ours.
     const maxAttempts = 4;
-    const totalBudget = Duration(seconds: 6);
+    const totalBudget = Duration(milliseconds: 3500);
     final candidates = <ProxyInfo>[];
     for (var i = 0; i < maxAttempts; i++) {
       final proxy = await _getRandomProxy(allowWhenDisabled: allowWhenDisabled);
@@ -669,7 +696,7 @@ class ProxyManager {
       final response = await http
           .get(Uri.parse(url))
           .timeout(
-            const Duration(seconds: 10),
+            const Duration(seconds: 4),
             onTimeout: () => http.Response('', 408),
           );
 

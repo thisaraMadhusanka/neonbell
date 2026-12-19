@@ -83,7 +83,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         androidLoadControl: AndroidLoadControl(
           minBufferDuration: Duration(seconds: 30),
           maxBufferDuration: Duration(seconds: 120),
-          bufferForPlaybackDuration: Duration(milliseconds: 500),
+          bufferForPlaybackDuration: Duration(milliseconds: 300),
           bufferForPlaybackAfterRebufferDuration: Duration(seconds: 6),
           backBufferDuration: Duration(seconds: 30),
         ),

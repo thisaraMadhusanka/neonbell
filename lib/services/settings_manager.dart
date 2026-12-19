@@ -87,9 +87,24 @@ final externalRecommendations = ValueNotifier<bool>(
   Hive.box('settings').get('externalRecommendations', defaultValue: false),
 );
 
-final useProxy = ValueNotifier<bool>(
-  Hive.box('settings').get('useProxy', defaultValue: true),
-);
+// NEONBELL: proxy default OFF (2026-12-19). Free public proxies
+// are mostly dead/flagged: with the v1.2.4 default ON, every
+// failed direct resolve burned up to 8s validating dead proxies
+// before the failure surfaced (user log 2026-12-19 11:03). The
+// one-time migration also turns it off for installs that got
+// the ON default (or enabled it chasing the flagging); anyone
+// who wants it can re-enable it in Settings afterwards.
+bool _readUseProxy() {
+  final settings = Hive.box('settings');
+  if (settings.get('useProxyDefaultOffV2', defaultValue: false) != true) {
+    unawaited(settings.put('useProxyDefaultOffV2', true));
+    unawaited(settings.put('useProxy', false));
+    return false;
+  }
+  return settings.get('useProxy', defaultValue: false) == true;
+}
+
+final useProxy = ValueNotifier<bool>(_readUseProxy());
 
 final audioQualitySetting = ValueNotifier<String>(
   Hive.box('settings').get('audioQuality', defaultValue: 'medium'),
@@ -207,7 +222,7 @@ void reloadSettingsFromStorage() {
     'externalRecommendations',
     defaultValue: false,
   );
-  useProxy.value = settings.get('useProxy', defaultValue: true);
+  useProxy.value = _readUseProxy();
   showLocalFiles.value = _readShowLocalFiles(settings);
   audioQualitySetting.value = settings.get(
     'audioQuality',

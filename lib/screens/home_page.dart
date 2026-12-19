@@ -649,7 +649,7 @@ class _HomePageState extends State<HomePage> {
       // Cache read failure just means a fresh resolve.
     }
     final results = await fetchSongsList('${track.artist} ${track.title}')
-        .timeout(const Duration(seconds: 8));
+        .timeout(const Duration(seconds: 6));
     Map? best;
     for (final result in results.whereType<Map>()) {
       final title = result['title']?.toString().toLowerCase() ?? '';
@@ -719,7 +719,7 @@ class _HomePageState extends State<HomePage> {
           try {
             final results = await fetchSongsList(
               '${track.artist} ${track.title}',
-            ).timeout(const Duration(seconds: 8));
+            ).timeout(const Duration(seconds: 6));
             Map? alternative;
             for (final result in results.whereType<Map>()) {
               final id = result['ytid']?.toString() ?? '';
