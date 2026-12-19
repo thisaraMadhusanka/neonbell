@@ -194,8 +194,12 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   // Playback, history, and timing limits.
   static const int _maxConsecutiveErrors = 3;
   static const int _maxHistorySize = 50;
-  static const int _queueLookahead = 3;
-  static const int _maxConcurrentPreloads = 2;
+  // Preload ONE next song only: lookahead 3 + 2 concurrent was
+  // 3 extra player POSTs per track change — the burst pattern
+  // that flags the IP. Next song is all gapless needs.
+  static const int _queueLookahead = 1;
+  static const int _maxConcurrentPreloads = 1;
+  int _preloadToken = 0;
   static const Duration _errorRetryDelay = Duration(seconds: 2);
   static const Duration _songTransitionTimeout = Duration(seconds: 30);
   static const Duration _debounceInterval = Duration(milliseconds: 150);
@@ -1724,7 +1728,18 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       return;
     }
 
-    Future.microtask(() async {
+    // Delay + token: rapid skipping (2-3 songs switched quickly)
+    // must not burn a preload request per skip. Only the latest
+    // call, 12s later, actually preloads — by then the user has
+    // settled on a song and the next-up resolve is spaced well
+    // away from the tap's own manifest request.
+    final token = ++_preloadToken;
+    Future.delayed(const Duration(seconds: 12), () async {
+      if (token != _preloadToken ||
+          offlineMode.value ||
+          youtubeRateLimitCooldownActive) {
+        return;
+      }
       try {
         final songsToPreload = <Map>[];
 
@@ -1785,8 +1800,12 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         preloadUrl = null;
       } else {
         // fetchSongStreamUrl handles caching, freshness checks, and validation
-        preloadUrl = await fetchSongStreamUrl(ytid, nextSong['isLive'] ?? false)
-            .timeout(
+        preloadUrl =
+            await fetchSongStreamUrl(
+              ytid,
+              nextSong['isLive'] ?? false,
+              lowPriority: true,
+            ).timeout(
               const Duration(seconds: 8),
               onTimeout: () {
                 logger.log('Preload timeout for song $ytid');
@@ -2363,8 +2382,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       // alternatives (the second all-empty answer starts the
       // cooldown, checked each round) instead of burning five
       // full client sweeps into a blocked IP.
-      for (final result
-          in results.take(youtubeEmptyManifestSuspected ? 2 : 5)) {
+      for (final result in results.take(
+        youtubeEmptyManifestSuspected ? 2 : 5,
+      )) {
         if (youtubeRateLimitCooldownActive) break;
         if (result is! Map) continue;
         final altId = result['ytid']?.toString();
@@ -2508,7 +2528,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
       _updatePlaybackState();
 
-      Future.delayed(const Duration(milliseconds: 600), _preloadUpcomingSongs);
+      _preloadUpcomingSongs();
 
       return true;
     } catch (e, stackTrace) {

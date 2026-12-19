@@ -20,19 +20,28 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 /// playback. Deprecated/broken clients (androidVr, androidMusic)
 /// sit late in the order: enforcement is inconsistent, and a
 /// late client that answers beats no song at all.
-const fallbackClients = [
+// Order follows the yt-dlp PO-token guide (checked 2026-12-18):
+// android_vr / tv / web_embedded / visionos need no PO token;
+// web (safari) and mweb need a GVS PO token we cannot mint, and
+// android/ios need DroidGuard/iOSGuard player tokens — without
+// them format URLs 403 and the IP can be blocked, so those sit
+// last as desperation only. android_vr leads: it is yt-dlp's
+// long-standing no-token default (erratic since 2026, hence the
+// rotation/demotion machinery below).
+final fallbackClients = [
+  // ignore: deprecated_member_use
+  YoutubeApiClient.androidVr,
   YoutubeApiClient.visionOs,
   YoutubeApiClient.tv,
   YoutubeApiClient.webEmbedded,
+  YoutubeApiClient.tvDowngraded,
   YoutubeApiClient.safari,
   YoutubeApiClient.mweb,
-  // ignore: deprecated_member_use
-  YoutubeApiClient.androidVr,
+  YoutubeApiClient.mediaConnect,
   YoutubeApiClient.android,
+  YoutubeApiClient.ios,
   // ignore: deprecated_member_use
   YoutubeApiClient.androidMusic,
-  YoutubeApiClient.tvDowngraded,
-  YoutubeApiClient.mediaConnect,
 ];
 
 /// Head start for each client before the next one joins.
@@ -76,8 +85,7 @@ int _consecutiveEmptyManifestSongs = 0;
 /// True once a song's clients all answered empty: the next
 /// failure is probably a client/IP block, so callers should
 /// keep alternative-upload attempts to a minimum.
-bool get youtubeEmptyManifestSuspected =>
-    _consecutiveEmptyManifestSongs > 0;
+bool get youtubeEmptyManifestSuspected => _consecutiveEmptyManifestSongs > 0;
 
 /// True when [error] means the client answered but with no
 /// playable streams (empty manifest / "video unavailable" /
@@ -239,6 +247,50 @@ Future<StreamManifest> _manifestForClient(
   return manifest;
 }
 
+/// Request pacing (yt-dlp `-t sleep` equivalent): manifest
+/// sweeps are SERIALIZED and at least [_manifestMinGap] apart.
+/// The flagging pattern in the logs is burst volume — tap +
+/// preload x3 + similar + alternative-upload all POSTing player
+/// requests in the same seconds, each sweeping clients. A guest
+/// session is limited to roughly 300 videos / ~1000 player
+/// requests per hour, and bursts trip the bot wall far sooner.
+/// One sweep at a time, spaced out, looks like a person tapping
+/// songs; parallel sweeps look like a scraper. Low-priority
+/// sweeps (preload) additionally wait while any user-initiated
+/// sweep is queued, so pacing never delays a tap behind a
+/// preload.
+const _manifestMinGap = Duration(milliseconds: 1000);
+Future<void> _manifestGate = Future.value();
+DateTime? _lastManifestStart;
+int _queuedUserManifests = 0;
+
+Future<StreamManifest> _pacedManifest(
+  Future<StreamManifest> Function() run, {
+  required bool lowPriority,
+}) {
+  if (!lowPriority) _queuedUserManifests++;
+  final result = _manifestGate.then((_) async {
+    try {
+      // Preload yields to a queued user tap.
+      while (lowPriority && _queuedUserManifests > 0) {
+        await Future.delayed(const Duration(milliseconds: 250));
+      }
+      final last = _lastManifestStart;
+      if (last != null) {
+        final wait = _manifestMinGap - DateTime.now().difference(last);
+        if (wait > Duration.zero) await Future.delayed(wait);
+      }
+      _lastManifestStart = DateTime.now();
+      return await run();
+    } finally {
+      if (!lowPriority) _queuedUserManifests--;
+    }
+  });
+  // Keep the gate alive across failures.
+  _manifestGate = result.then((_) {}, onError: (_) {});
+  return result;
+}
+
 /// Fetches a stream manifest from [fallbackClients], returning the
 /// first success. With [race] (default) the first client starts
 /// immediately and each next client joins [_raceStagger] later —
@@ -254,6 +306,37 @@ Future<StreamManifest> _manifestForClient(
 /// list (proxy validation passes only the first two ordered
 /// clients, so one dead proxy cannot burn a full sweep).
 Future<StreamManifest> getManifestWithFallback(
+  YoutubeExplode yt,
+  String songId, {
+  required Duration timeout,
+  bool race = true,
+  List<YoutubeApiClient>? clients,
+  bool lowPriority = false,
+}) {
+  // Proxy validation (explicit clients) is already capped and
+  // user-triggered via settings; pace only the normal path.
+  if (clients != null) {
+    return _getManifestWithFallback(
+      yt,
+      songId,
+      timeout: timeout,
+      race: race,
+      clients: clients,
+    );
+  }
+  return _pacedManifest(
+    () => _getManifestWithFallback(
+      yt,
+      songId,
+      timeout: timeout,
+      race: race,
+      clients: clients,
+    ),
+    lowPriority: lowPriority,
+  );
+}
+
+Future<StreamManifest> _getManifestWithFallback(
   YoutubeExplode yt,
   String songId, {
   required Duration timeout,
@@ -303,8 +386,7 @@ Future<StreamManifest> getManifestWithFallback(
 /// row is a client/IP block, so start the 403-style cooldown
 /// and stop the retry/skip/preload storm.
 void _noteEmptyManifestSong() {
-  if (++_consecutiveEmptyManifestSongs >=
-      _emptyManifestSongsBeforeCooldown) {
+  if (++_consecutiveEmptyManifestSongs >= _emptyManifestSongsBeforeCooldown) {
     noteYoutubeForbidden();
   }
 }

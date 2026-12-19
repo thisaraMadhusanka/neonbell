@@ -113,8 +113,12 @@ void reloadSongLibraryStateFromStorage() {
 // caller surfaces the failure and home falls back to preview.
 const Duration _manifestClientTimeout = Duration(seconds: 20);
 const Duration _proxyManifestTimeout = Duration(seconds: 8);
-const Duration _cacheValidationDuration = Duration(hours: 1);
-const Duration _urlExpiryMargin = Duration(minutes: 1);
+// googlevideo URLs live ~6h (expire param); trust the cache
+// for 5h instead of 1h — every re-resolve is another player
+// POST toward the flagging limit. A URL that dies early is
+// invalidated and re-resolved once by playback error handling.
+const Duration _cacheValidationDuration = Duration(hours: 5);
+const Duration _urlExpiryMargin = Duration(minutes: 15);
 
 /// Fetches a stream manifest for a song. Proxy fallback is
 /// OFF by default: the bundled proxies are dead (155/155 failed
@@ -123,7 +127,10 @@ const Duration _urlExpiryMargin = Duration(minutes: 1);
 /// useProxy setting routes through ProxyManager. A rate-limit
 /// error starts the cooldown in clients.dart and is rethrown
 /// at once — no proxy sweep, no retry.
-Future<StreamManifest?> _fetchStreamManifest(String songId) async {
+Future<StreamManifest?> _fetchStreamManifest(
+  String songId, {
+  bool lowPriority = false,
+}) async {
   if (useProxy.value) {
     return ProxyManager()
         .getSongManifest(songId)
@@ -133,6 +140,7 @@ Future<StreamManifest?> _fetchStreamManifest(String songId) async {
     ytClient,
     songId,
     timeout: _manifestClientTimeout,
+    lowPriority: lowPriority,
   );
 }
 
@@ -774,7 +782,10 @@ Future<void> invalidateSongStreamCache(String songId) async {
 final Map<String, Future<AudioOnlyStreamInfo?>> _inFlightAudioStreams = {};
 
 /// Fetches the best available audio stream for a song.
-Future<AudioOnlyStreamInfo?> fetchBestAudioStream(String? songId) {
+Future<AudioOnlyStreamInfo?> fetchBestAudioStream(
+  String? songId, {
+  bool lowPriority = false,
+}) {
   if (songId == null || songId.isEmpty || isLocalSongId(songId)) {
     return Future.value();
   }
@@ -785,15 +796,23 @@ Future<AudioOnlyStreamInfo?> fetchBestAudioStream(String? songId) {
   final key = _selectedAudioStreamKey(songId);
   return _inFlightAudioStreams.putIfAbsent(
     key,
-    () => _fetchBestAudioStream(songId).whenComplete(() {
-      _inFlightAudioStreams.remove(key);
-    }),
+    () => _fetchBestAudioStream(songId, lowPriority: lowPriority).whenComplete(
+      () {
+        _inFlightAudioStreams.remove(key);
+      },
+    ),
   );
 }
 
-Future<AudioOnlyStreamInfo?> _fetchBestAudioStream(String songId) async {
+Future<AudioOnlyStreamInfo?> _fetchBestAudioStream(
+  String songId, {
+  bool lowPriority = false,
+}) async {
   try {
-    final manifest = await _fetchStreamManifest(songId);
+    final manifest = await _fetchStreamManifest(
+      songId,
+      lowPriority: lowPriority,
+    );
     final audioStream = manifest?.audioOnly;
     if (audioStream == null || audioStream.isEmpty) {
       logger.log('fetchBestAudioStream: no audio streams for $songId');
@@ -828,18 +847,27 @@ final Map<String, Future<String?>> _inFlightStreamUrls = {};
 
 /// Resolves a playable stream URL for a song (cached when possible).
 /// Concurrent calls for the same song share one resolve.
-Future<String?> fetchSongStreamUrl(String songId, bool isLive) {
+Future<String?> fetchSongStreamUrl(
+  String songId,
+  bool isLive, {
+  bool lowPriority = false,
+}) {
   if (songId.isEmpty || isLocalSongId(songId)) return Future.value();
   final key = '${songId}_${audioQualitySetting.value}_$isLive';
   return _inFlightStreamUrls.putIfAbsent(
     key,
-    () => _fetchSongStreamUrl(songId, isLive).whenComplete(() {
-      _inFlightStreamUrls.remove(key);
-    }),
+    () => _fetchSongStreamUrl(songId, isLive, lowPriority: lowPriority)
+        .whenComplete(() {
+          _inFlightStreamUrls.remove(key);
+        }),
   );
 }
 
-Future<String?> _fetchSongStreamUrl(String songId, bool isLive) async {
+Future<String?> _fetchSongStreamUrl(
+  String songId,
+  bool isLive, {
+  bool lowPriority = false,
+}) async {
   try {
     if (isLive) {
       final streamInfo = await ytClient.videos.streamsClient
@@ -871,7 +899,10 @@ Future<String?> _fetchSongStreamUrl(String songId, bool isLive) async {
     }
 
     // Get fresh URL, reusing the stream already resolved for this song.
-    final selectedStream = await fetchBestAudioStream(songId);
+    final selectedStream = await fetchBestAudioStream(
+      songId,
+      lowPriority: lowPriority,
+    );
     if (selectedStream == null) {
       logger.log('fetchSongStreamUrl: no audio streams for $songId');
       return null;
