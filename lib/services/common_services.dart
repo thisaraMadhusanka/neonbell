@@ -264,9 +264,15 @@ Future<List> _getRecommendationsFromRecentlyPlayed() async {
 
 /// Expands seed songs into related videos and ranks them for home and playlist recommendations.
 Future<List> _getRecommendationsFromSeedSongs(List seedSongs) async {
+  // Each seed is two watch-page GETs (videos.get +
+  // getRelatedVideos) fired in parallel — five seeds meant
+  // ten bot-wall requests on home load. Never during
+  // cooldown, and three seeds rank recommendations fine.
+  if (youtubeRateLimitCooldownActive) return [];
   final seeds = seedSongs
       .whereType<Map>()
       .where((song) => (song['ytid']?.toString() ?? '').isNotEmpty)
+      .take(3)
       .toList();
   if (seeds.isEmpty) return [];
 
@@ -733,8 +739,15 @@ Future<Map<String, dynamic>?> getSimilarSong(
   String songYtId, {
   Set<String> excludedYtIds = const {},
 }) async {
-  // Background fetch: never during rate-limit cooldown.
-  if (youtubeRateLimitCooldownActive) return null;
+  // Background fetch: never during rate-limit cooldown, and
+  // never before a manifest has succeeded this session.
+  // videos.get + getRelatedVideos are watch-page GETs (the
+  // bot-wall surface); in the 2026-12-19 18:48 log this ran
+  // for a song that had just failed to play and burned more
+  // flagged-IP requests for a recommendation nobody heard.
+  if (youtubeRateLimitCooldownActive || !youtubeManifestSucceededThisSession) {
+    return null;
+  }
   try {
     final song = await ytClient.videos.get(songYtId);
     final relatedSongs = await ytClient.videos.getRelatedVideos(song) ?? [];

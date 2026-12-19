@@ -1121,6 +1121,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     // Repeat modes keep the queue cycling, so extending it would corrupt it.
     if (offlineMode.value ||
         youtubeRateLimitCooldownActive ||
+        !youtubeManifestSucceededThisSession ||
+        !audioPlayer.playing ||
         hasNext ||
         repeatNotifier.value != AudioServiceRepeatMode.none) {
       return;

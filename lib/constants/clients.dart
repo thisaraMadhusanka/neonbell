@@ -41,9 +41,9 @@ final fallbackClients = [
   YoutubeApiClient.webEmbedded,
   YoutubeApiClient.tv,
   YoutubeApiClient.tvDowngraded,
+  YoutubeApiClient.mediaConnect,
   YoutubeApiClient.safari,
   YoutubeApiClient.mweb,
-  YoutubeApiClient.mediaConnect,
   YoutubeApiClient.android,
   YoutubeApiClient.ios,
 ];
@@ -330,8 +330,21 @@ Future<StreamManifest> _manifestForClient(
   YoutubeApiClient client,
   Duration timeout,
 ) async {
+  // requireWatchPage: false is load-bearing. The default
+  // fetches youtube.com/watch?v=... BEFORE every player POST,
+  // so one tap cost up to 6 watch-page GETs + 6 player POSTs
+  // (3-client sweep + empty-manifest second batch), and the
+  // watch page is the bot-wall surface: when flagged it
+  // returns a consent/bot page with no og:url, which
+  // WatchPage.get throws as "Video 'x' is unavailable" for
+  // EVERY song before any client is even tried (log
+  // 2026-12-19 18:48, still rate-limited after 3+ min). The
+  // tokenless clients serve direct stream URLs, we run no JS
+  // challenge solver for the watch page to feed, and
+  // visitorData now comes from one cached sw.js_data fetch
+  // inside VideoController instead of per-song watch pages.
   final manifest = await yt.videos.streams
-      .getManifest(songId, ytClients: [client])
+      .getManifest(songId, ytClients: [client], requireWatchPage: false)
       .timeout(timeout);
   if (manifest.audioOnly.isEmpty) {
     throw VideoUnavailableException('No audio streams for "$songId"');
