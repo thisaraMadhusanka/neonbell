@@ -76,13 +76,14 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         // NEONBELL smooth playback: buffer further ahead and
         // require a healthier cushion after a stall for far fewer
         // mid-song cut-outs ('kadi kadi') on weak mobile data.
-        // v6: start after 0.8s buffered (was 1.2s) for a faster
-        // tap-to-play; the 6s after-rebuffer cushion is unchanged,
-        // so stall recovery keeps its safety margin.
+        // Start after 0.5s buffered for a faster tap-to-play
+        // (setAudioSource resolves at this point); the 6s
+        // after-rebuffer cushion is unchanged, so stall
+        // recovery keeps its safety margin.
         androidLoadControl: AndroidLoadControl(
           minBufferDuration: Duration(seconds: 30),
           maxBufferDuration: Duration(seconds: 120),
-          bufferForPlaybackDuration: Duration(milliseconds: 800),
+          bufferForPlaybackDuration: Duration(milliseconds: 500),
           bufferForPlaybackAfterRebufferDuration: Duration(seconds: 6),
           backBufferDuration: Duration(seconds: 30),
         ),
@@ -160,6 +161,12 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   // this load instead of superseding it and leaving silence.
   Future<bool>? _inFlightLoadFuture;
   String? _inFlightLoadYtid;
+
+  // True while a direct stream (radio/preview) owns the player
+  // outside the queue. play() must resume THAT source, not
+  // reload the queue's current song (the search-tap fix's
+  // source-mismatch check would otherwise hijack radio resume).
+  bool _directStreamActive = false;
 
   // Playback transition and state-update coordination.
   bool _isUpdatingState = false;
@@ -1347,7 +1354,11 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           final queueSong = _queueEntryIds.createSong(song);
           if (replace) {
             newSongs.add(queueSong);
-            if (startIndex == i) startSong = queueSong;
+            // No explicit startIndex (search tap, single song):
+            // first valid song is the target, explicitly.
+            if (startIndex == i || (startIndex == null && startSong == null)) {
+              startSong = queueSong;
+            }
           } else {
             _queueList.add(queueSong);
           }
@@ -1635,9 +1646,13 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       return false;
     }
 
-    // If already loading any song, skip the request
-    // UNLESS we're in the middle of handling a completion event (allow one load attempt)
-    if (_currentLoadingIndex == index && !_completionEventPending) {
+    // Already loading this exact song: join/skip. Same index but a
+    // DIFFERENT song (search tap replaces the queue, new song lands
+    // at index 0 while the old index-0 song was still loading) must
+    // supersede, not silently return false and leave the old song.
+    if (_currentLoadingIndex == index &&
+        !_completionEventPending &&
+        _queueList[index]['ytid']?.toString() == _inFlightLoadYtid) {
       return false;
     }
 
@@ -1652,6 +1667,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     }
 
     // Start new transition
+    _directStreamActive = false;
     _songTransitionCounter++;
     final currentTransitionId = _songTransitionCounter;
     _currentLoadingIndex = index;
@@ -1696,8 +1712,25 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
             unawaited(_backgroundAddSongsToQueue());
           }
         } else {
-          _currentQueueIndex = previousQueueIndex;
-          mediaItem.add(previousMediaItem);
+          // Only restore the previous song if it is still the song
+          // at that index in the CURRENT queue. After a queue
+          // replace (search tap) the previous song is gone; restoring
+          // it made the UI/current index point at the old song while
+          // the queue held the new one, and the play button resumed
+          // the old audio source. Keep the tapped song current so
+          // pressing play retries IT.
+          final previousStillQueued =
+              previousQueueIndex >= 0 &&
+              previousQueueIndex < _queueList.length &&
+              _queueList[previousQueueIndex]['ytid']?.toString() ==
+                  previousMediaItem?.extras?['ytid']?.toString();
+          if (previousStillQueued) {
+            _currentQueueIndex = previousQueueIndex;
+            mediaItem.add(previousMediaItem);
+          } else {
+            _currentQueueIndex = index;
+            mediaItem.add(currentMediaItem);
+          }
           _updatePlaybackState();
           _handlePlaybackError(failedIndex: index);
         }
@@ -2017,7 +2050,21 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       return;
     }
     try {
+      // Queue current song != loaded audio source (tapped song's
+      // load failed / was superseded, old source still in player):
+      // load the current song instead of resuming the previous one.
+      if (!_directStreamActive &&
+          _hasCurrentQueueIndex &&
+          audioPlayer.audioSource != null &&
+          !_playerSourceMatchesCurrentSong()) {
+        await _playFromQueue(_currentQueueIndex);
+        return;
+      }
       if (audioPlayer.audioSource == null) {
+        if (_hasCurrentQueueIndex) {
+          await _playFromQueue(_currentQueueIndex);
+          return;
+        }
         final recentSong = latestResumableSong();
         if (recentSong != null) {
           await playResumableSong(recentSong);
@@ -2075,6 +2122,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   @override
   Future<void> stop() async {
+    _directStreamActive = false;
     _debounceTimer?.cancel();
     _completionEventPending = false;
     _currentLoadingIndex = -1;
@@ -2217,14 +2265,25 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         onLocalFileUnavailable?.call();
         return false;
       }
+      // SponsorBlock lookup (different host, not a YouTube
+      // request) runs in parallel with stream resolution
+      // instead of serially after it in buildAudioSource.
+      final sponsorSongId = songData['ytid']?.toString();
+      final sponsorFuture = !local && sponsorBlockSupport.value
+          ? getSkipSegments(sponsorSongId!)
+          : null;
+
+      // Resolve while pausing the old song, not after it.
+      final playbackFuture = localPlayback != null
+          ? Future<_PlaybackSource?>.value(localPlayback)
+          : _resolvePlaybackSource(songData);
       if (audioPlayer.playing) {
         listeningStatsService.recordListeningSessionProgress(
           wasPlaying: audioPlayer.playing,
         );
         await audioPlayer.pause();
       }
-
-      final playback = localPlayback ?? await _resolvePlaybackSource(songData);
+      final playback = await playbackFuture;
 
       // Abort if a newer song was requested while we were fetching the stream URL.
       // This is the primary guard against the race condition where a slow streaming
@@ -2241,6 +2300,25 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         return false;
       }
 
+      // Alternative upload adopted a different id on this clone;
+      // write it back to the queue entry too. Without this the
+      // loaded source's ytid never matches the queue song, so
+      // pause->play reloaded the unplayable original and the
+      // duration guard ignored the playing song.
+      final alternativeFor = songData['alternativeFor']?.toString();
+      if (alternativeFor != null &&
+          alternativeFor.isNotEmpty &&
+          songData['ytid']?.toString() != alternativeFor) {
+        for (final entry in _queueList) {
+          if (entry['ytid']?.toString() == alternativeFor) {
+            entry['alternativeFor'] = alternativeFor;
+            entry['ytid'] = songData['ytid'];
+            break;
+          }
+        }
+        _updateQueueMediaItems();
+      }
+
       _emitOptimisticLoadingState(
         song: songData,
         includeMediaItem: true,
@@ -2251,6 +2329,10 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         songData,
         playback.songUrl,
         playback.isOffline,
+        // Ignored if an alternative upload changed the id.
+        sponsorSegmentsFuture: songData['ytid']?.toString() == sponsorSongId
+            ? sponsorFuture
+            : null,
       );
 
       // Check again after building the audio source (SponsorBlock fetch can also be slow).
@@ -2736,6 +2818,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           .setAudioSource(audioSource)
           .timeout(_songTransitionTimeout);
 
+      _directStreamActive = true;
       listeningStatsService.finishListeningSession(
         countCurrentTick: true,
         wasPlaying: wasPlayingBeforeSwap,
@@ -2766,8 +2849,9 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   Future<AudioSource?> buildAudioSource(
     Map song,
     String songUrl,
-    bool isOffline,
-  ) async {
+    bool isOffline, {
+    Future<List<Map<String, int>>>? sponsorSegmentsFuture,
+  }) async {
     try {
       final tag = mapToMediaItem(song);
 
@@ -2802,6 +2886,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       final spbAudioSource = await checkIfSponsorBlockIsAvailable(
         audioSource,
         song['ytid'],
+        segmentsFuture: sponsorSegmentsFuture,
       );
       return spbAudioSource ?? audioSource;
     } catch (e, stackTrace) {
@@ -2832,10 +2917,11 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   Future<AudioSource?> checkIfSponsorBlockIsAvailable(
     UriAudioSource audioSource,
-    String songId,
-  ) async {
+    String songId, {
+    Future<List<Map<String, int>>>? segmentsFuture,
+  }) async {
     try {
-      final segments = await getSkipSegments(songId);
+      final segments = await (segmentsFuture ?? getSkipSegments(songId));
       if (segments.isEmpty) return null;
       return _buildSkippedAudioSource(audioSource, segments);
     } catch (e, stackTrace) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hive_ce/hive_ce.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 /// Clients tried for a stream manifest, in order; the first
@@ -28,30 +29,41 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 // last as desperation only. android_vr leads: it is yt-dlp's
 // long-standing no-token default (erratic since 2026, hence the
 // rotation/demotion machinery below).
+// 2026-12-19 deep-research update: android_vr is BROKEN
+// (YouTube 403s all its formats since 2026-08-17; yt-dlp
+// dropped it, visionos is its sole tokenless default) and
+// android_music was dropped by yt-dlp too. Leading with
+// androidVr burned one doomed player POST on every cold tap
+// and fed the flagging. Both are out of the sweep; the
+// tokenless set leads, token-required clients stay last.
 final fallbackClients = [
-  // ignore: deprecated_member_use
-  YoutubeApiClient.androidVr,
   YoutubeApiClient.visionOs,
-  YoutubeApiClient.tv,
   YoutubeApiClient.webEmbedded,
+  YoutubeApiClient.tv,
   YoutubeApiClient.tvDowngraded,
   YoutubeApiClient.safari,
   YoutubeApiClient.mweb,
   YoutubeApiClient.mediaConnect,
   YoutubeApiClient.android,
   YoutubeApiClient.ios,
-  // ignore: deprecated_member_use
-  YoutubeApiClient.androidMusic,
 ];
 
 /// Head start for each client before the next one joins.
 const _raceStagger = Duration(milliseconds: 1500);
 
+/// Hedge for a hanging first client on a user tap: if the
+/// session winner has not answered in this long, the next
+/// client joins instead of the tap waiting out the full
+/// per-client timeout (12s) in silence. Only fires when the
+/// first client is genuinely slow, so the normal tap is still
+/// exactly one request; preloads never hedge.
+const _firstClientHedge = Duration(seconds: 5);
+
 /// Total cap for one staggered sweep. Clients that fail fast
 /// (the build4 VideoUnavailable pattern) finish the sweep in
 /// seconds; clients that hang would otherwise stack ten
 /// per-client timeouts before the caller can fall back.
-const _sweepDeadline = Duration(seconds: 30);
+const _sweepDeadline = Duration(seconds: 25);
 
 /// Hard cap on clients tried for one song. With a 20s per-client
 /// timeout and a 1.5s stagger, an uncapped sweep starts ALL ten
@@ -186,18 +198,65 @@ void noteYoutubeForbidden() => _startCooldown(_forbiddenCooldown);
 void _forgetForbiddenClient(YoutubeApiClient client) {
   _forbiddenClients.add(client);
   if (_sessionWinnerClient == client) _sessionWinnerClient = null;
+  // Also drop the persisted winner, or the next launch re-probes
+  // the refused client first again.
+  try {
+    if (Hive.isBoxOpen('settings')) {
+      final box = Hive.box('settings');
+      final name = client.payload['context']?['client']?['clientName'];
+      if (name != null && box.get('youtubeWinnerClient') == name) {
+        unawaited(box.delete('youtubeWinnerClient'));
+      }
+    }
+  } catch (_) {}
 }
 
-void _noteManifestSuccess(YoutubeApiClient client, String songId) {
+/// Whether the direct-IP cooldown blocks a manifest request.
+/// Proxy validation is exempt: a different IP is exactly what
+/// helps while our IP is flagged — blocking it too (the QA
+/// bug) made the proxy fallback useless in the one situation
+/// it exists for.
+bool manifestCooldownBlocks({required bool viaProxy}) =>
+    !viaProxy && youtubeRateLimitCooldownActive;
+
+void _noteManifestSuccess(
+  YoutubeApiClient client,
+  String songId, {
+  bool viaProxy = false,
+}) {
   _consecutiveEmptyManifestSongs = 0;
   _forbiddenClients.remove(client);
   _sessionWinnerClient = client;
+  // Persist the winner (Metrolist/InnerTune keep visitor/session
+  // state across launches): after a restart the first tap goes
+  // straight to the client that worked last time instead of
+  // re-probing from the top and burning player requests.
+  try {
+    final name = client.payload['context']?['client']?['clientName'];
+    if (name is String) {
+      unawaited(Hive.box('settings').put('youtubeWinnerClient', name));
+    }
+  } catch (_) {}
   _manifestSucceededThisSession = true;
-  _rateLimitCooldownUntil = null;
+  // A proxy success proves the CLIENT works from another IP; our
+  // direct IP may still be flagged, so it must not clear the
+  // direct cooldown (next tap would hammer direct again).
+  if (!viaProxy) _rateLimitCooldownUntil = null;
   _rememberSongClient(songId, client);
 }
 
 List<YoutubeApiClient> _orderedClients() {
+  if (_sessionWinnerClient == null) {
+    try {
+      final saved = Hive.box('settings').get('youtubeWinnerClient') as String?;
+      for (final client in fallbackClients) {
+        if (client.payload['context']?['client']?['clientName'] == saved) {
+          _sessionWinnerClient = client;
+          break;
+        }
+      }
+    } catch (_) {}
+  }
   final winner = _sessionWinnerClient;
   final ordered = winner == null
       ? List<YoutubeApiClient>.of(fallbackClients)
@@ -248,47 +307,55 @@ Future<StreamManifest> _manifestForClient(
 }
 
 /// Request pacing (yt-dlp `-t sleep` equivalent): manifest
-/// sweeps are SERIALIZED and at least [_manifestMinGap] apart.
-/// The flagging pattern in the logs is burst volume — tap +
+/// sweep STARTS are at least [_manifestMinGap] apart. The
+/// flagging pattern in the logs is burst volume — tap +
 /// preload x3 + similar + alternative-upload all POSTing player
 /// requests in the same seconds, each sweeping clients. A guest
 /// session is limited to roughly 300 videos / ~1000 player
 /// requests per hour, and bursts trip the bot wall far sooner.
-/// One sweep at a time, spaced out, looks like a person tapping
-/// songs; parallel sweeps look like a scraper. Low-priority
-/// sweeps (preload) additionally wait while any user-initiated
-/// sweep is queued, so pacing never delays a tap behind a
-/// preload.
+///
+/// Starts are paced, completions are not serialized: a tap
+/// used to queue behind a whole running preload (or a
+/// superseded tap's) sweep — up to the 20s client timeout —
+/// before its own request even started. Now a tap waits at
+/// most the 1s start gap. Low-priority sweeps (preload) yield
+/// while any user sweep is queued or running, so pacing never
+/// delays a tap behind a preload.
 const _manifestMinGap = Duration(milliseconds: 1000);
-Future<void> _manifestGate = Future.value();
 DateTime? _lastManifestStart;
-int _queuedUserManifests = 0;
+int _pendingUserManifests = 0;
 
 Future<StreamManifest> _pacedManifest(
   Future<StreamManifest> Function() run, {
   required bool lowPriority,
-}) {
-  if (!lowPriority) _queuedUserManifests++;
-  final result = _manifestGate.then((_) async {
-    try {
-      // Preload yields to a queued user tap.
-      while (lowPriority && _queuedUserManifests > 0) {
-        await Future.delayed(const Duration(milliseconds: 250));
+}) async {
+  if (!lowPriority) _pendingUserManifests++;
+  try {
+    while (true) {
+      // Preload yields to a queued/running user tap.
+      if (lowPriority && _pendingUserManifests > 0) {
+        await Future.delayed(const Duration(milliseconds: 200));
+        continue;
       }
       final last = _lastManifestStart;
-      if (last != null) {
-        final wait = _manifestMinGap - DateTime.now().difference(last);
-        if (wait > Duration.zero) await Future.delayed(wait);
+      final now = DateTime.now();
+      if (last == null || now.difference(last) >= _manifestMinGap) {
+        // Check-and-claim is synchronous, so two waiters waking
+        // together cannot both take the same start slot.
+        _lastManifestStart = now;
+        break;
       }
-      _lastManifestStart = DateTime.now();
-      return await run();
-    } finally {
-      if (!lowPriority) _queuedUserManifests--;
+      var wait = _manifestMinGap - now.difference(last);
+      // Wake early to re-check for a user tap to yield to.
+      if (lowPriority && wait > const Duration(milliseconds: 200)) {
+        wait = const Duration(milliseconds: 200);
+      }
+      await Future.delayed(wait);
     }
-  });
-  // Keep the gate alive across failures.
-  _manifestGate = result.then((_) {}, onError: (_) {});
-  return result;
+    return await run();
+  } finally {
+    if (!lowPriority) _pendingUserManifests--;
+  }
 }
 
 /// Fetches a stream manifest from [fallbackClients], returning the
@@ -312,6 +379,7 @@ Future<StreamManifest> getManifestWithFallback(
   bool race = true,
   List<YoutubeApiClient>? clients,
   bool lowPriority = false,
+  bool viaProxy = false,
 }) {
   // Proxy validation (explicit clients) is already capped and
   // user-triggered via settings; pace only the normal path.
@@ -322,6 +390,7 @@ Future<StreamManifest> getManifestWithFallback(
       timeout: timeout,
       race: race,
       clients: clients,
+      viaProxy: viaProxy,
     );
   }
   return _pacedManifest(
@@ -331,6 +400,7 @@ Future<StreamManifest> getManifestWithFallback(
       timeout: timeout,
       race: race,
       clients: clients,
+      lowPriority: lowPriority,
     ),
     lowPriority: lowPriority,
   );
@@ -342,6 +412,8 @@ Future<StreamManifest> _getManifestWithFallback(
   required Duration timeout,
   bool race = true,
   List<YoutubeApiClient>? clients,
+  bool lowPriority = false,
+  bool viaProxy = false,
 }) async {
   final stats = _SweepStats();
   try {
@@ -352,6 +424,8 @@ Future<StreamManifest> _getManifestWithFallback(
       race: race,
       clients: clients,
       stats: stats,
+      lowPriority: lowPriority,
+      viaProxy: viaProxy,
     );
   } catch (e) {
     // Every client in the first batch answered empty/unplayable:
@@ -360,7 +434,7 @@ Future<StreamManifest> _getManifestWithFallback(
     // mweb, androidVr...) instead of stopping at the first
     // three. Only for the normal sweep — proxy validation
     // (explicit clients) must not burn extra requests.
-    if (clients == null && race && stats.allEmpty) {
+    if (clients == null && race && !lowPriority && stats.allEmpty) {
       final retryStats = _SweepStats();
       try {
         return await _getManifestSweep(
@@ -369,13 +443,16 @@ Future<StreamManifest> _getManifestWithFallback(
           timeout: timeout,
           race: race,
           stats: retryStats,
+          lowPriority: lowPriority,
         );
       } catch (retryError) {
         if (retryStats.allEmpty) _noteEmptyManifestSong();
         rethrow;
       }
     }
-    if (clients == null && stats.allEmpty) _noteEmptyManifestSong();
+    if (clients == null && !lowPriority && stats.allEmpty) {
+      _noteEmptyManifestSong();
+    }
     rethrow;
   }
 }
@@ -398,8 +475,10 @@ Future<StreamManifest> _getManifestSweep(
   required bool race,
   List<YoutubeApiClient>? clients,
   required _SweepStats stats,
+  bool lowPriority = false,
+  bool viaProxy = false,
 }) async {
-  if (youtubeRateLimitCooldownActive) {
+  if (manifestCooldownBlocks(viaProxy: viaProxy)) {
     throw RequestLimitExceededException(
       'YouTube rate-limit cooldown: '
       '${youtubeRateLimitCooldownRemaining.inMinutes + 1} min left',
@@ -415,20 +494,21 @@ Future<StreamManifest> _getManifestSweep(
     for (final client in sweep) {
       try {
         final manifest = await _manifestForClient(yt, songId, client, timeout);
-        _noteManifestSuccess(client, songId);
+        _noteManifestSuccess(client, songId, viaProxy: viaProxy);
         return manifest;
       } catch (e, s) {
         stats.record(e);
         if (e is RequestLimitExceededException) {
-          noteYoutubeRateLimit();
+          // A proxy IP being rate-limited says nothing about ours.
+          if (!viaProxy) noteYoutubeRateLimit();
           rethrow;
         }
-        if (isYoutubeEmptyManifestError(e)) {
+        if (!viaProxy && isYoutubeEmptyManifestError(e)) {
           // Client answered with no streams: demote it so the
           // next song/batch starts from a different client.
           _forgetForbiddenClient(client);
         }
-        if (isYoutubeForbiddenError(e)) {
+        if (!viaProxy && isYoutubeForbiddenError(e)) {
           // Forget this client; one rotation to a different
           // client is allowed, a second 403 starts the
           // cooldown and stops the sweep at once.
@@ -445,44 +525,14 @@ Future<StreamManifest> _getManifestSweep(
     Error.throwWithStackTrace(lastError!, lastStack!);
   }
 
-  // Single client first: the session winner (or visionOs) gets
-  // the song alone; the staggered sweep of the rest only runs
-  // on a non-rate-limit failure. A rate-limit answer stops
-  // everything and starts the cooldown instead of sweeping
-  // ten clients into a flagged IP.
+  // Single client first: the session winner (or androidVr)
+  // gets the song alone, so a healthy tap is one request. The
+  // next client joins only on failure, or — user taps only —
+  // after [_firstClientHedge] of silence from a hanging first
+  // client, instead of the tap waiting out its full timeout.
+  // A rate-limit answer stops everything and starts the
+  // cooldown instead of sweeping into a flagged IP.
   var forbiddenCount = 0;
-  try {
-    final manifest = await _manifestForClient(yt, songId, sweep.first, timeout);
-    _noteManifestSuccess(sweep.first, songId);
-    return manifest;
-  } on RequestLimitExceededException {
-    noteYoutubeRateLimit();
-    rethrow;
-  } catch (e) {
-    stats.record(e);
-    if (isYoutubeEmptyManifestError(e)) {
-      // Empty manifest from this client: demote it (never the
-      // session winner again until it succeeds) and rotate.
-      _forgetForbiddenClient(sweep.first);
-    }
-    if (sweep.length == 1) {
-      if (isYoutubeForbiddenError(e)) {
-        _forgetForbiddenClient(sweep.first);
-        noteYoutubeForbidden();
-      }
-      rethrow;
-    }
-    if (isYoutubeForbiddenError(e)) {
-      // Client rotation: forget the refused client and let the
-      // sweep try the next DIFFERENT client once. A second 403
-      // there starts the cooldown (see the sweep catch).
-      _forgetForbiddenClient(sweep.first);
-      forbiddenCount = 1;
-    }
-    // fall through to the sweep of the remaining clients
-  }
-  final rest = sweep.sublist(1);
-
   final completer = Completer<StreamManifest>();
   var started = 0;
   var finished = 0;
@@ -501,14 +551,17 @@ Future<StreamManifest> _getManifestSweep(
   });
 
   void startNext() {
-    if (completer.isCompleted || started >= rest.length) return;
-    final client = rest[started++];
-    // Next client joins after the stagger unless this one
-    // settles first (success: never starts; failure: starts at
-    // once, handled in the catch below).
+    if (completer.isCompleted || started >= sweep.length) return;
+    final client = sweep[started++];
     staggerTimer?.cancel();
-    if (started < rest.length) {
-      staggerTimer = Timer(_raceStagger, startNext);
+    if (started < sweep.length) {
+      // After the first client: hedge timer (user taps only;
+      // preloads wait for an actual failure). After later
+      // clients: the usual stagger.
+      final delay = started == 1
+          ? (lowPriority ? null : _firstClientHedge)
+          : _raceStagger;
+      if (delay != null) staggerTimer = Timer(delay, startNext);
     }
     unawaited(() async {
       try {
@@ -518,26 +571,29 @@ Future<StreamManifest> _getManifestSweep(
         // recorded client (playback headers must match the winner).
         if (!completer.isCompleted) {
           staggerTimer?.cancel();
-          _noteManifestSuccess(client, songId);
+          _noteManifestSuccess(client, songId, viaProxy: viaProxy);
           completer.complete(manifest);
         }
       } catch (e, s) {
         finished++;
         stats.record(e);
-        if (isYoutubeEmptyManifestError(e)) {
+        if (!viaProxy && isYoutubeEmptyManifestError(e)) {
+          // Client answered with no streams: demote it so the
+          // next song/batch starts from a different client.
           _forgetForbiddenClient(client);
         }
         lastError = e;
         lastStack = s;
         if (completer.isCompleted) return;
         if (e is RequestLimitExceededException) {
-          // IP flagged: stop the sweep now, cooldown applies.
-          noteYoutubeRateLimit();
+          // IP flagged: stop the sweep now, cooldown applies
+          // (direct IP only — a proxy's limit is not ours).
+          if (!viaProxy) noteYoutubeRateLimit();
           staggerTimer?.cancel();
           completer.completeError(e, s);
           return;
         }
-        if (isYoutubeForbiddenError(e)) {
+        if (!viaProxy && isYoutubeForbiddenError(e)) {
           _forgetForbiddenClient(client);
           if (++forbiddenCount >= _forbiddenClientsBeforeCooldown) {
             // Two different clients refused with 403: the IP
@@ -551,15 +607,15 @@ Future<StreamManifest> _getManifestSweep(
             return;
           }
         }
-        if (started < rest.length) {
+        if (started < sweep.length) {
           // A started client failed and nobody is left running
           // ahead of the next one: bring it in now instead of
-          // waiting out the stagger.
+          // waiting out the hedge/stagger.
           if (finished >= started) {
             staggerTimer?.cancel();
             startNext();
           }
-        } else if (finished >= rest.length) {
+        } else if (finished >= sweep.length) {
           completer.completeError(
             lastError ?? StateError('manifest race failed'),
             lastStack,

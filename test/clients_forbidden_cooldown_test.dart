@@ -73,6 +73,17 @@ void main() {
     });
   });
 
+  test('client order leads tokenless, broken clients removed', () {
+    final names = fallbackClients
+        .map((c) => c.payload['context']?['client']?['clientName'])
+        .toList();
+    expect(names.first, 'VISIONOS');
+    expect(names, isNot(contains('ANDROID_VR')));
+    expect(names, isNot(contains('ANDROID_MUSIC')));
+    // Token-required clients stay last.
+    expect(names.indexOf('ANDROID'), greaterThan(names.indexOf('TVHTML5')));
+  });
+
   // Last: this starts the shared cooldown for the process.
   test('403 cooldown blocks manifest requests without network', () async {
     expect(youtubeRateLimitCooldownActive, isFalse);
@@ -82,6 +93,9 @@ void main() {
       youtubeRateLimitCooldownRemaining,
       greaterThan(const Duration(minutes: 2)),
     );
+    // Direct requests blocked, proxy validation exempt.
+    expect(manifestCooldownBlocks(viaProxy: false), isTrue);
+    expect(manifestCooldownBlocks(viaProxy: true), isFalse);
     await expectLater(
       getManifestWithFallback(
         YoutubeExplode(),

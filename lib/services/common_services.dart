@@ -101,9 +101,10 @@ void reloadSongLibraryStateFromStorage() {
 }
 
 // Timeouts and durations used across manifest fetching and cache validation.
-// Build4 fix (log evidence 2026-12-18): per-client timeout back
-// to 20s (v6's 12s raced timeout cut off slow-but-working
-// manifests on mobile data), clients staggered across the full
+// Per-client timeout 12s: the first client is hedged after
+// 5s on user taps (see clients.dart), so a slow-but-working
+// manifest still wins while a hanging client no longer holds
+// the tap for 20s. Clients staggered across the full
 // client list with the session winner first (see clients.dart),
 // and the proxy fallback hard-capped: the old 20s cap let it
 // validate dozens of dead proxies per song (155 in the log)
@@ -111,7 +112,7 @@ void reloadSongLibraryStateFromStorage() {
 // the log ends in RequestLimitExceeded, and repeating ten
 // client requests per song only deepens IP rate limiting; the
 // caller surfaces the failure and home falls back to preview.
-const Duration _manifestClientTimeout = Duration(seconds: 20);
+const Duration _manifestClientTimeout = Duration(seconds: 12);
 const Duration _proxyManifestTimeout = Duration(seconds: 8);
 // googlevideo URLs live ~6h (expire param); trust the cache
 // for 5h instead of 1h — every re-resolve is another player
@@ -120,28 +121,34 @@ const Duration _proxyManifestTimeout = Duration(seconds: 8);
 const Duration _cacheValidationDuration = Duration(hours: 5);
 const Duration _urlExpiryMargin = Duration(minutes: 15);
 
-/// Fetches a stream manifest for a song. Proxy fallback is
-/// OFF by default: the bundled proxies are dead (155/155 failed
-/// validation in the build4 log) and each validation is another
-/// YouTube request into a rate-limited IP. Only an explicit
-/// useProxy setting routes through ProxyManager. A rate-limit
-/// error starts the cooldown in clients.dart and is rethrown
-/// at once — no proxy sweep, no retry.
+/// Fetches a stream manifest for a song. Direct first, always:
+/// free public proxies are mostly dead or already flagged
+/// (155/155 failed validation in the build4 log), so routine
+/// proxy use would slow every tap and break search. The proxy
+/// setting (ON by default) only enables a fast-fail fallback
+/// AFTER the direct sweep fails — a different IP is exactly
+/// what helps when our IP is flagged/cooldown. Preloads never
+/// use the fallback: background songs must not burn proxy
+/// validations. Fallback is hard-capped at 8s.
 Future<StreamManifest?> _fetchStreamManifest(
   String songId, {
   bool lowPriority = false,
 }) async {
-  if (useProxy.value) {
-    return ProxyManager()
-        .getSongManifest(songId)
-        .timeout(_proxyManifestTimeout);
+  try {
+    return await getManifestWithFallback(
+      ytClient,
+      songId,
+      timeout: _manifestClientTimeout,
+      lowPriority: lowPriority,
+    );
+  } catch (e) {
+    if (!useProxy.value || lowPriority) rethrow;
+    final viaProxy = await ProxyManager()
+        .getSongManifestViaProxy(songId)
+        .timeout(_proxyManifestTimeout, onTimeout: () => null);
+    if (viaProxy != null) return viaProxy;
+    rethrow;
   }
-  return getManifestWithFallback(
-    ytClient,
-    songId,
-    timeout: _manifestClientTimeout,
-    lowPriority: lowPriority,
-  );
 }
 
 /// Returns a cached song URL if present, fresh enough, and not
@@ -680,9 +687,25 @@ Future<List<Map<String, int>>> _fetchSkipSegments(String id) async {
   ]);
 }
 
+/// In-memory SponsorBlock results (including confirmed-empty),
+/// so repeat plays never re-fetch. Capped; segments for a video
+/// effectively never change within a session.
+final Map<String, List<Map<String, int>>> _skipSegmentsCache = {};
+
 Future<List<Map<String, int>>> getSkipSegments(String id) async {
+  final cached = _skipSegmentsCache[id];
+  if (cached != null) return cached;
   try {
-    return await _fetchSkipSegments(id);
+    // Bounded: this used to be awaited unbounded after the
+    // manifest resolved, so a slow sponsor.ajay.app delayed
+    // tap-to-play by seconds. On timeout play without skips.
+    final segments = await _fetchSkipSegments(id)
+        .timeout(const Duration(seconds: 3));
+    if (_skipSegmentsCache.length >= 100) {
+      _skipSegmentsCache.remove(_skipSegmentsCache.keys.first);
+    }
+    _skipSegmentsCache[id] = segments;
+    return segments;
   } catch (e, stackTrace) {
     logger.log('Error in getSkipSegments', error: e, stackTrace: stackTrace);
     return [];
@@ -779,7 +802,8 @@ Future<void> invalidateSongStreamCache(String songId) async {
 /// In-flight stream resolves, so a tap on a song whose stream is
 /// already being prefetched (or preloaded as next-up) shares that one
 /// manifest fetch instead of starting a second.
-final Map<String, Future<AudioOnlyStreamInfo?>> _inFlightAudioStreams = {};
+final Map<String, ({Future<AudioOnlyStreamInfo?> future, bool lowPriority})>
+_inFlightAudioStreams = {};
 
 /// Fetches the best available audio stream for a song.
 Future<AudioOnlyStreamInfo?> fetchBestAudioStream(
@@ -794,14 +818,24 @@ Future<AudioOnlyStreamInfo?> fetchBestAudioStream(
   if (cachedStream != null) return Future.value(cachedStream);
 
   final key = _selectedAudioStreamKey(songId);
-  return _inFlightAudioStreams.putIfAbsent(
-    key,
-    () => _fetchBestAudioStream(songId, lowPriority: lowPriority).whenComplete(
-      () {
+  final existing = _inFlightAudioStreams[key];
+  if (existing != null) {
+    // A user tap joining a preload's resolve must not inherit
+    // its limits (no hedge, no proxy fallback): if the preload
+    // resolve fails, retry once at user priority.
+    if (!lowPriority && existing.lowPriority) {
+      return existing.future.then(
+        (stream) => stream ?? fetchBestAudioStream(songId),
+      );
+    }
+    return existing.future;
+  }
+  final future = _fetchBestAudioStream(songId, lowPriority: lowPriority)
+      .whenComplete(() {
         _inFlightAudioStreams.remove(key);
-      },
-    ),
-  );
+      });
+  _inFlightAudioStreams[key] = (future: future, lowPriority: lowPriority);
+  return future;
 }
 
 Future<AudioOnlyStreamInfo?> _fetchBestAudioStream(
@@ -843,7 +877,8 @@ Future<AudioOnlyStreamInfo?> _fetchBestAudioStream(
 }
 
 /// In-flight stream-URL resolves (see [_inFlightAudioStreams]).
-final Map<String, Future<String?>> _inFlightStreamUrls = {};
+final Map<String, ({Future<String?> future, bool lowPriority})>
+_inFlightStreamUrls = {};
 
 /// Resolves a playable stream URL for a song (cached when possible).
 /// Concurrent calls for the same song share one resolve.
@@ -854,13 +889,21 @@ Future<String?> fetchSongStreamUrl(
 }) {
   if (songId.isEmpty || isLocalSongId(songId)) return Future.value();
   final key = '${songId}_${audioQualitySetting.value}_$isLive';
-  return _inFlightStreamUrls.putIfAbsent(
-    key,
-    () => _fetchSongStreamUrl(songId, isLive, lowPriority: lowPriority)
-        .whenComplete(() {
-          _inFlightStreamUrls.remove(key);
-        }),
-  );
+  final existing = _inFlightStreamUrls[key];
+  if (existing != null) {
+    if (!lowPriority && existing.lowPriority) {
+      return existing.future.then(
+        (url) => url ?? fetchSongStreamUrl(songId, isLive),
+      );
+    }
+    return existing.future;
+  }
+  final future = _fetchSongStreamUrl(songId, isLive, lowPriority: lowPriority)
+      .whenComplete(() {
+        _inFlightStreamUrls.remove(key);
+      });
+  _inFlightStreamUrls[key] = (future: future, lowPriority: lowPriority);
+  return future;
 }
 
 Future<String?> _fetchSongStreamUrl(
@@ -875,9 +918,17 @@ Future<String?> _fetchSongStreamUrl(
       return streamInfo;
     }
 
+    // In-memory resolved stream first: repeat/preloaded taps
+    // skip even the Hive cache read.
+    final inMemory = _getSelectedAudioStream(songId);
+    if (inMemory != null && inMemory.url.host.isNotEmpty) {
+      return inMemory.url.toString();
+    }
+
     final cacheKey = 'song_${songId}_${audioQualitySetting.value}_url';
 
-    // Try to get from cache. Older than 1h: re-resolve instead
+    // Try to get from cache. Older than the validation window:
+    // re-resolve instead
     // of trusting it (see _getCachedSongUrl).
     final cachedUrl = await _getCachedSongUrl(
       cacheKey,

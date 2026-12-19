@@ -88,7 +88,7 @@ final externalRecommendations = ValueNotifier<bool>(
 );
 
 final useProxy = ValueNotifier<bool>(
-  Hive.box('settings').get('useProxy', defaultValue: false),
+  Hive.box('settings').get('useProxy', defaultValue: true),
 );
 
 final audioQualitySetting = ValueNotifier<String>(
@@ -207,7 +207,7 @@ void reloadSettingsFromStorage() {
     'externalRecommendations',
     defaultValue: false,
   );
-  useProxy.value = settings.get('useProxy', defaultValue: false);
+  useProxy.value = settings.get('useProxy', defaultValue: true);
   showLocalFiles.value = _readShowLocalFiles(settings);
   audioQualitySetting.value = settings.get(
     'audioQuality',

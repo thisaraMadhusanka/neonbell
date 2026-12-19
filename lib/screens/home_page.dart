@@ -346,8 +346,14 @@ class _HomePageState extends State<HomePage> {
           final song = await _resolveFullSong(track);
           final ytid = song?['ytid']?.toString() ?? '';
           if (ytid.isNotEmpty && !cancelled()) {
-            // Warms the 1h stream-URL cache; manifest only.
-            await fetchSongStreamUrl(ytid, song?['isLive'] == true);
+            // Warms the stream-URL cache; manifest only, and
+            // low priority so it yields to a user tap instead
+            // of queueing ahead of it in the pacing gate.
+            await fetchSongStreamUrl(
+              ytid,
+              song?['isLive'] == true,
+              lowPriority: true,
+            );
           }
         } catch (_) {
           // Prefetch failure is silent; tapping resolves again.
@@ -643,7 +649,7 @@ class _HomePageState extends State<HomePage> {
       // Cache read failure just means a fresh resolve.
     }
     final results = await fetchSongsList('${track.artist} ${track.title}')
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 8));
     Map? best;
     for (final result in results.whereType<Map>()) {
       final title = result['title']?.toString().toLowerCase() ?? '';
@@ -713,7 +719,7 @@ class _HomePageState extends State<HomePage> {
           try {
             final results = await fetchSongsList(
               '${track.artist} ${track.title}',
-            ).timeout(const Duration(seconds: 12));
+            ).timeout(const Duration(seconds: 8));
             Map? alternative;
             for (final result in results.whereType<Map>()) {
               final id = result['ytid']?.toString() ?? '';

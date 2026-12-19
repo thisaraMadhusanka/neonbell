@@ -54,21 +54,17 @@ class ProxyManager {
   ProxyManager._internal() {
     _defaultYt = YoutubeExplode();
     _sharedYt = _defaultYt;
-    if (useProxy.value) {
-      unawaited(_initSharedProxyClient());
-    }
+    // NEONBELL: proxy is fallback-only (see common_services).
+    // Never make the shared/search client proxy-backed: a dead
+    // free proxy would break search and every tap. Enabling
+    // the setting only arms getSongManifestViaProxy.
     useProxy.addListener(() {
-      final generation = ++_proxySettingsGeneration;
-      if (!useProxy.value) {
-        _disableProxyClient();
-        return;
-      }
-      unawaited(_initializeForGeneration(generation));
+      if (!useProxy.value) _disableProxyClient();
     });
   }
   // Timeout constants
   static const int _validateDirectTimeout = 5;
-  static const int _fetchProxyTimeoutSeconds = 15;
+  static const int _fetchProxyTimeoutSeconds = 6;
   static const int _proxyRefreshIntervalMinutes = 60;
 
   // Regex patterns (compiled once)
@@ -89,8 +85,6 @@ class ProxyManager {
   YoutubeExplode? _sharedYt;
 
   Future<void>? _fetchingProxiesFuture;
-  Completer<void>? _initializationCompletion;
-  var _proxySettingsGeneration = 0;
   bool _hasFetched = false;
   final Map<String, List<ProxyInfo>> _proxiesByCountry = {};
   final Set<ProxyInfo> _workingProxies = {};
@@ -101,17 +95,12 @@ class ProxyManager {
   DateTime _lastFetched = DateTime.now();
   DateTime _lastProxyCleanup = DateTime.now();
   static const int _proxyCleanupIntervalMinutes = 120;
-  static const int _maxProxyResourcePoolSize = 50;
   static const int _blockedProxyTtlMinutes = 30;
   static const int _maxBlockedProxiesSize = 200;
 
   final Map<String, _ProxyResources> _proxyResources = {};
 
   String? _sharedProxyAddress;
-
-  Future<void> _initializeForGeneration(int generation) async {
-    await _initSharedProxyClient(generation: generation);
-  }
 
   void _disableProxyClient() {
     if (_sharedYt != _defaultYt) {
@@ -242,71 +231,6 @@ class ProxyManager {
     );
   }
 
-  /// Initialize a shared YoutubeExplode client that uses a working proxy.
-  Future<void> _initSharedProxyClient({
-    int timeoutSeconds = 5,
-    int? generation,
-  }) async {
-    if (_initializationCompletion != null) {
-      return _initializationCompletion!.future;
-    }
-
-    _initializationCompletion = Completer<void>();
-    try {
-      if (!_hasFetched) await _fetchProxies();
-      if (_proxiesByCountry.isEmpty) await _fetchProxies();
-      if (!useProxy.value ||
-          (generation != null && generation != _proxySettingsGeneration)) {
-        return;
-      }
-
-      do {
-        final proxy = await _getRandomProxy();
-        if (proxy == null) break;
-        if (!useProxy.value ||
-            (generation != null && generation != _proxySettingsGeneration)) {
-          break;
-        }
-        try {
-          final res = _ensureProxyResources(
-            proxy,
-            timeoutSeconds: timeoutSeconds,
-          );
-          final ytClient = YoutubeExplode(
-            httpClient: YoutubeHttpClient(res.ioClient),
-          );
-
-          if (_sharedYt != null && _sharedYt != _defaultYt) {
-            try {
-              _sharedYt?.close();
-            } catch (_) {}
-          }
-          _sharedYt = ytClient;
-          _sharedProxyAddress = proxy.address;
-          _workingProxies.add(proxy);
-          break;
-        } catch (e, stackTrace) {
-          logger.log(
-            'ProxyManager: failed to init shared proxy client for ${proxy.address}',
-            error: e,
-            stackTrace: stackTrace,
-          );
-          _discardProxy(proxy, reason: 'shared client init failed');
-          continue;
-        }
-      } while (true);
-    } catch (e, stackTrace) {
-      logger.log(
-        'Error initializing proxy client',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    } finally {
-      _initializationCompletion?.complete();
-      _initializationCompletion = null;
-    }
-  }
-
   /// Returns the currently active YoutubeExplode client. Never null.
   YoutubeExplode getClientSync() => _sharedYt ?? _defaultYt;
 
@@ -357,6 +281,9 @@ class ProxyManager {
         timeout: Duration(milliseconds: budget.inMilliseconds ~/ 2),
         race: false,
         clients: manifestClientsForValidation(),
+        // Exempt from the direct-IP cooldown: helping while our
+        // IP is flagged is the whole point of this fallback.
+        viaProxy: true,
       );
       _workingProxies.add(proxy);
       return manifest;
@@ -456,40 +383,6 @@ class ProxyManager {
       );
       return null;
     }
-  }
-
-  _ProxyResources _ensureProxyResources(
-    ProxyInfo proxy, {
-    int timeoutSeconds = 5,
-  }) {
-    final key = proxy.address;
-    var res = _proxyResources[key];
-    if (res != null) return res;
-
-    res = _createProxyResources(proxy, timeoutSeconds: timeoutSeconds);
-
-    if (_proxyResources.length >= _maxProxyResourcePoolSize) {
-      // Skip the entry that backs _sharedYt to avoid closing its IOClient.
-      final oldestKey = _proxyResources.keys.firstWhere(
-        (k) => k != _sharedProxyAddress,
-        orElse: () => '',
-      );
-      if (oldestKey.isNotEmpty) {
-        final oldest = _proxyResources.remove(oldestKey);
-        try {
-          oldest?.close();
-        } catch (e, stackTrace) {
-          logger.log(
-            'ProxyManager: Error closing proxy resources',
-            error: e,
-            stackTrace: stackTrace,
-          );
-        }
-      }
-    }
-
-    _proxyResources[key] = res;
-    return res;
   }
 
   _ProxyResources _createProxyResources(
@@ -594,7 +487,29 @@ class ProxyManager {
   ///
   /// Used as a last-resort after normal stream resolution fails, even when
   /// the user has not enabled routine proxy use.
-  Future<StreamManifest?> getSongManifestViaProxy(String songId) async {
+  Future<StreamManifest?>? _proxyFallbackInFlight;
+  String? _proxyFallbackSongId;
+
+  Future<StreamManifest?> getSongManifestViaProxy(String songId) {
+    // One proxy fallback at a time: the caller's 8s cap can
+    // abandon a slow validation, and the next tap must not stack
+    // a second 4-proxy race on top of the still-running one.
+    final inFlight = _proxyFallbackInFlight;
+    if (inFlight != null) {
+      return _proxyFallbackSongId == songId
+          ? inFlight
+          : Future<StreamManifest?>.value();
+    }
+    final future = _getSongManifestViaProxy(songId).whenComplete(() {
+      _proxyFallbackInFlight = null;
+      _proxyFallbackSongId = null;
+    });
+    _proxyFallbackInFlight = future;
+    _proxyFallbackSongId = songId;
+    return future;
+  }
+
+  Future<StreamManifest?> _getSongManifestViaProxy(String songId) async {
     if (DateTime.now().difference(_lastFetched).inMinutes >=
         _proxyRefreshIntervalMinutes) {
       await _fetchProxies(allowWhenDisabled: true);
@@ -609,36 +524,45 @@ class ProxyManager {
     bool allowWhenDisabled = false,
   }) async {
     if (!useProxy.value && !allowWhenDisabled) return null;
-    // Fail fast (build4 log: dozens of dead proxies validated
-    // per song, 5s each, until the outer 20s timeout killed
-    // playback): at most 3 proxies inside an 8s total budget,
-    // then give up and let the caller surface the failure /
-    // preview fallback instead of hanging.
-    const maxAttempts = 3;
-    const totalBudget = Duration(seconds: 8);
-    final deadline = DateTime.now().add(totalBudget);
-    for (var attempt = 0; attempt < maxAttempts; attempt++) {
-      final remaining = deadline.difference(DateTime.now());
-      if (remaining <= const Duration(milliseconds: 500)) break;
+    // Fast-fail parallel race: at most 4 candidate proxies at
+    // once inside a 6s budget, first success wins. Sequential
+    // validation of dead proxies is what hung playback in the
+    // build4 log; parallel through different IPs also spreads
+    // the YouTube requests instead of stacking them on ours.
+    const maxAttempts = 4;
+    const totalBudget = Duration(seconds: 6);
+    final candidates = <ProxyInfo>[];
+    for (var i = 0; i < maxAttempts; i++) {
       final proxy = await _getRandomProxy(allowWhenDisabled: allowWhenDisabled);
       if (proxy == null) break;
-      // Share the remaining budget across the attempts left, so
-      // the first dead proxy cannot eat the whole 8s.
-      final budget = Duration(
-        milliseconds:
-            deadline.difference(DateTime.now()).inMilliseconds ~/
-            (maxAttempts - attempt),
-      );
-      if (budget <= const Duration(milliseconds: 500)) break;
-      final manifest = await _validateProxy(
-        proxy,
-        songId,
-        budget,
-        allowWhenDisabled: allowWhenDisabled,
-      );
-      if (manifest != null) return manifest;
+      if (!candidates.any((c) => c.address == proxy.address)) {
+        candidates.add(proxy);
+      }
     }
-    return null;
+    if (candidates.isEmpty) return null;
+    final completer = Completer<StreamManifest?>();
+    var remaining = candidates.length;
+    for (final proxy in candidates) {
+      unawaited(
+        _validateProxy(
+          proxy,
+          songId,
+          totalBudget,
+          allowWhenDisabled: allowWhenDisabled,
+        ).then((manifest) {
+          if (completer.isCompleted) return;
+          if (manifest != null) {
+            completer.complete(manifest);
+          } else if (--remaining == 0) {
+            completer.complete(null);
+          }
+        }),
+      );
+    }
+    return completer.future.timeout(
+      totalBudget + const Duration(seconds: 1),
+      onTimeout: () => null,
+    );
   }
 
   /// Performs an HTTP GET request that respects current proxy settings.
