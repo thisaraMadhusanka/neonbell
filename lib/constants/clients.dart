@@ -248,11 +248,16 @@ void _forgetForbiddenClient(YoutubeApiClient client) {
 }
 
 /// Whether the direct-IP cooldown blocks a manifest request.
-/// Proxy validation is exempt: a different IP is exactly what
-/// helps while our IP is flagged — blocking it too (the QA
-/// bug) made the proxy fallback useless in the one situation
-/// it exists for.
-bool manifestCooldownBlocks({required bool viaProxy}) => false;
+/// Plan A (2026-12-20): restored after the v1.2.7 Musify-
+/// channel revert also disabled this gate, so every tap kept
+/// POSTing from the flagged shared VLESS IP and the flag never
+/// lifted. The Musify channel itself (visionOs -> android,
+/// watch page) is unchanged; only the gate is back, with the
+/// 60s half-open probe in [_getManifestSweep] so a server/IP
+/// change is never locked out. Proxy validation stays exempt:
+/// a different IP is exactly what helps while ours is flagged.
+bool manifestCooldownBlocks({required bool viaProxy}) =>
+    !viaProxy && youtubeRateLimitCooldownActive;
 
 /// Whether an explicit user tap may make one half-open probe
 /// request despite an active cooldown (see [_cooldownProbeGap]).
@@ -546,6 +551,16 @@ Future<StreamManifest> _getManifestSweep(
         if (e is RequestLimitExceededException) {
           // A proxy IP being rate-limited says nothing about ours.
           if (!viaProxy) noteYoutubeRateLimit();
+          rethrow;
+        }
+        if (!viaProxy && isYoutubeBotCheckError(e)) {
+          // Bot wall is IP/session reputation: the second
+          // client gets the same answer, so stop the sweep now
+          // and cool down instead of burning another request
+          // from the flagged IP. (The race path already did
+          // this; the sequential Musify channel did not, so a
+          // bot check never started the cooldown.)
+          noteYoutubeRateLimit();
           rethrow;
         }
         if (!viaProxy && isYoutubeEmptyManifestError(e)) {

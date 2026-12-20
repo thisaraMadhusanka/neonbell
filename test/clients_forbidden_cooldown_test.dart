@@ -121,9 +121,12 @@ void main() {
     });
   });
 
-  test('cooldown does not block Musify original channel', () {
+  test('cooldown gate blocks direct, proxy exempt (Plan A)', () {
     noteYoutubeForbidden();
     expect(youtubeRateLimitCooldownActive, isTrue);
-    expect(manifestCooldownBlocks(viaProxy: false), isFalse);
+    // Direct requests from the flagged IP are gated (60s
+    // half-open probe aside); proxy validation is exempt.
+    expect(manifestCooldownBlocks(viaProxy: false), isTrue);
+    expect(manifestCooldownBlocks(viaProxy: true), isFalse);
   });
 }

@@ -5,7 +5,7 @@ repository: https://github.com/thisaraMadhusanka/neonbell
 issue_tracker: https://github.com/thisaraMadhusanka/neonbell/issues
 
 publish_to: 'none'
-version: 1.2.7+206 # keep in sync with appVersion in lib/constants/version.dart
+version: 1.2.8+207 # keep in sync with appVersion in lib/constants/version.dart
 
 environment:
   sdk: '>=3.14.0 <4.0.0'

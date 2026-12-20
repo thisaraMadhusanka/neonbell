@@ -96,8 +96,14 @@ final externalRecommendations = ValueNotifier<bool>(
 // who wants it can re-enable it in Settings afterwards.
 bool _readUseProxy() {
   final settings = Hive.box('settings');
-  if (settings.get('useProxyDefaultOffV2', defaultValue: false) != true) {
-    unawaited(settings.put('useProxyDefaultOffV2', true));
+  // V3 (2026-12-20): proxy validation was still running on the
+  // user's phone (log 17:14, dead-proxy timeouts after every
+  // failed song) despite the V2 default-off migration — the
+  // setting had been turned back on. Force it off once more;
+  // anyone who wants it can re-enable it in Settings after
+  // this update, and that choice then sticks.
+  if (settings.get('useProxyDefaultOffV3', defaultValue: false) != true) {
+    unawaited(settings.put('useProxyDefaultOffV3', true));
     unawaited(settings.put('useProxy', false));
     return false;
   }
