@@ -141,6 +141,25 @@ final equalizerEnabled = ValueNotifier<bool>(
 
 final equalizerBandGains = ValueNotifier<List<double>>(_readEqualizerGains());
 
+// NEONBELL Sound Lab (1-wave inspired, 2026-12-29): crossfade
+// fade length, slowed/sped speed preset, 8D-style sway and
+// headphone correction profile. All default OFF/normal so
+// existing playback is unchanged until the user opts in.
+final crossfadeSeconds = ValueNotifier<int>(
+  Hive.box('settings').get('crossfadeSeconds', defaultValue: 0) as int,
+);
+final playbackSpeedPreset = ValueNotifier<double>(
+  (Hive.box('settings').get('playbackSpeedPreset', defaultValue: 1.0) as num)
+      .toDouble(),
+);
+final sway8dEnabled = ValueNotifier<bool>(
+  Hive.box('settings').get('sway8dEnabled', defaultValue: false),
+);
+final headphoneProfile = ValueNotifier<String>(
+  Hive.box('settings').get('headphoneProfile', defaultValue: 'Flat') as String,
+);
+
+
 Locale languageSetting = getLocaleFromLanguageCode(
   Hive.box('settings').get('languageCode', defaultValue: 'en') as String,
 );

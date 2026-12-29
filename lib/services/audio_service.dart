@@ -35,6 +35,7 @@ import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/local_files_service.dart';
+import 'package:musify/services/neonbell/sound_lab.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/map_utils.dart';
 import 'package:musify/utilities/media_duration.dart';
@@ -94,7 +95,8 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     if (Hive.isBoxOpen('settings')) {
       final saved = Hive.box('settings').get('appVolume');
       if (saved is num) {
-        unawaited(audioPlayer.setVolume(saved.toDouble().clamp(0.0, 1.0)));
+        _userVolume = saved.toDouble().clamp(0.0, 1.0);
+        unawaited(audioPlayer.setVolume(_userVolume));
       }
     }
     _androidAutoBrowser = AndroidAutoBrowser(this);
@@ -113,8 +115,41 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       );
     }
 
+    if (playbackSpeedPreset.value != 1.0) {
+      unawaited(audioPlayer.setSpeed(playbackSpeedPreset.value));
+    }
+    Timer.periodic(
+      const Duration(milliseconds: 250),
+      (_) => _applySoundLabGain(),
+    );
     _initialize();
   }
+
+  void _applySoundLabGain() {
+    final fade = crossfadeSeconds.value;
+    if (fade <= 0 && !sway8dEnabled.value) return;
+    if (!audioPlayer.playing) return;
+    var gain = 1.0;
+    final duration = audioPlayer.duration;
+    if (fade > 0 && duration != null && duration > Duration(seconds: fade * 2)) {
+      gain *= crossfadeGain(
+        remaining: duration - audioPlayer.position,
+        fadeSeconds: fade,
+      );
+      gain *= fadeInGain(
+        elapsed: DateTime.now().difference(_trackStartedAt),
+        fadeSeconds: fade,
+      );
+    }
+    if (sway8dEnabled.value) {
+      gain *= swayGain(DateTime.now().difference(_trackStartedAt));
+    }
+    unawaited(audioPlayer.setVolume((_userVolume * gain).clamp(0.0, 1.0)));
+  }
+
+  /// Restore full user volume (feature toggled off / paused).
+  void restoreUserVolume() =>
+      unawaited(audioPlayer.setVolume(_userVolume));
 
   // Player and service collaborators.
   late final AndroidEqualizer? _androidEqualizer;
@@ -167,6 +202,12 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   // reload the queue's current song (the search-tap fix's
   // source-mismatch check would otherwise hijack radio resume).
   bool _directStreamActive = false;
+
+  // NEONBELL Sound Lab: user volume is the ceiling; crossfade /
+  // fade-in / 8D sway multiply it. Defaults are off, so with no
+  // opt-in the effective volume always equals the user volume.
+  double _userVolume = 1;
+  DateTime _trackStartedAt = DateTime.now();
 
   // Playback transition and state-update coordination.
   bool _isUpdatingState = false;
@@ -1049,6 +1090,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
           });
         }
       } else if (state == ProcessingState.ready) {
+        _trackStartedAt = DateTime.now();
         _completionEventPending = false;
         _completionHandlerLoadStarted = false;
 
@@ -2150,6 +2192,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
   Future<void> setVolume(double value) async {
     try {
       final clamped = value.clamp(0.0, 1.0);
+      _userVolume = clamped;
       await audioPlayer.setVolume(clamped);
       if (Hive.isBoxOpen('settings')) {
         unawaited(Hive.box('settings').put('appVolume', clamped));
@@ -2200,6 +2243,10 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
 
   @override
   Future<void> setSpeed(double speed) async {
+    playbackSpeedPreset.value = speed;
+    if (Hive.isBoxOpen('settings')) {
+      unawaited(Hive.box('settings').put('playbackSpeedPreset', speed));
+    }
     await audioPlayer.setSpeed(speed);
     _updatePlaybackState();
   }

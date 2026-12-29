@@ -19,6 +19,8 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +38,7 @@ import 'package:musify/services/local_sync_service.dart';
 import 'package:musify/services/neonbell/beat_sensor.dart';
 import 'package:musify/services/neonbell/country_service.dart';
 import 'package:musify/services/neonbell/dynamic_color.dart';
+import 'package:musify/services/neonbell/sound_lab.dart';
 import 'package:musify/services/playlist_download_service.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
@@ -224,6 +227,122 @@ class SettingsPage extends StatelessWidget {
             FluentIcons.data_histogram_24_regular,
             onTap: () => context.push('/settings/equalizer'),
           ),
+        // NEONBELL Sound Lab (1-wave inspired): crossfade,
+        // slowed/sped, 8D-style sway, headphone profiles.
+        // Frosted-glass rows, accent follows artwork colour.
+        ValueListenableBuilder<int>(
+          valueListenable: crossfadeSeconds,
+          builder: (_, value, __) => CustomBar(
+            'Crossfade',
+            FluentIcons.arrow_swap_24_regular,
+            description: value == 0
+                ? 'OFF: songs cut straight to the next'
+                : '$value seconds fade between songs',
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            iconColor: Colors.white,
+            textColor: NeonBellColors.onSurface,
+            onTap: () => _showSoundLabPicker<int>(
+              context,
+              title: 'Crossfade',
+              options: crossfadeOptions,
+              label: (v) => v == 0 ? 'Off' : '$v seconds',
+              current: value,
+              onPick: (v) {
+                crossfadeSeconds.value = v;
+                unawaited(addOrUpdateData<int>('settings', 'crossfadeSeconds', v));
+                if (v == 0) audioHandler.restoreUserVolume();
+              },
+            ),
+          ),
+        ),
+        ValueListenableBuilder<double>(
+          valueListenable: playbackSpeedPreset,
+          builder: (_, value, __) => CustomBar(
+            'Slowed / Sped up',
+            FluentIcons.timer_24_regular,
+            description: speedLabel(value),
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            iconColor: Colors.white,
+            textColor: NeonBellColors.onSurface,
+            onTap: () => _showSoundLabPicker<double>(
+              context,
+              title: 'Slowed / Sped up',
+              options: speedPresets,
+              label: speedLabel,
+              current: value,
+              onPick: (v) => unawaited(audioHandler.setSpeed(v)),
+            ),
+          ),
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: sway8dEnabled,
+          builder: (_, value, __) => CustomBar(
+            '8D sway',
+            FluentIcons.speaker_2_24_regular,
+            description: value
+                ? 'ON: sound slowly moves around you'
+                : 'OFF',
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            iconColor: Colors.white,
+            textColor: NeonBellColors.onSurface,
+            trailing: Switch(
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+              inactiveThumbColor: Colors.white.withValues(alpha: 0.70),
+              trackOutlineColor: WidgetStatePropertyAll(
+                Colors.white.withValues(alpha: 0.18),
+              ),
+              value: value,
+              onChanged: (v) {
+                sway8dEnabled.value = v;
+                unawaited(addOrUpdateData<bool>('settings', 'sway8dEnabled', v));
+                if (!v) audioHandler.restoreUserVolume();
+              },
+            ),
+          ),
+        ),
+        ValueListenableBuilder<String>(
+          valueListenable: headphoneProfile,
+          builder: (_, value, __) => CustomBar(
+            'Headphone profile',
+            FluentIcons.headphones_24_regular,
+            description: value,
+            backgroundColor: Colors.white.withValues(alpha: 0.08),
+            iconColor: Colors.white,
+            textColor: NeonBellColors.onSurface,
+            onTap: () => _showSoundLabPicker<String>(
+              context,
+              title: 'Headphone profile',
+              options: headphoneProfiles.keys.toList(),
+              label: (v) => v,
+              current: value,
+              onPick: (v) async {
+                headphoneProfile.value = v;
+                unawaited(addOrUpdateData<String>('settings', 'headphoneProfile', v));
+                final gains = headphoneProfiles[v] ?? const <double>[];
+                await audioHandler.setEqualizerEnabled(v != 'Flat');
+                for (var i = 0; i < gains.length; i++) {
+                  try {
+                    await audioHandler.setEqualizerBandGain(i, gains[i]);
+                  } catch (_) {
+                    break; // fewer hardware bands than profile
+                  }
+                }
+              },
+            ),
+          ),
+        ),
+        CustomBar(
+          'USB DAC',
+          FluentIcons.plug_connected_24_regular,
+          description:
+              'Plug in a USB DAC and Android routes audio to it '
+              'automatically. Bit-perfect output needs a native '
+              'player path, not available yet.',
+          backgroundColor: Colors.white.withValues(alpha: 0.08),
+          iconColor: Colors.white,
+          textColor: NeonBellColors.onSurface,
+          onTap: () {},
+        ),
         if (themeMode == ThemeMode.dark)
           CustomBar(
             context.l10n!.pureBlackTheme,
@@ -1015,6 +1134,45 @@ class SettingsPage extends StatelessWidget {
         padding: EdgeInsets.zero,
         itemCount: availableLanguages.length,
         itemBuilder: (context, index) => buildLanguageBar(index),
+      ),
+    );
+  }
+
+
+  void _showSoundLabPicker<T>(
+    BuildContext context, {
+    required String title,
+    required List<T> options,
+    required String Function(T) label,
+    required T current,
+    required void Function(T) onPick,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            for (final option in options)
+              ListTile(
+                title: Text(label(option)),
+                trailing: option == current
+                    ? const Icon(FluentIcons.checkmark_24_regular)
+                    : null,
+                onTap: () {
+                  onPick(option);
+                  Navigator.pop(sheetContext);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
