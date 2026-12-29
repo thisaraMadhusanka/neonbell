@@ -24,6 +24,7 @@ import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/services.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
@@ -122,12 +123,18 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
       const Duration(milliseconds: 250),
       (_) => _applySoundLabGain(),
     );
+    if (sway8dEnabled.value && isDesktopPlatform) {
+      _scheduleDesktopEqualizerApply();
+    }
     _initialize();
   }
 
   void _applySoundLabGain() {
     final fade = crossfadeSeconds.value;
-    if (fade <= 0 && !sway8dEnabled.value) return;
+    if (sway8dEnabled.value && isAndroidPlatform) {
+      unawaited(_applyAndroid8dStrength());
+    }
+    if (fade <= 0) return;
     if (!audioPlayer.playing) return;
     var gain = 1.0;
     final duration = audioPlayer.duration;
@@ -141,15 +148,58 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
         fadeSeconds: fade,
       );
     }
-    if (sway8dEnabled.value) {
-      gain *= swayGain(DateTime.now().difference(_trackStartedAt));
-    }
     unawaited(audioPlayer.setVolume((_userVolume * gain).clamp(0.0, 1.0)));
   }
 
   /// Restore full user volume (feature toggled off / paused).
   void restoreUserVolume() =>
       unawaited(audioPlayer.setVolume(_userVolume));
+
+  static const _spatial8dChannel = MethodChannel('neonbell/spatial8d');
+
+  /// 8D on/off. Desktop: true L/R pan via mpv apulsator in the
+  /// lavfi chain. Android: native Virtualizer spatial effect on
+  /// the ExoPlayer session, strength slowly swept by
+  /// [_applySoundLabGain] (just_audio exposes no stereo pan, so
+  /// this is spatial widening/movement, not a hard L/R pan).
+  /// Other platforms: no-op.
+  Future<void> setSway8d(bool enabled) async {
+    sway8dEnabled.value = enabled;
+    unawaited(addOrUpdateData<bool>('settings', 'sway8dEnabled', enabled));
+    if (isDesktopPlatform) {
+      _scheduleDesktopEqualizerApply();
+    } else if (isAndroidPlatform) {
+      if (enabled) {
+        await _applyAndroid8dStrength(force: true);
+      } else {
+        try {
+          await _spatial8dChannel.invokeMethod<void>('setEnabled', {
+            'enabled': false,
+          });
+        } catch (_) {}
+      }
+    }
+    if (!enabled) restoreUserVolume();
+  }
+
+  Future<void> _applyAndroid8dStrength({bool force = false}) async {
+    if (!audioPlayer.playing && !force) return;
+    try {
+      final sessionId = audioPlayer.androidAudioSessionId;
+      if (sessionId == null || sessionId == 0) return;
+      final strength = (300 + 700 * swayStrength(
+        DateTime.now().difference(_trackStartedAt),
+      )).round();
+      await _spatial8dChannel.invokeMethod<void>('setEnabled', {
+        'enabled': true,
+        'sessionId': sessionId,
+        'strength': strength,
+      });
+    } catch (_) {
+      // Spatial effect unavailable on this device; playback
+      // continues untouched.
+    }
+  }
 
   // Player and service collaborators.
   late final AndroidEqualizer? _androidEqualizer;
@@ -791,6 +841,7 @@ class MusifyAudioHandler extends BaseAudioHandler implements AndroidAutoHost {
     try {
       final gains = _desktopEqualizerGains();
       final filters = <String>[
+        if (sway8dEnabled.value) desktop8dFilter,
         if (equalizerEnabled.value)
           for (var i = 0; i < gains.length; i++)
             if (gains[i].abs() >= 0.05)

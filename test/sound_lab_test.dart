@@ -30,6 +30,12 @@ void main() {
     expect(parseArchiveFlacResults('not json'), isEmpty);
     expect(archiveFlacSearchUri('phonk').host, 'archive.org');
   });
+  test('8D strength sweeps 0..1, desktop filter is true pan', () {
+    expect(swayStrength(Duration.zero), closeTo(0.5, 0.01));
+    expect(swayStrength(const Duration(seconds: 2)), closeTo(1, 0.01));
+    expect(swayStrength(const Duration(seconds: 6)), closeTo(0, 0.01));
+    expect(desktop8dFilter, contains('apulsator'));
+  });
   test('headphone profiles are 10-band', () {
     for (final gains in headphoneProfiles.values) {
       expect(gains.length, 10);

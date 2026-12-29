@@ -21,6 +21,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
+import 'package:musify/localization/app_localizations_en.dart';
 import 'package:musify/main.dart';
 import 'package:musify/theme/neonbell_tokens.dart';
 import 'package:musify/widgets/mini_player.dart';
@@ -76,7 +77,7 @@ class _RenameSongDialogState extends State<RenameSongDialog> {
           backgroundColor: NeonBellGlass.floatingFill(colorScheme, alpha: 0.76),
           shape: NeonBellGlass.shape(colorScheme, NeonBellGlass.radiusMenu),
           content: Text(
-            context.l10n!.fieldsNotEmpty,
+            AppLocalizationsEn().fieldsNotEmpty,
             style: TextStyle(color: colorScheme.onSurface),
           ),
           duration: const Duration(seconds: 2),

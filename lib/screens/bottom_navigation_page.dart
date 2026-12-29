@@ -137,7 +137,12 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                           stream: _miniPlayerVisibilityStream,
                           builder: (context, snapshot) {
                             final mediaQuery = MediaQuery.of(context);
-                            final isMiniPlayerVisible = snapshot.data ?? false;
+                            // Settings tab: no mini player, so it
+                            // never covers/disturbs settings rows.
+                            final onSettingsTab =
+                                widget.child.currentIndex == 3;
+                            final isMiniPlayerVisible =
+                                (snapshot.data ?? false) && !onSettingsTab;
                             final bottomPadding = !isMiniPlayerVisible
                                 ? mediaQuery.padding.bottom
                                 : mediaQuery.padding.bottom +
@@ -166,7 +171,9 @@ class _BottomNavigationPageState extends State<BottomNavigationPage> {
                                         ),
                                     vertical: 8,
                                   ),
-                                  child: const MiniPlayer(),
+                                  child: onSettingsTab
+                                      ? const SizedBox.shrink()
+                                      : const MiniPlayer(),
                                 ),
                               ],
                             );

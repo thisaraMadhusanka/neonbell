@@ -277,10 +277,10 @@ class SettingsPage extends StatelessWidget {
         ValueListenableBuilder<bool>(
           valueListenable: sway8dEnabled,
           builder: (_, value, __) => CustomBar(
-            '8D sway',
+            '8D audio',
             FluentIcons.speaker_2_24_regular,
             description: value
-                ? 'ON: sound slowly moves around you'
+                ? 'ON: sound moves around you (headphones recommended)'
                 : 'OFF',
             backgroundColor: Colors.white.withValues(alpha: 0.08),
             iconColor: Colors.white,
@@ -292,11 +292,7 @@ class SettingsPage extends StatelessWidget {
                 Colors.white.withValues(alpha: 0.18),
               ),
               value: value,
-              onChanged: (v) {
-                sway8dEnabled.value = v;
-                unawaited(addOrUpdateData<bool>('settings', 'sway8dEnabled', v));
-                if (!v) audioHandler.restoreUserVolume();
-              },
+              onChanged: (v) => unawaited(audioHandler.setSway8d(v)),
             ),
           ),
         ),

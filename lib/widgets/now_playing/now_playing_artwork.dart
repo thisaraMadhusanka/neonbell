@@ -245,8 +245,8 @@ class _LyricsViewState extends State<_LyricsView> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Text(
-              'Me song ekata lyrics hoyaganna bari una — '
-              'instrumental phonk wenna puluwan.',
+              'No lyrics found for this song — '
+              'it may be instrumental phonk.',
               style: TextStyle(
                 fontSize: 13,
                 color: Colors.white.withValues(alpha: 0.6),

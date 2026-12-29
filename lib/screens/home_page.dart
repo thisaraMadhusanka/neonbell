@@ -562,8 +562,8 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Phonk feed eka load karanna bari una.\n'
-                  'Internet check karala aye try karanna.',
+                  'Could not load the phonk feed.\n'
+                  'Check your internet connection and try again.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: NeonBellColors.neutral),
                 ),
@@ -667,10 +667,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   String _playFailureMessage() => youtubeRateLimitCooldownActive
-      ? 'YouTube rate limit — winadi '
-            '${youtubeRateLimitCooldownRemaining.inMinutes + 1}k inna, '
-            'nathnam VPN ekak use karanna'
-      : 'Song eka play karanna bari una — aye tap karala try karanna';
+      ? 'YouTube rate limit — wait '
+            '${youtubeRateLimitCooldownRemaining.inMinutes + 1} min, '
+            'or use a VPN'
+      : 'Could not play this song — tap again to retry';
 
   Future<void> _playTrack(NeonBellTrack track) async {
     // A newer tap wins: bump the generation and move the spinner to

@@ -43,13 +43,17 @@ double fadeInGain({required Duration elapsed, required int fadeSeconds}) {
   return 0.5 - 0.5 * math.cos(math.pi * t.clamp(0.0, 1.0));
 }
 
-/// 8D-style sway: slow volume LFO. Honest label in UI — true 8D
-/// needs stereo panning DSP just_audio does not expose; this
-/// gives the moving, around-the-head feel via level only.
-double swayGain(Duration elapsed) {
+/// 8D spatial strength 0..1, slow sine (8s period). Android
+/// drives the native Virtualizer strength with this (no volume
+/// dip — the old volume LFO just sounded lofi); desktop uses
+/// [desktop8dFilter], a true left/right apulsator pan.
+double swayStrength(Duration elapsed) {
   final seconds = elapsed.inMilliseconds / 1000;
-  return 0.82 + 0.18 * math.sin(seconds * 2 * math.pi / 8);
+  return 0.5 + 0.5 * math.sin(seconds * 2 * math.pi / 8);
 }
+
+/// mpv lavfi true stereo pan for desktop 8D (0.125 Hz = 8s).
+const desktop8dFilter = 'apulsator=hz=0.125:amount=0.9';
 
 /// Generic headphone correction profiles (10-band, dB).
 /// Not per-model measurements (1-wave ships 8,800 measured

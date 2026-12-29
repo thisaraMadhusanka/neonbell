@@ -2,6 +2,7 @@ package com.thisaramadhusanka.neonbell
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.audiofx.Virtualizer
 import android.media.audiofx.Visualizer
 import android.os.Build
 import android.os.Bundle
@@ -84,6 +85,12 @@ class MainActivity : AudioServiceActivity() {
   @Volatile private var startToken: Int = 0
 
   private var permissionResult: MethodChannel.Result? = null
+
+  // NEONBELL 8D spatial effect (Virtualizer on the ExoPlayer
+  // session). Main-thread only; every call is guarded so an OEM
+  // audio-effect failure can never break playback.
+  private var virtualizer: Virtualizer? = null
+  private var virtualizerSessionId: Int = 0
   private var lastEmitMs: Long = 0
   private val bandPeaks = doubleArrayOf(0.10, 0.08, 0.06)
   // Kick/onset state (sub-band, pre-normalization; see emitBands).
@@ -178,6 +185,30 @@ class MainActivity : AudioServiceActivity() {
       }
     }
 
+    // NEONBELL 8D: native spatial widening. Dart sweeps the
+    // strength slowly; disabling releases the effect entirely.
+    MethodChannel(messenger, "neonbell/spatial8d").setMethodCallHandler { call, result ->
+      try {
+        when (call.method) {
+          "setEnabled" -> {
+            val enabled = call.argument<Boolean>("enabled") ?: false
+            if (!enabled) {
+              releaseVirtualizer()
+              result.success(true)
+            } else {
+              val sessionId = call.argument<Int>("sessionId") ?: 0
+              val strength = (call.argument<Int>("strength") ?: 700)
+                .coerceIn(0, 1000)
+              result.success(applyVirtualizer(sessionId, strength))
+            }
+          }
+          else -> result.notImplemented()
+        }
+      } catch (t: Throwable) {
+        try { result.success(false) } catch (_: Throwable) {}
+      }
+    }
+
     EventChannel(messenger, "neonbell/beat_sensor/events").setStreamHandler(
       object : EventChannel.StreamHandler {
         override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -216,8 +247,38 @@ class MainActivity : AudioServiceActivity() {
 
   override fun onDestroy() {
     startToken++
+    releaseVirtualizer()
     stopVisualizerAsync()
     super.onDestroy()
+  }
+
+  private fun applyVirtualizer(sessionId: Int, strength: Int): Boolean {
+    if (sessionId == 0) return false
+    return try {
+      if (virtualizer == null || virtualizerSessionId != sessionId) {
+        releaseVirtualizer()
+        virtualizer = Virtualizer(0, sessionId)
+        virtualizerSessionId = sessionId
+      }
+      val v = virtualizer ?: return false
+      if (!v.strengthSupported) {
+        releaseVirtualizer()
+        return false
+      }
+      v.enabled = true
+      v.setStrength(strength.toShort())
+      true
+    } catch (_: Throwable) {
+      releaseVirtualizer()
+      false
+    }
+  }
+
+  private fun releaseVirtualizer() {
+    try { virtualizer?.enabled = false } catch (_: Throwable) {}
+    try { virtualizer?.release() } catch (_: Throwable) {}
+    virtualizer = null
+    virtualizerSessionId = 0
   }
 
   private fun hasRecordPermission(): Boolean = try {
